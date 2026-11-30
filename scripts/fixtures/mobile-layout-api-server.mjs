@@ -1221,7 +1221,7 @@ const server = createServer(async (request, response) => {
 					provider_id: 'minimax',
 					model_ids: payload.config.model_ids,
 					visibility: payload.visibility,
-					services: Object.keys(services),
+					services: enabledPurposes,
 					separate_key: separateKey,
 					model_selections: selections
 				});
