@@ -117,25 +117,31 @@
 		if (fetching) return;
 		fetching = true;
 		message = '';
+		candidates = [];
+		picked = [];
 		const connectionId = connection.id;
 		const errorContext = { authType: connection.auth_type ?? null };
 		try {
 			const result = await fetchProviderModels(connectionId);
 			candidates = result?.candidates ?? [];
-			picked = [];
+			const at = Date.now();
 			if (result?.error) {
-				fetchFeedback = errorFeedback(result, errorContext, Date.now());
+				fetchFeedback = errorFeedback(result, errorContext, at);
+				providerResults.set(connectionId, classifiedResult('fetch', result.error, errorContext, at));
 				toast.error(fetchFeedback.summary);
+			} else if (result?.status === 'failed') {
+				throw new Error($i18n.t('The model list failed'));
+			} else if (candidates.length === 0 || ['manual', 'not_applicable'].includes(result?.status)) {
+				const summary = $i18n.t('The provider did not return a model list. Use Add custom model to enter the model ID.');
+				fetchFeedback = thrownFeedback(summary, at);
+				providerResults.set(connectionId, requestFailureResult('fetch', summary, at));
 			} else {
-				fetchFeedback = successFeedback(candidates.length, Date.now());
-				toast.success(
-					$i18n.t('Fetched {{count}} models from the provider', { count: candidates.length })
-				);
+				const summary = $i18n.t('Fetched {{count}} models from the provider', { count: candidates.length });
+				fetchFeedback = successFeedback(candidates.length, at);
+				providerResults.set(connectionId, successfulResult('fetch', summary, at));
+				toast.success(summary);
 			}
 			feedbackCache.set(connectionId, fetchFeedback);
-			providerResults.set(connectionId, result?.error
-				? classifiedResult('fetch', result.error, errorContext, fetchFeedback.at)
-				: successfulResult('fetch', $i18n.t('Fetched {{count}} models from the provider', { count: candidates.length }), fetchFeedback.at));
 			onResult?.();
 			// The parent refresh must not block the result display and must not
 			// keep the button in its loading state (K11). Failures surface as a
@@ -144,9 +150,12 @@
 				message = readableError(refreshErr);
 			});
 		} catch (err) {
-			fetchFeedback = thrownFeedback(err, Date.now());
+			const failure = requestFailureResult('fetch', err, Date.now(), undefined, undefined, errorContext);
+			fetchFeedback = failure.error
+				? errorFeedback({ error: failure.error }, errorContext, failure.at)
+				: thrownFeedback(err, failure.at);
 			feedbackCache.set(connectionId, fetchFeedback);
-			providerResults.set(connectionId, requestFailureResult('fetch', err, fetchFeedback.at, undefined, undefined, errorContext));
+			providerResults.set(connectionId, failure);
 			onResult?.();
 			toast.error(fetchFeedback.summary);
 		} finally {
@@ -342,15 +351,17 @@
 		</div>
 		{#if canManage}
 			<div class="flex items-center gap-2">
-				<button
-					type="button"
-					class="rounded-lg border px-3 py-2 dark:border-gray-700"
-					disabled={fetching}
-					aria-busy={fetching}
-					on:click={fetchModels}
-				>
-					{fetching ? $i18n.t('Fetching…') : $i18n.t('Fetch model list')}
-				</button>
+				{#if connection?.resolved_services?.chat?.enabled !== false}
+					<button
+						type="button"
+						class="rounded-lg border px-3 py-2 dark:border-gray-700"
+						disabled={fetching}
+						aria-busy={fetching}
+						on:click={fetchModels}
+					>
+						{fetching ? $i18n.t('Fetching…') : $i18n.t('Fetch model list')}
+					</button>
+				{/if}
 				<button
 					type="button"
 					class="rounded-lg border px-3 py-2 text-xs dark:border-gray-700"

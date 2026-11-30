@@ -7,8 +7,7 @@
  *
  * Newer backends add three optional fields:
  *
- * - `stage` says where the failure happened: `catalog`, `oauth_refresh` or
- *   `inference`.
+ * - `stage` identifies `catalog`, `oauth_refresh`, `inference` or `reachability`.
  * - `reason` says why, in the provider's own terms where that is knowable.
  *   It stays `unknown` when the evidence is not enough to claim more.
  * - `suggested_action` says what the operator can do next.
@@ -27,7 +26,7 @@ export const PROVIDER_ERROR_CATEGORIES = [
 
 export type ProviderErrorCategory = (typeof PROVIDER_ERROR_CATEGORIES)[number];
 
-export const PROVIDER_ERROR_STAGES = ['catalog', 'oauth_refresh', 'inference'] as const;
+export const PROVIDER_ERROR_STAGES = ['catalog', 'oauth_refresh', 'inference', 'reachability'] as const;
 
 export type ProviderErrorStage = (typeof PROVIDER_ERROR_STAGES)[number];
 
@@ -38,6 +37,7 @@ export const PROVIDER_ERROR_REASONS = [
 	'rate_limited',
 	'quota_exhausted',
 	'address_blocked',
+	'connection_refused',
 	'dns_failure',
 	'tls_failure',
 	'timeout',
@@ -111,6 +111,7 @@ const REASON_ACTIONS: Record<ProviderErrorReason, ProviderErrorAction> = {
 	rate_limited: 'retry_later',
 	quota_exhausted: 'retry_later',
 	address_blocked: 'check_server_network',
+	connection_refused: 'check_server_network',
 	dns_failure: 'check_server_network',
 	tls_failure: 'check_server_network',
 	timeout: 'check_server_network',
@@ -128,6 +129,7 @@ const REASON_SUMMARIES: Record<ProviderErrorReason, string> = {
 	rate_limited: '被厂商限流',
 	quota_exhausted: '额度或余额不足',
 	address_blocked: '地址被本地安全策略拦截',
+	connection_refused: '目标端口拒绝连接',
 	dns_failure: '域名解析失败',
 	tls_failure: 'TLS 握手失败',
 	timeout: '请求超时',
@@ -141,7 +143,8 @@ const REASON_SUMMARIES: Record<ProviderErrorReason, string> = {
 const STAGE_SUMMARIES: Record<ProviderErrorStage, string> = {
 	catalog: '获取模型列表时',
 	oauth_refresh: '刷新登录状态时',
-	inference: '调用模型时'
+	inference: '调用模型时',
+	reachability: '检查媒体端点时'
 };
 
 /**
