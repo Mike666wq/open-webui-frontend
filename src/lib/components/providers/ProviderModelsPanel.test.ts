@@ -137,7 +137,7 @@ describe('provider result cards', () => {
 	});
 
 	it('records the operation outcomes at their source rather than deriving them from a toast', () => {
-		expect(PANEL_SOURCE).toContain('providerResults.set(connectionId, result?.error');
+		expect(PANEL_SOURCE).toContain("providerResults.set(connectionId, classifiedResult('fetch', result.error");
 		expect(SERVICES_SOURCE).toContain("providerResults.set(connection.id, result?.error");
 		expect(TEST_SOURCE).toContain('providerResults.set(connectionId, result?.status');
 	});
@@ -151,6 +151,12 @@ describe('provider models panel fetch wiring', () => {
 		expect(statusIndex).toBeGreaterThan(-1);
 		expect(modelsIndex).toBeGreaterThan(statusIndex);
 		expect(statusIndex).toBeGreaterThan(buttonIndex);
+	});
+
+	it('shows manual entry guidance for a missing catalog and hides the chat fetch when chat is off', () => {
+		expect(PANEL_SOURCE).toContain("candidates.length === 0 || ['manual', 'not_applicable'].includes(result?.status)");
+		expect(PANEL_SOURCE).toContain('Use Add custom model to enter the model ID.');
+		expect(PANEL_SOURCE).toContain('connection?.resolved_services?.chat?.enabled !== false');
 	});
 
 	it('keeps the result in an out-of-component cache so it survives tab switches', () => {

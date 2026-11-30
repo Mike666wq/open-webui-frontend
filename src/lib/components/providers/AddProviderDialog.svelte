@@ -37,6 +37,8 @@
 		type ServicePurpose
 	} from '$lib/utils/provider-services';
 
+	import { checkDraftResult, isMissingCatalog, shouldSkipMediaCatalog, type DraftIssue } from './provider-draft-check';
+
 	const i18n: any = getContext('i18n');
 
 	export let show = false;
@@ -65,6 +67,13 @@
 	let saving = false;
 	let error = '';
 	let errorDetail: ProviderError | null = null;
+	let draftIssues: DraftIssue[] = [];
+	let catalogUnavailable = false;
+	let manualCatalogKey: string | null = null;
+	let draftGeneration = 0;
+	$: draftKey = JSON.stringify([templateId, apiKey, baseUrl, region, workspaceId, apiType,
+		customHeaders, serviceEnabled, serviceKind, serviceUrl]);
+	$: hasDraftFailure = !!error || draftIssues.length > 0 || manualCatalogKey !== null;
 	let revealApiKey = false;
 	let oauthAttempt: any = null;
 	let callbackUrl = '';
@@ -90,6 +99,9 @@
 
 	$: template = templates.find((item) => item.id === templateId) as ProviderTemplate | undefined;
 	$: servicePurposes = supportedServicePurposes(template) as ServicePurpose[];
+	$: enabledPurposes = servicePurposes.filter((purpose) => serviceEnabled[purpose]);
+	$: mediaOnly = enabledPurposes.length > 0 && !enabledPurposes.includes('chat');
+	$: skipMediaCatalog = shouldSkipMediaCatalog(template, enabledPurposes);
 	$: isOAuth = template?.auth_types?.includes('oauth') ?? false;
 	$: isCustom = templateId === 'custom';
 	$: isBailian = templateId === 'bailian';
@@ -120,7 +132,7 @@
 		if (!id) return;
 		const displayName = manualChatName.trim() || id;
 		if (!candidates.some((c) => (c.upstream_id ?? c.id) === id)) {
-			candidates = [{ upstream_id: id, name: displayName, uses: { chat: 'openai-chat' } }, ...candidates];
+			candidates = [{ upstream_id: id, name: displayName, source: 'manual', uses: { chat: 'openai-chat' } }, ...candidates];
 		}
 		if (!picked.includes(id)) {
 			picked = [...picked, id];
@@ -146,6 +158,9 @@
 		picked = [];
 		error = '';
 		errorDetail = null;
+		draftIssues = [];
+		manualCatalogKey = null;
+		catalogUnavailable = false;
 		initServices(item);
 		step = 'setup';
 	}
@@ -182,7 +197,10 @@
 	function servicesPayload() {
 		const services: Record<string, unknown> = {};
 		for (const purpose of servicePurposes) {
-			if (!serviceEnabled[purpose]) continue;
+			if (!serviceEnabled[purpose]) {
+				services[purpose] = { enabled: false };
+				continue;
+			}
 			services[purpose] = buildServiceConfig(template, purpose, {
 				enabled: true,
 				...(purpose === 'chat'
@@ -194,6 +212,11 @@
 	}
 
 	function close() {
+		draftGeneration += 1;
+		draftIssues = [];
+		manualCatalogKey = null;
+		catalogUnavailable = false;
+		if (step === 'setup' && !isOAuth) saving = false;
 		stopPolling();
 		if (oauthAttempt?.attempt_id) {
 			(oauthAttempt.provider_id === 'chatgpt'
@@ -235,19 +258,41 @@
 		if (onCreated) await onCreated();
 	}
 
-	async function checkConnection() {
+	function openModels(models: any[], manual = false) {
+		catalogUnavailable = manual;
+		candidates = models;
+		picked = candidates.map((model) => model.upstream_id ?? model.id);
+		manualChatModel = '';
+		manualChatName = '';
+		for (const purpose of servicePurposes) {
+			if (!serviceEnabled[purpose] || serviceDeclaration(template, purpose).discovery !== 'preset') continue;
+			serviceModels = {
+				...serviceModels,
+				[purpose]: initialVoicePurpose && !serviceEnabled.chat
+					? []
+					: servicePresetModels(template, purpose).map((model) => model.upstream_id)
+			};
+		}
+		draftIssues = [];
+		manualCatalogKey = null;
 		error = '';
 		errorDetail = null;
+		step = 'models';
+	}
+
+	async function checkConnection() {
+		if (saving) return;
+		const generation = ++draftGeneration;
+		const key = draftKey;
+		const isCurrent = () => show && step === 'setup' && generation === draftGeneration && key === draftKey;
+		const enabled = enabledPurposes;
+		const services = servicesPayload();
+		error = '';
+		errorDetail = null;
+		draftIssues = [];
+		manualCatalogKey = null;
 		saving = true;
 		try {
-			if (initialVoicePurpose && !serviceEnabled.chat) {
-				// A media-only key must not be sent to the chat catalog endpoint.
-				candidates = [];
-				picked = [];
-				serviceModels = { ...serviceModels, [initialVoicePurpose]: [] };
-				step = 'models';
-				return;
-			}
 			let parsedHeaders: Record<string, string> | undefined = undefined;
 			if (customHeaders.trim()) {
 				try {
@@ -268,25 +313,25 @@
 					...(workspaceId.trim() ? { workspace_id: workspaceId.trim() } : {}),
 					...(isCustom ? { api_type: apiType } : {}),
 					...(parsedHeaders ? { custom_headers: parsedHeaders } : {}),
-					...(Object.keys(servicesPayload()).length ? { services: servicesPayload() } : {})
+					...(Object.keys(services).length ? { services } : {})
 				},
 				...(apiKey ? { api_key: apiKey } : {})
 			});
-			candidates = result?.models ?? [];
-			picked = candidates.map((model: any) => model.upstream_id ?? model.id);
-			// The presets of a service are offered without a catalog call.
-			for (const purpose of servicePurposes) {
-				if (serviceDeclaration(template, purpose).discovery !== 'preset') continue;
-				serviceModels = {
-					...serviceModels,
-					[purpose]: servicePresetModels(template, purpose).map((model) => model.upstream_id)
-				};
-			}
-			step = 'models';
+			if (!isCurrent()) return;
+			const outcome = checkDraftResult(result, enabled);
+			draftIssues = outcome.issues;
+			if (outcome.kind === 'ready') openModels(enabled.includes('chat') ? result.models ?? [] : []);
+			if (outcome.kind === 'manual') manualCatalogKey = key;
 		} catch (err) {
+			if (!isCurrent()) return;
 			showError(err);
+			const detail = (err as { providerError?: ProviderError | null })?.providerError;
+			if (enabled.includes('chat') && isMissingCatalog(detail) &&
+				(!detail?.purpose || detail.purpose === 'chat')) {
+				manualCatalogKey = key;
+			}
 		} finally {
-			saving = false;
+			if (generation === draftGeneration) saving = false;
 		}
 	}
 
@@ -334,13 +379,13 @@
 						display_name: candidate?.name ?? candidate?.display_name ?? upstreamId,
 						purpose,
 						adapter,
-						source: 'provider'
+						source: candidate?.source === 'manual' ? 'manual' : 'provider'
 					});
 				}
 				continue;
 			}
 			const discovery = serviceDeclaration(template, purpose).discovery;
-			if (discovery === 'manual') {
+			if (discovery === 'manual' || ((skipMediaCatalog || catalogUnavailable) && discovery === 'remote')) {
 				const upstreamId = (manualModel[purpose] ?? '').trim();
 				if (upstreamId) {
 					entries.push({ upstream_id: upstreamId, purpose, adapter, source: 'manual' });
@@ -519,7 +564,7 @@
 	onDestroy(stopPolling);
 </script>
 
-<Modal bind:show size="md">
+<Modal bind:show size="md" onRequestClose={close}>
 	<div class="flex flex-col gap-4" aria-labelledby="provider-wizard-title">
 		<h3 id="provider-wizard-title" class="text-lg font-semibold">{$i18n.t('Add a provider')}</h3>
 
@@ -726,10 +771,40 @@
 					{/if}
 				{/if}
 
+				{#if mediaOnly && !isOAuth}
+					<p class="text-xs text-gray-600 dark:text-gray-300">
+						{$i18n.t('This check only confirms that the media endpoints can be reached. Run a model test after saving.')}
+					</p>
+				{/if}
+				{#if draftIssues.length}
+					<div role="status" class="space-y-2 rounded-lg bg-red-50 p-3 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-300" data-testid="provider-draft-issues">
+						{#each draftIssues as issue}
+							<div class="break-words">
+								<p>
+									{issue.purpose ? `${$i18n.t(PURPOSE_LABEL_KEYS[issue.purpose])} · ` : ''}
+									{issue.error ? providerErrorSummary(issue.error) : $i18n.t('The connection check failed.')}
+								</p>
+								{#if issue.error}
+									<p>{providerErrorHint(issue.error)}</p>
+									<p>{$i18n.t('Suggested action: {{action}}', {
+										action: $i18n.t(providerErrorActionLabelKey(issue.error, { authType: 'api_key' }))
+									})}</p>
+								{/if}
+							</div>
+						{/each}
+					</div>
+				{/if}
+				{#if manualCatalogKey === draftKey}
+					<p role="status" class="rounded-lg bg-amber-50 p-3 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+						{$i18n.t('The provider did not return a model list. Use the exact model ID from the provider’s documentation.')}
+					</p>
+				{/if}
+
 				<div class="flex flex-wrap justify-between gap-2">
 					<button
 						type="button"
 						class="rounded-lg border px-3 py-2 text-sm dark:border-gray-700"
+						disabled={saving}
 						data-testid="provider-back"
 						on:click={() => (step = 'template')}
 					>
@@ -756,8 +831,19 @@
 							data-testid="provider-verify"
 							on:click={checkConnection}
 						>
-							{saving ? $i18n.t('Checking…') : initialVoicePurpose && !serviceEnabled.chat ? '选择模型 / Choose models' : $i18n.t('Check connection')}
+							{saving ? $i18n.t('Checking…') : hasDraftFailure ? $i18n.t('Retry') : $i18n.t('Check connection')}
 						</button>
+						{#if manualCatalogKey === draftKey}
+							<button
+								type="button"
+								class="rounded-lg border px-3 py-2 text-sm dark:border-gray-700"
+								disabled={saving}
+								data-testid="provider-continue-manual"
+								on:click={() => openModels([], true)}
+							>
+								{$i18n.t('Continue with manual model entry')}
+							</button>
+						{/if}
 					{/if}
 				</div>
 			</div>
@@ -779,7 +865,7 @@
 							<p class="text-xs font-medium">{$i18n.t(PURPOSE_LABEL_KEYS[purpose])}</p>
 							{#if discovery === 'preset'}
 								<p class="text-xs text-gray-600 dark:text-gray-300">
-									{$i18n.t('These models come from the official presets. Nothing is fetched.')}
+									{$i18n.t('These are official presets. Run a model test after saving to verify that they work.')}
 								</p>
 								{#each servicePresetModels(template, purpose) as model (model.upstream_id)}
 									<label
@@ -798,9 +884,9 @@
 										</span>
 									</label>
 								{/each}
-							{:else if discovery === 'manual'}
+							{:else if purpose !== 'chat' && (discovery === 'manual' || ((skipMediaCatalog || catalogUnavailable) && discovery === 'remote'))}
 								<p class="text-xs text-gray-600 dark:text-gray-300">
-									{$i18n.t('Type the model id yourself.')}
+									{$i18n.t('Enter the exact model ID from the provider’s documentation. Run a model test after saving.')}
 								</p>
 								<input
 									class="w-full rounded-lg border bg-transparent p-2 text-xs dark:border-gray-700"
@@ -809,13 +895,12 @@
 									placeholder={$i18n.t('Model id')}
 								/>
 							{:else if purpose === 'chat'}
-								{#if candidates.length === 0}
+								{#if catalogUnavailable}
 									<p class="rounded-lg border border-dashed p-3 text-xs">
-										{$i18n.t(
-											'The provider did not return a model list. You can continue and add model IDs later.'
-										)}
+										{$i18n.t('The provider did not return a model list. Use the exact model ID from the provider’s documentation.')}
 									</p>
-								{:else}
+								{/if}
+								{#if candidates.length > 0}
 									<div class="max-h-[45vh] space-y-1 overflow-y-auto">
 										{#each candidates as candidate (candidate.upstream_id ?? candidate.id)}
 											<label
@@ -843,6 +928,9 @@
 								{/if}
 								<div class="rounded-xl border p-2.5 bg-gray-50/60 dark:bg-gray-800/40 space-y-2 mt-2" data-testid="provider-manual-chat-box">
 									<p class="font-medium text-xs">{$i18n.t('Add custom model')}</p>
+									<p class="text-xs text-gray-600 dark:text-gray-300">
+										{$i18n.t('Enter the exact model ID from the provider’s documentation. Run a model test after saving.')}
+									</p>
 									<div class="flex gap-2">
 										<input
 											class="flex-1 rounded-lg border bg-transparent p-1.5 text-xs dark:border-gray-700"

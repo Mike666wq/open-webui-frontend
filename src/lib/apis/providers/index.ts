@@ -27,7 +27,11 @@ const providerErrorOf = (body: any): ProviderError | null => {
 	return null;
 };
 
-const request = async (path: string, options: RequestInit = {}) => {
+const request = async (
+	path: string,
+	options: RequestInit = {},
+	keepFailure?: (body: any) => boolean
+) => {
 	const token = typeof localStorage !== 'undefined' ? localStorage.token : '';
 	let response: Response;
 	try {
@@ -44,7 +48,7 @@ const request = async (path: string, options: RequestInit = {}) => {
 		throw new Error('Cannot reach the Open WebUI server. Check your connection and try again.');
 	}
 	const body = await response.json().catch(() => ({}));
-	if (!response.ok) {
+	if (!response.ok && !keepFailure?.(body)) {
 		const detail = body?.detail;
 		const message = [detail?.message, detail?.error?.message, detail, body?.message].find(
 			(value) => typeof value === 'string'
@@ -121,7 +125,13 @@ export const deleteProviderConnection = (id: string) =>
 export const verifyProviderConnection = (id: string) =>
 	request(`/connections/${encodeURIComponent(id)}/verify`, { method: 'POST', body: '{}' });
 export const verifyProviderDraft = (payload: Record<string, unknown>) =>
-	request('/connections/verify', { method: 'POST', body: JSON.stringify(payload) });
+	request(
+		'/connections/verify',
+		{ method: 'POST', body: JSON.stringify(payload) },
+		// A classified draft failure can carry a result for each service on a non-2xx response.
+		(body) => body?.ok === false && body?.status === 'failed' && body.services &&
+			typeof body.services === 'object'
+	);
 export const getProviderModels = (purpose = 'chat') =>
 	request(`/models?purpose=${encodeURIComponent(purpose)}`);
 export const testProviderModel = (id: string, payload: Record<string, unknown>, signal?: AbortSignal) =>
