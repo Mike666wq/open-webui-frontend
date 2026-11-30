@@ -944,7 +944,7 @@
 						toast.success($i18n.t('Settings saved successfully!'));
 					}}
 				/>
-			{:else if selectedTab === 'admin:audio'}
+			{:else if selectedTab === 'admin:audio' && $user?.role === 'admin'}
 				<AdminAudio
 					saveHandler={() => {
 						toast.success($i18n.t('Settings saved successfully!'));

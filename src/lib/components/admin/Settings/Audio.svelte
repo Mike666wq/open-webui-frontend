@@ -14,7 +14,7 @@
 		getVoices as _getVoices,
 		type RealtimeConfig
 	} from '$lib/apis/audio';
-	import { config } from '$lib/stores';
+	import { config, user } from '$lib/stores';
 
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import SensitiveInput from '$lib/components/common/SensitiveInput.svelte';
@@ -368,6 +368,11 @@
 	{/if}
 
 	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
+		{#if $user?.role === 'admin'}
+			{#await import('./AsrStatusCard.svelte') then { default: AsrStatusCard }}
+				<AsrStatusCard />
+			{/await}
+		{/if}
 		<AdminSettingSection title={$i18n.t('Voice calls')} first>
 			<AdminSettingRow label={$i18n.t('Call mode')}>
 				<SettingsSelect bind:value={realtime.ENABLED} ariaLabel={$i18n.t('Call mode')}>
