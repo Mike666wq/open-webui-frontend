@@ -1062,9 +1062,19 @@ const server = createServer(async (request, response) => {
 			}
 			if (payload.provider_template === 'minimax') {
 				const services = payload.config?.services ?? {};
-				const enabledPurposes = Object.keys(services).sort();
+				const enabledPurposes = Object.keys(services).filter((purpose) => services[purpose]?.enabled !== false).sort();
 				const voiceOnly = enabledPurposes.length === 1 && enabledPurposes[0] === 'transcription';
 				if (url.pathname.endsWith('/verify')) {
+					if (voiceOnly && services.transcription?.endpoint?.url) {
+						send(response, 200, {
+							ok: true,
+							status: 'reachable',
+							scope: 'reachability',
+							models: [],
+							services: { transcription: { status: 'reachable', scope: 'reachability' } }
+						});
+						return;
+					}
 					if (
 						JSON.stringify(enabledPurposes) !==
 							JSON.stringify(['chat', 'speech', 'transcription']) ||
