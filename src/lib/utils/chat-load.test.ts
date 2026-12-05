@@ -187,10 +187,11 @@ describe('continue-chat fork integration points', () => {
 		const call = chat.slice(Math.max(0, start - 500), start);
 		expect(call).toContain('await saveChatHandler(_chatId, history)');
 		// saveChatHandler itself enforces the shared/temporary semantics.
-		const saveStart = chat.indexOf('const saveChatHandler = async');
+		const saveStart = chat.indexOf('const saveChatHandlerNow = async');
 		const saveBody = chat.slice(saveStart, saveStart + 700);
 		expect(saveBody).toContain('if (isShared) return;');
-		expect(saveBody).toContain('if (!$temporaryChatEnabled)');
+		// Same rule as the old wrapping condition, now an early return.
+		expect(saveBody).toContain('if ($temporaryChatEnabled) return;');
 	});
 
 	it('serialises draft restore through one generation-aware entry', () => {
