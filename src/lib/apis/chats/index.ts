@@ -1310,6 +1310,95 @@ export const updateChatById = async (
 	return res;
 };
 
+type ChatMessageDeltaBody = {
+	messages: Record<string, Record<string, unknown>>;
+	currentId?: string | null;
+	base_updated_at?: number;
+};
+
+/**
+ * Persist explicit message changes.
+ *
+ * A chat whose messages are row-authoritative (marked by the message backfill)
+ * ignores a whole `history` snapshot on `POST /chats/{id}`; this is the write
+ * that reaches it. The server applies only the named fields of the named
+ * messages, inserts only genuinely new ones, and moves the pointer — so a
+ * stale snapshot can neither resurrect a deleted message nor overwrite one
+ * that is still generating. `base_updated_at` (the chat's `updated_at` the
+ * caller read) additionally makes the server skip a row that changed since.
+ */
+/**
+ * Whole-history write that reports the HTTP status instead of throwing the
+ * detail away. Only the legacy fallback uses it: it needs to tell a marked-chat
+ * conflict (the server refuses the snapshot) from a transient failure before
+ * deciding whether a retry is safe.
+ */
+export const updateChatByIdDetailed = async (token: string, id: string, chat: object) => {
+	try {
+		const res = await fetch(`${WEBUI_API_BASE_URL}/chats/${encodeURIComponent(id)}`, {
+			method: 'POST',
+			headers: {
+				Accept: 'application/json',
+				'Content-Type': 'application/json',
+				...(token && { authorization: `Bearer ${token}` })
+			},
+			body: JSON.stringify(chat)
+		});
+		let body: any = null;
+		try {
+			body = await res.json();
+		} catch {
+			body = null;
+		}
+		return { ok: res.ok, status: res.status, body };
+	} catch (error) {
+		return { ok: false, status: 0, body: null, error };
+	}
+};
+
+export const updateChatMessageDelta = async (
+	token: string,
+	id: string,
+	messageDelta: ChatMessageDeltaBody,
+	chatPatch: object | null = null
+) => {
+	let error = null;
+
+	const res = await fetch(`${WEBUI_API_BASE_URL}/chats/${id}`, {
+		method: 'POST',
+		headers: {
+			Accept: 'application/json',
+			'Content-Type': 'application/json',
+			...(token && { authorization: `Bearer ${token}` })
+		},
+		body: JSON.stringify({
+			// Non-message chat keys (models/params/files) ride along in the same
+			// request. No history: a snapshot must never be part of this write.
+			chat: chatPatch ?? {},
+			message_delta: messageDelta
+		})
+	})
+		.then(async (res) => {
+			if (!res.ok) throw await res.json();
+			return res.json();
+		})
+		.then((json) => {
+			return json;
+		})
+		.catch((err) => {
+			error = getErrorDetail(err);
+
+			console.error(err);
+			return null;
+		});
+
+	if (error) {
+		throw error;
+	}
+
+	return res;
+};
+
 export const compactChatById = async (token: string, id: string, model?: string | null) => {
 	let error = null;
 

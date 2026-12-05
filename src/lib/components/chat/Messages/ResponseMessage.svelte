@@ -470,16 +470,18 @@
 		feedbackLoading = true;
 		console.log('Feedback', rating, details);
 
+		// Only the fields this action owns. Sending a whole stale message is what
+		// let a later tag write erase a rating that had just been saved.
+		const annotationPatch = {
+			...(rating !== null ? { rating: rating } : {}),
+			...(rating !== null && rating !== message?.annotation?.rating
+				? { reason: null, details: null }
+				: {}),
+			...(details ? details : {})
+		};
 		const updatedMessage = {
 			...message,
-			annotation: {
-				...(message?.annotation ?? {}),
-				...(rating !== null ? { rating: rating } : {}),
-				...(rating !== null && rating !== message?.annotation?.rating
-					? { reason: null, details: null }
-					: {}),
-				...(details ? details : {})
-			}
+			annotation: { ...(message?.annotation ?? {}), ...annotationPatch }
 		};
 
 		const chat = await getChatById(localStorage.token, chatId).catch((error) => {
@@ -554,7 +556,12 @@
 		}
 
 		console.log(updatedMessage);
-		saveMessage(message.id, updatedMessage);
+		saveMessage(message.id, {
+			annotation: annotationPatch,
+			...((updatedMessage as any).feedbackId
+				? { feedbackId: (updatedMessage as any).feedbackId }
+				: {})
+		});
 
 		await tick();
 
@@ -572,16 +579,17 @@
 				console.log(tags);
 
 				if (tags) {
-					const taggedMessage = {
-						...message,
-						annotation: { ...(message?.annotation ?? {}), tags: tags }
-					};
-					feedbackItem.data = { ...feedbackItem.data, ...taggedMessage.annotation };
+					feedbackItem.data = {
+						...(feedbackItem.data as Record<string, any>),
+						...annotationPatch,
+						tags: tags
+					} as any;
 
-					saveMessage(message.id, taggedMessage);
+					// Tags only: the current rating/details/feedbackId stay untouched.
+					saveMessage(message.id, { annotation: { tags: tags } });
 					await updateFeedbackById(
 						localStorage.token,
-						taggedMessage.feedbackId,
+						(updatedMessage as any).feedbackId,
 						feedbackItem
 					).catch((error) => {
 						toast.error(`${error}`);

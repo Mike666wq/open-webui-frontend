@@ -12,7 +12,7 @@
 		resolveDraftRestore
 	} from '$lib/utils/chat-load';
 
-	import { getContext, onDestroy, onMount, tick } from 'svelte';
+	import { getContext, setContext, onDestroy, onMount, tick } from 'svelte';
 	import { fade } from 'svelte/transition';
 	const i18n: Writable<i18nType> = getContext('i18n');
 
@@ -104,8 +104,24 @@
 		importChats,
 		resolveChatMessageToolCall,
 		updateChatById,
-		updateChatFolderIdById
+		updateChatFolderIdById,
+		updateChatByIdDetailed,
+		updateChatMessageDelta
 	} from '$lib/apis/chats';
+	import {
+		deltaForChangedMessages,
+		planHistoryWrite,
+		supportsChatMessageDelta,
+		type MessageDeltaBody
+	} from '$lib/utils/chat-message-delta';
+	import { applyDeltaResponse, normalizeServerMessages } from '$lib/utils/chat-delta-apply';
+	import { sameSaveScope, type SaveScope } from '$lib/utils/save-scope';
+	import { runChatWrite } from '$lib/utils/chat-write-queue';
+	import {
+		decideLegacySave,
+		isMarkedChatConflict,
+		readChatNormalized
+	} from '$lib/utils/chat-save-policy';
 	import { generateOpenAIChatCompletion, getErrorMessage } from '$lib/apis/openai';
 	import { processUrl, processWebSearch } from '$lib/apis/retrieval';
 	import {
@@ -483,11 +499,133 @@
 		currentId: null
 	};
 
+	// The messages the server is known to hold. A save is diffed against this so
+	// only the changed messages are sent, which is the write a row-authoritative
+	// (marked) chat accepts. One shared container is passed to <Messages> so the
+	// two views cannot disagree about what has been saved.
+	const persistedChat = {
+		messages: null as Record<string, any> | null,
+		currentId: null as string | null,
+		// Bumped whenever the baseline is reseeded or the chat changes; a delta
+		// response only applies to the generation it was sent against.
+		epoch: 0
+	};
+	setContext('persistedChat', persistedChat);
+
+	const bumpBaselineEpoch = () => {
+		persistedChat.epoch += 1;
+	};
+
+	let baselineChatId = '';
+	$: if ($chatId !== baselineChatId) {
+		baselineChatId = $chatId;
+		bumpBaselineEpoch();
+	}
+
+	const seedPersistedChatBaseline = (messages?: Record<string, any>, currentId?: string | null) => {
+		persistedChat.messages = structuredClone(
+			normalizeServerMessages(messages ?? history?.messages ?? {})
+		);
+		persistedChat.currentId = currentId !== undefined ? currentId : (history?.currentId ?? null);
+		bumpBaselineEpoch();
+	};
+
+	/** Which chat + baseline generation async work belongs to right now. */
+	const saveScope = (): SaveScope => ({ chatId: $chatId, epoch: persistedChat.epoch });
+
+	/**
+	 * Re-read the same chat and make that the new baseline — but only if the
+	 * chat and baseline generation are still the ones this save started on.
+	 * Returns the post-refresh scope, or null when the work went stale.
+	 */
+	const refreshPersistedBaseline = async (_chatId: string, scope: SaveScope) => {
+		if (!sameSaveScope(scope, saveScope())) return null;
+		try {
+			const fresh = await getChatById(localStorage.token, _chatId);
+			// A→B→A bumps the epoch, so an unchanged chat id is not enough.
+			if (!sameSaveScope(scope, saveScope())) return null;
+			const messages = fresh?.chat?.history?.messages;
+			if (!messages) return null;
+			seedPersistedChatBaseline(
+				messages,
+				fresh.chat?.history?.currentId ?? fresh.chat?.currentId ?? null
+			);
+			return { fresh, scope: saveScope() };
+		} catch (error) {
+			console.warn('[chat] could not refresh the saved baseline', error);
+			return null;
+		}
+	};
+
+	/**
+	 * A turn (user message + assistant placeholder) the server created itself.
+	 *
+	 * `POST /api/chat/completions` writes both messages before it streams, so a
+	 * later save must never re-send them as inserts — a placeholder that is
+	 * still streaming is the server's row, not a local one. Recording it here
+	 * makes the next diff treat it as already persisted.
+	 */
+	const markTurnPersisted = (messages: Record<string, any>) => {
+		if (!persistedChat.messages) return;
+		for (const [messageId, message] of Object.entries(messages ?? {})) {
+			if (message) persistedChat.messages[messageId] = structuredClone(message);
+		}
+	};
+
+	const persistMessageDeltaDirect = async (
+		_chatId: string,
+		delta: MessageDeltaBody,
+		options: { silent?: boolean; chatPatch?: object | null } = {}
+	) => {
+		const scope = saveScope();
+		const chatIdAtSend = _chatId;
+		try {
+			const res = await updateChatMessageDelta(
+				localStorage.token,
+				_chatId,
+				delta,
+				options.chatPatch ?? null
+			);
+			// Everything below belongs to the chat this request was sent for.
+			if (!sameSaveScope(scope, saveScope()) || $chatId !== chatIdAtSend) return res;
+			if (res?.chat?.history?.messages) {
+				const applied = applyDeltaResponse({
+					baseline: persistedChat,
+					localMessages: history.messages,
+					delta,
+					serverMessages: res.chat.history.messages,
+					// Keep "omitted" distinct from an explicit null pointer.
+					serverCurrentId: res.chat.history.currentId,
+					epochAtSend: scope.epoch,
+					chatIdAtSend,
+					currentChatId: $chatId
+				});
+				if (applied) history = history;
+			}
+			return res;
+		} catch (error) {
+			// A failure for a save the user already navigated away from is not
+			// shown against the chat now on screen.
+			if (!options.silent && sameSaveScope(scope, saveScope())) {
+				console.error('[chat] failed to persist message delta', error);
+				toast.error($i18n.t('Failed to save conversation'));
+			}
+			return null;
+		}
+	};
+
+	/** All writes for one chat go through the same ordered queue. */
+	const persistMessageDelta = (
+		_chatId: string,
+		delta: MessageDeltaBody,
+		options: { silent?: boolean; chatPatch?: object | null } = {}
+	) => runChatWrite(_chatId, () => persistMessageDeltaDirect(_chatId, delta, options));
+
 	let taskIds = null;
 
 	// Chat Input
 	let prompt = '';
-	let chatFiles = [];
+	let chatFiles: any[] = [];
 	let files: any[] = [];
 	let params = {};
 	let chatVariables = {};
@@ -1430,6 +1568,14 @@
 			history.currentId = incoming.currentId;
 			autoScrollToBottom();
 		}
+		// Messages that arrived from the server are, by definition, what the
+		// server holds: record them so a later save never sends them back as
+		// an "insert" (which the server would treat as an update of its row).
+		if (persistedChat.messages) {
+			for (const [id, message] of Object.entries(next) as [string, any][]) {
+				persistedChat.messages[id] = structuredClone(message);
+			}
+		}
 		history = history;
 	};
 
@@ -1444,6 +1590,12 @@
 				if ($chatId !== id || joinedChatId !== id) return;
 				chat = fresh;
 				mergeChatMessages(fresh.chat.history, baseline);
+				// Seed from the payload the server just returned, not from the
+				// merged local history: an unsaved local edit must stay pending.
+				seedPersistedChatBaseline(
+					fresh.chat.history?.messages ?? {},
+					fresh.chat.history?.currentId ?? null
+				);
 			} catch (error) {
 				if ($chatId === id && joinedChatId === id) {
 					// A share with a transient auth error stays mounted with an error;
@@ -1459,7 +1611,9 @@
 						toast.error(detail, {
 							id: 'chat-load-error',
 							duration: 8000,
-							action: !embedded ? { label: $i18n.t('Retry'), onClick: () => refreshChat() } : undefined
+							action: !embedded
+								? { label: $i18n.t('Retry'), onClick: () => refreshChat() }
+								: undefined
 						});
 					}
 				}
@@ -1797,6 +1951,11 @@
 				}
 
 				history.messages[event.message_id] = message;
+				// This state came from the server, so it is what the server holds;
+				// recording it keeps a later save from echoing it back.
+				if (persistedChat.messages) {
+					persistedChat.messages[event.message_id] = structuredClone(message);
+				}
 			}
 		} else {
 			// Non-active chat completion: queue stays in the global store.
@@ -2417,10 +2576,23 @@
 				});
 			}
 		} else if (!$temporaryChatEnabled) {
-			// Patch only the new message, so a running backend turn keeps its current output.
-			await updateChatById(localStorage.token, $chatId, {
-				history: { currentId: history.currentId, messages: changedMessages }
-			});
+			// Patch only the new message (plus the re-parented next user message),
+			// so a running backend turn keeps its current output. The delta names
+			// exactly those messages; the server derives childrenIds from parentId.
+			if (supportsChatMessageDelta($config)) {
+				const delta = deltaForChangedMessages(
+					changedMessages,
+					persistedChat.messages,
+					history.currentId
+				);
+				if (delta) await persistMessageDelta($chatId, delta);
+			} else {
+				// Old backends have no delta route/semantics; keep the existing sparse
+				// history patch that they already understand.
+				await updateChatById(localStorage.token, $chatId, {
+					history: { currentId: history.currentId, messages: changedMessages }
+				});
+			}
 		}
 		return id;
 	};
@@ -2920,9 +3092,7 @@
 				toast.error(detail, {
 					id: 'chat-load-error',
 					duration: 8000,
-					action: !embedded
-						? { label: $i18n.t('Retry'), onClick: () => loadChat() }
-						: undefined
+					action: !embedded ? { label: $i18n.t('Retry'), onClick: () => loadChat() } : undefined
 				});
 			}
 			return null;
@@ -2988,6 +3158,9 @@
 					(chatContent?.history ?? undefined) !== undefined
 						? chatContent.history
 						: convertMessagesToHistory(chatContent.messages);
+				// Snapshot the loaded history before any local edit mutates it in
+				// place: later saves are diffed against exactly this.
+				seedPersistedChatBaseline();
 				if (chat?.current_message_id && history?.messages?.[chat.current_message_id]) {
 					history.currentId = chat.current_message_id;
 				}
@@ -3087,9 +3260,7 @@
 				toast.error($i18n.t('Failed to load chat'), {
 					id: 'chat-load-error',
 					duration: 8000,
-					action: !embedded
-						? { label: $i18n.t('Retry'), onClick: () => loadChat() }
-						: undefined
+					action: !embedded ? { label: $i18n.t('Retry'), onClick: () => loadChat() } : undefined
 				});
 				console.warn('[note-chat] chat response missing chat payload', {
 					chatIdProp,
@@ -3160,7 +3331,13 @@
 	};
 
 	const canSendProviderImages = (inputFiles: any[], fromQueue = false): boolean => {
-		if (imageGenerationEnabled || !inputFiles.some((file) => file.type === 'image' || isRasterImageContentType(file?.content_type))) return true;
+		if (
+			imageGenerationEnabled ||
+			!inputFiles.some(
+				(file) => file.type === 'image' || isRasterImageContentType(file?.content_type)
+			)
+		)
+			return true;
 		const vision = imageInputStatus(selectedModelIds, $models);
 		if (vision === 'supported') return true;
 		toast.warning(
@@ -3171,11 +3348,21 @@
 			),
 			{
 				duration: 12000,
-				action: { label: $i18n.t('Manage provider models'), onClick: () => showSettings.set('connections') },
-				...(!fromQueue ? { cancel: {
-					label: $i18n.t('Remove images'),
-					onClick: () => (files = files.filter((file) => file.type !== 'image' && !isRasterImageContentType(file?.content_type)))
-				} } : {})
+				action: {
+					label: $i18n.t('Manage provider models'),
+					onClick: () => showSettings.set('connections')
+				},
+				...(!fromQueue
+					? {
+							cancel: {
+								label: $i18n.t('Remove images'),
+								onClick: () =>
+									(files = files.filter(
+										(file) => file.type !== 'image' && !isRasterImageContentType(file?.content_type)
+									))
+							}
+						}
+					: {})
 			}
 		);
 		return false;
@@ -3198,7 +3385,13 @@
 			return;
 		}
 
-		if (!canSendProviderImages(queue.flatMap((message) => message.files ?? []), true)) return;
+		if (
+			!canSendProviderImages(
+				queue.flatMap((message) => message.files ?? []),
+				true
+			)
+		)
+			return;
 		processingQueueChats.add(targetChatId);
 		const queuedMessages = [...queue];
 		const queuedMessageIds = new Set(queuedMessages.map((m) => m.id));
@@ -3327,13 +3520,30 @@
 
 		if ($chatId == _chatId) {
 			if (!$temporaryChatEnabled) {
-				chat = await updateChatById(localStorage.token, _chatId, {
-					models: selectedModels,
-					messages: messages,
-					history: history,
-					params: params,
-					files: chatFiles
-				});
+				// Only the messages the action touched are sent, plus the pointer.
+				// A whole-history write would be ignored on a marked chat.
+				const touched = Object.fromEntries(
+					(res?.messages ?? [])
+						.filter((message) => message?.id && history.messages[message.id])
+						.map((message) => [message.id, history.messages[message.id]])
+				);
+				if (supportsChatMessageDelta($config)) {
+					const delta = deltaForChangedMessages(touched, persistedChat.messages, history.currentId);
+					if (delta) {
+						await persistMessageDelta(_chatId, delta, {
+							chatPatch: { models: selectedModels, params: params, files: chatFiles }
+						});
+					}
+				} else {
+					// Compatibility path used before the backend advertises deltas.
+					chat = await updateChatById(localStorage.token, _chatId, {
+						models: selectedModels,
+						messages: messages,
+						history: history,
+						params: params,
+						files: chatFiles
+					});
+				}
 
 				await refreshChatList(localStorage.token);
 			}
@@ -4102,11 +4312,7 @@
 					)
 				);
 
-				if (
-					hasImages &&
-					visionCapability(model) === false &&
-					!imageGenerationEnabled
-				) {
+				if (hasImages && visionCapability(model) === false && !imageGenerationEnabled) {
 					toast.error(
 						$i18n.t('Model {{modelName}} is not vision capable', {
 							modelName: model.name ?? model.id
@@ -4146,6 +4352,18 @@
 				);
 				submittedTaskIds =
 					completion?.task_ids ?? (completion?.task_id ? [completion.task_id] : []);
+
+				if (completion && !completion.error) {
+					// The server wrote this turn itself (user message plus the
+					// assistant placeholders), so a later save must not re-send them
+					// as inserts — the placeholders are still its to fill in.
+					markTurnPersisted({
+						...Object.fromEntries(
+							messageIdsList.map(({ message_id }) => [message_id, history.messages[message_id]])
+						),
+						...(history.messages[parentId] ? { [parentId]: history.messages[parentId] } : {})
+					});
+				}
 			} finally {
 				if (chatEventEmitter) clearInterval(chatEventEmitter);
 			}
@@ -4270,7 +4488,7 @@
 		if ($temporaryChatEnabled) {
 			messages = [
 				...messages,
-				..._messages.map((message) => ({
+				..._messages.map((message: any) => ({
 					...message,
 					...(message.output && message.role === 'assistant'
 						? { output: message.output }
@@ -4615,7 +4833,7 @@
 		await sendMessage(history, userMessageId);
 	};
 
-	const regenerateResponse = async (message, suggestionPrompt = null) => {
+	const regenerateResponse = async (message: any, suggestionPrompt: any = null) => {
 		console.log('regenerateResponse');
 
 		if (history.currentId) {
@@ -4750,6 +4968,8 @@
 
 			_chatId = chat.id;
 			await chatId.set(_chatId);
+			// The whole history was just created server-side; that is the baseline.
+			seedPersistedChatBaseline();
 
 			if (!embedded) {
 				saveDraft(getChatInputDraft(), _chatId, false);
@@ -4776,20 +4996,108 @@
 		return _chatId;
 	};
 
-	const saveChatHandler = async (_chatId, history) => {
+	const saveChatHandlerNow = async (_chatId, history) => {
 		if (isShared) return;
-		if ($chatId == _chatId) {
-			if (!$temporaryChatEnabled) {
-				chat = await updateChatById(localStorage.token, _chatId, {
-					models: selectedModels,
-					history: history,
-					messages: createMessagesList(history, history.currentId),
-					params: params,
-					files: chatFiles
-				});
+		if ($chatId != _chatId) return;
+		if ($temporaryChatEnabled) return;
+
+		// The whole operation — refresh, recompute, request, write-back, error
+		// feedback — is bound to this chat and this baseline generation.
+		let scope = saveScope();
+		if (scope.chatId !== _chatId) return;
+
+		const deltaSupported = supportsChatMessageDelta($config);
+
+		const sendDelta = async (delta: MessageDeltaBody) => {
+			if (!sameSaveScope(scope, saveScope())) return;
+			const saved = await persistMessageDeltaDirect(_chatId, delta, {
+				chatPatch: { models: selectedModels, params: params, files: chatFiles }
+			});
+			// A stale response must not replace `chat` for another conversation.
+			if (!sameSaveScope(scope, saveScope())) return;
+			if (saved) chat = saved;
+		};
+
+		const warnNotSaved = () =>
+			toast.warning(
+				$i18n.t('This change was not saved: it cannot be sent as an explicit message update.')
+			);
+
+		const plan = deltaSupported
+			? planHistoryWrite(persistedChat.messages, history, {
+					persistedCurrentId: persistedChat.currentId
+				})
+			: {
+					mode: 'legacy' as const,
+					reason: 'backend has not advertised chat_message_delta',
+					removed: []
+				};
+
+		if (plan.mode === 'skip') return;
+		if (plan.mode === 'delta') {
+			await sendDelta(plan.delta);
+			return;
+		}
+
+		if (deltaSupported) {
+			// The plan cannot be a delta (a removal, or an absent/dirty baseline).
+			// Re-read the same chat and recompute before deciding anything.
+			const refresh = await refreshPersistedBaseline(_chatId, scope);
+			if (!refresh) return;
+			scope = refresh.scope;
+
+			const replanned = planHistoryWrite(persistedChat.messages, history, {
+				persistedCurrentId: persistedChat.currentId
+			});
+			if (replanned.mode === 'skip') return;
+			if (replanned.mode === 'delta') {
+				await sendDelta(replanned.delta);
+				return;
+			}
+
+			// Row authority is per chat: only a marked chat refuses the snapshot.
+			if (decideLegacySave(readChatNormalized(refresh.fresh?.chat ?? refresh.fresh)) === 'skip') {
+				if (!sameSaveScope(scope, saveScope())) return;
+				console.warn(`[chat] marked chat cannot take a whole-history write (${plan.reason})`);
+				warnNotSaved();
+				return;
 			}
 		}
+
+		const result = await updateChatByIdDetailed(localStorage.token, _chatId, {
+			models: selectedModels,
+			history: history,
+			messages: createMessagesList(history, history.currentId),
+			params: params,
+			files: chatFiles
+		});
+
+		// The response describes the chat as it was when the save started.
+		if (!sameSaveScope(scope, saveScope())) return;
+
+		if (!result.ok) {
+			if (isMarkedChatConflict(result)) {
+				// Server says the chat is row-authoritative. Keep the pending
+				// difference, tell the user, never loop the snapshot write.
+				console.warn('[chat] server refused a snapshot for a marked chat');
+				warnNotSaved();
+				await refreshPersistedBaseline(_chatId, scope);
+				return;
+			}
+			console.error('[chat] failed to save conversation', result);
+			toast.error($i18n.t('Failed to save conversation'));
+			return;
+		}
+
+		chat = result.body;
+		const savedMessages = result.body?.chat?.history?.messages;
+		if (savedMessages) {
+			seedPersistedChatBaseline(savedMessages, result.body.chat.history.currentId ?? null);
+		}
 	};
+
+	const saveChatHandler = (_chatId: string, history: any) =>
+		runChatWrite(_chatId, () => saveChatHandlerNow(_chatId, history));
 
 	const saveControls = async () => {
 		if (isShared) return;
@@ -4839,7 +5147,11 @@
 			const key = `chat-input${chatId ? `-${chatId}` : ''}`;
 			const write = () => {
 				let previous: unknown;
-				try { previous = JSON.parse(sessionStorage.getItem(key) ?? '{}'); } catch { previous = {}; }
+				try {
+					previous = JSON.parse(sessionStorage.getItem(key) ?? '{}');
+				} catch {
+					previous = {};
+				}
 				sessionStorage.setItem(key, JSON.stringify(draft));
 				void updateDraftFiles(previous, draft, key).catch((error) => console.error(error));
 			};
@@ -4872,8 +5184,11 @@
 			clearTimeout(saveDraftTimeout);
 		}
 		const key = `chat-input${chatId ? `-${chatId}` : ''}`;
-		try { await markDraftFiles(JSON.parse(sessionStorage.getItem(key) ?? '{}'), false, key); }
-		catch (error) { console.error(error); } // Retaining an upload is safe if the server is temporarily unavailable.
+		try {
+			await markDraftFiles(JSON.parse(sessionStorage.getItem(key) ?? '{}'), false, key);
+		} catch (error) {
+			console.error(error);
+		} // Retaining an upload is safe if the server is temporarily unavailable.
 		sessionStorage.removeItem(key);
 	};
 

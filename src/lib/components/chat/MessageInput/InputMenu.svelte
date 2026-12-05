@@ -26,6 +26,8 @@
 	import Knowledge from './InputMenu/Knowledge.svelte';
 	import AttachWebpageModal from './AttachWebpageModal.svelte';
 	import GlobeAlt from '$lib/components/icons/GlobeAlt.svelte';
+	import ArrowUpLeft from '$lib/components/icons/ArrowUpLeft.svelte';
+	import { OFFICIAL_ANSWER_SOURCES } from '../AnswerImport/answer-import';
 
 	const i18n: any = getContext('i18n');
 
@@ -44,6 +46,8 @@
 	export let onUpload: Function;
 	export let onClose: Function;
 	export let onCompare: () => void = () => {};
+	/** Opens the "import an answer" dialog owned by MessageInput. */
+	export let onAnswerImport: Function = () => {};
 	export let toolApprovalMode = 'full';
 	export let onToolApprovalModeChange: Function = () => {};
 
@@ -266,6 +270,18 @@
 							<path d="M12 4v16M5.5 12h4M14.5 12h4M16.5 10v4" />
 						</svg>
 						<span>{$i18n.t('Compare text')}</span>
+					</button>
+
+					<button
+						type="button"
+						class="flex gap-2 w-full items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal select-none cursor-pointer hover:bg-gray-50/40 dark:hover:bg-gray-800/40 rounded-xl text-left"
+						data-testid="input-menu-answer-import"
+						on:click={() => {
+							tab = 'answer_import';
+						}}
+					>
+						<ArrowUpLeft className="size-3.5 shrink-0" />
+						<span>{$i18n.t('Import an answer')}</span>
 					</button>
 
 					<Tooltip
@@ -566,6 +582,60 @@
 							</button>
 						{/if}
 					{/if}
+				</div>
+			{:else if tab === 'answer_import'}
+				<div class="flex max-h-72 flex-col overflow-hidden" in:fly={{ x: 20, duration: 150 }}>
+					<button
+						class="flex w-full shrink-0 justify-between gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal select-none cursor-pointer rounded-xl hover:bg-gray-50/40 dark:hover:bg-gray-800/40"
+						on:click={() => {
+							tab = '';
+						}}
+					>
+						<ChevronLeft />
+
+						<div class="flex items-center w-full justify-between">
+							<div>
+								{$i18n.t('Import an answer')}
+							</div>
+						</div>
+					</button>
+
+					<div class="flex flex-col gap-1 overflow-y-auto scrollbar-thin">
+						<div class="px-2 pb-1 text-xs text-gray-500 dark:text-gray-400">
+							{$i18n.t('Open the official site, copy the answer yourself, then paste it here.')}
+						</div>
+
+						{#each OFFICIAL_ANSWER_SOURCES as official (official.id)}
+							<a
+								href={official.url}
+								target="_blank"
+								rel="noopener noreferrer"
+								class="flex w-full gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal select-none cursor-pointer hover:bg-gray-50/40 dark:hover:bg-gray-800/40 rounded-xl text-left"
+								data-testid="answer-import-source-link-{official.id}"
+								on:click={() => {
+									show = false;
+								}}
+							>
+								<ArrowUpLeft className="size-3.5 shrink-0" />
+								<span class="line-clamp-1">{official.label}</span>
+							</a>
+						{/each}
+
+						<div class="h-px mx-1 my-1 bg-gray-100 dark:bg-gray-800"></div>
+
+						<button
+							type="button"
+							class="flex w-full gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal select-none cursor-pointer hover:bg-gray-50/40 dark:hover:bg-gray-800/40 rounded-xl text-left"
+							data-testid="answer-import-open-dialog"
+							on:click={() => {
+								show = false;
+								onAnswerImport();
+							}}
+						>
+							<Note className="size-3.5 shrink-0" />
+							<span class="line-clamp-1">{$i18n.t('Paste an answer…')}</span>
+						</button>
+					</div>
 				</div>
 			{:else if tab === 'tool_permissions'}
 				<div class="flex max-h-72 flex-col overflow-hidden" in:fly={{ x: 20, duration: 150 }}>

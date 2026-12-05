@@ -41,8 +41,11 @@
 		showFileNavDir,
 		selectedTerminalId,
 		TTSWorker,
-		temporaryChatEnabled
+		temporaryChatEnabled,
+		chatId as activeChatId
 	} from '$lib/stores';
+
+	import { page } from '$app/stores';
 
 	import {
 		convertHeicToJpeg,
@@ -80,6 +83,8 @@
 	import { getSuggestionRenderer } from '../common/RichTextInput/suggestions';
 
 	import InputMenu from './MessageInput/InputMenu.svelte';
+	import AnswerImportModal from './AnswerImport/AnswerImportModal.svelte';
+	import { appendToInput } from './AnswerImport/answer-import';
 	import VoiceRecording from './MessageInput/VoiceRecording.svelte';
 	import ModelSelector from './ModelSelector.svelte';
 	import ModelControls from './MessageInput/ModelControls.svelte';
@@ -235,6 +240,13 @@
 	export let chatTasks = [];
 
 	let inputContent = null;
+
+	let showAnswerImportModal = false;
+	/**
+	 * Path + chat id at the moment the import dialog opens. The dialog compares
+	 * this key before writing, so a quote can never land in another chat.
+	 */
+	$: answerImportChatKey = `${$page?.url?.pathname ?? ''}|${chatId || $activeChatId || ''}`;
 
 	let showInputVariablesModal = false;
 	let inputVariablesModalCallback = (variableValues) => {};
@@ -451,6 +463,20 @@
 			await tick();
 			if (cb) await cb(text);
 		}
+	};
+
+	/**
+	 * Appends an imported answer to the draft the user is editing. This is the
+	 * same input path every other programmatic fill uses (no submit, no send):
+	 * the user still writes the follow-up and presses send themselves.
+	 */
+	const handleInsertAnswerQuote = async (block: string) => {
+		// `prompt` mirrors the editor's markdown on every input event, so it is
+		// the smallest reliable source for the draft the user is looking at.
+		const current = (prompt ?? '').trimEnd();
+		await setText(appendToInput(current, block));
+		await tick();
+		focus({ preventScroll: true });
 	};
 
 	export const showStatus = async () => {
@@ -2331,6 +2357,9 @@
 								<div class="ml-1 self-end flex items-center">
 									<InputMenu
 										onCompare={openComparison}
+										onAnswerImport={() => {
+											showAnswerImportModal = true;
+										}}
 										bind:files
 										selectedModels={selectedModelIds}
 										fileUploadCapableModels={getFilesystemUploadTerminal(
@@ -2909,6 +2938,12 @@
 		</div>
 	</div>
 {/if}
+
+<AnswerImportModal
+	bind:show={showAnswerImportModal}
+	chatKey={answerImportChatKey}
+	onInsert={handleInsertAnswerQuote}
+/>
 
 <style>
 	.call-active {
