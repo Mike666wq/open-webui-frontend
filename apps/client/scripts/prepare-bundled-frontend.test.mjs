@@ -9,13 +9,13 @@ import { prepareBundledFrontend, sha256File, validateFrontendLock } from './prep
 
 const hash = value => createHash('sha256').update(value).digest('hex');
 const repository = 'Mike666wq/open-webui-frontend';
-const upstreamCommit = '6a18585ff4c2e5f6805f682222cfbc46dc669ef8';
+const upstreamCommit = '926f826eaef6179c092a936eede6c7363e425975';
 
 async function fixture({ extra = null, sourceCommit = 'a'.repeat(40) } = {}) {
   const root = await mkdtemp(path.join(tmpdir(), 'frontend-test-'));
   const content = { 'index.html': '<html>official UI</html>', '_app/immutable/chunk.js': 'export const version = "0.12.2";' };
   const manifest = {
-    schema: 1, sourceRepository: repository, sourceCommit, upstreamCommit, upstreamVersion: '0.12.2',
+    schema: 1, sourceRepository: repository, sourceCommit, upstreamCommit, upstreamVersion: '0.13.5',
     entry: 'index.html', pageRoutes: ['^/$', '^/auth/?$', '^/c/[^/]+/?$'],
     files: Object.entries(content).map(([filename, bytes]) => ({
       path: filename, size: Buffer.byteLength(bytes), sha256: hash(bytes),
@@ -32,7 +32,7 @@ async function fixture({ extra = null, sourceCommit = 'a'.repeat(40) } = {}) {
   ].join('\n'), archive], { input: JSON.stringify(data), encoding: 'utf8' });
   assert.equal(zip.status, 0, zip.stderr);
   const lock = {
-    schema: 1, sourceRepository: repository, sourceCommit, upstreamVersion: '0.12.2', upstreamCommit,
+    schema: 1, sourceRepository: repository, sourceCommit, upstreamVersion: '0.13.5', upstreamCommit,
     archiveUrl: `https://github.com/${repository}/releases/download/frontend-${sourceCommit.slice(0, 12)}/open-webui-frontend.zip`,
     archiveSha256: await sha256File(archive), manifestSha256: hash(data['frontend-manifest.json']),
   };

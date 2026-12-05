@@ -164,9 +164,9 @@ jobs:
             exit 0
           fi
           cat > RELEASE_NOTES.md <<EOF
-          Complete official Open WebUI v0.12.2 frontend baseline.
+          Complete official Open WebUI v0.13.5 frontend baseline.
 
-          Upstream: open-webui/open-webui@6a18585ff4c2e5f6805f682222cfbc46dc669ef8
+          Upstream: open-webui/open-webui@926f826eaef6179c092a936eede6c7363e425975
           Frontend source: ${GITHUB_REPOSITORY}@${GITHUB_SHA}
 
           The ZIP contains the static frontend and frontend-manifest.json. Android consumers must pin the source commit and ZIP SHA256. Backend and APK pipelines synchronize this verified release before their next build.

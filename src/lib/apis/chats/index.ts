@@ -1,6 +1,14 @@
 import { WEBUI_API_BASE_URL } from '$lib/constants';
+import { toChatLoadError } from '$lib/utils/chat-load';
 import { getTimeRange } from '$lib/utils';
-import { getErrorDetail, toChatLoadError } from '$lib/utils/chat-load';
+
+const getErrorDetail = (err: any) => {
+	if (Array.isArray(err?.detail)) {
+		return err.detail.map((e: { msg?: string }) => e.msg || JSON.stringify(e)).join(', ');
+	}
+
+	return err?.detail ?? err;
+};
 
 export const getChatConfig = async (token: string) => {
 	let error = null;
@@ -196,13 +204,30 @@ export const getChatList = async (
 	token: string = '',
 	page: number | null = null,
 	include_pinned: boolean = false,
-	include_folders: boolean = false
+	include_folders: boolean = false,
+	view: {
+		sortBy?: 'updated_at' | 'created_at';
+		status?: 'active' | 'archived' | 'all';
+		limit?: number;
+	} = {}
 ) => {
 	let error = null;
 	const searchParams = new URLSearchParams();
 
 	if (page !== null) {
 		searchParams.append('page', `${page}`);
+	}
+
+	if (view.limit) {
+		searchParams.append('limit', `${view.limit}`);
+	}
+
+	if (view.sortBy) {
+		searchParams.append('sort_by', view.sortBy);
+	}
+
+	if (view.status) {
+		searchParams.append('status', view.status);
 	}
 
 	if (include_folders) {
@@ -242,9 +267,10 @@ export const getChatList = async (
 		return [];
 	}
 
+	// Date headings follow the date the list is sorted by.
 	return res.map((chat) => ({
 		...chat,
-		time_range: getTimeRange(chat.updated_at)
+		time_range: getTimeRange(view.sortBy === 'created_at' ? chat.created_at : chat.updated_at)
 	}));
 };
 
@@ -305,7 +331,8 @@ export const getChatListByUserId = async (
 export const getArchivedChatList = async (
 	token: string = '',
 	page: number = 1,
-	filter?: object
+	filter?: object,
+	signal?: AbortSignal
 ) => {
 	let error = null;
 
@@ -322,6 +349,7 @@ export const getArchivedChatList = async (
 
 	const res = await fetch(`${WEBUI_API_BASE_URL}/chats/archived?${searchParams.toString()}`, {
 		method: 'GET',
+		signal,
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
@@ -336,10 +364,13 @@ export const getArchivedChatList = async (
 			return json;
 		})
 		.catch((err) => {
+			if (signal?.aborted) return null;
 			error = getErrorDetail(err);
 			console.error(err);
 			return null;
 		});
+
+	if (signal?.aborted) return null;
 
 	if (error) {
 		throw error;
@@ -379,7 +410,12 @@ export const getArchivedChatCount = async (token: string = '') => {
 	return res;
 };
 
-export const getSharedChatList = async (token: string = '', page: number = 1, filter?: object) => {
+export const getSharedChatList = async (
+	token: string = '',
+	page: number = 1,
+	filter?: object,
+	signal?: AbortSignal
+) => {
 	let error = null;
 
 	const searchParams = new URLSearchParams();
@@ -395,6 +431,7 @@ export const getSharedChatList = async (token: string = '', page: number = 1, fi
 
 	const res = await fetch(`${WEBUI_API_BASE_URL}/chats/shared?${searchParams.toString()}`, {
 		method: 'GET',
+		signal,
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
@@ -409,10 +446,13 @@ export const getSharedChatList = async (token: string = '', page: number = 1, fi
 			return json;
 		})
 		.catch((err) => {
+			if (signal?.aborted) return null;
 			error = getErrorDetail(err);
 			console.error(err);
 			return null;
 		});
+
+	if (signal?.aborted) return null;
 
 	if (error) {
 		throw error;
@@ -472,6 +512,18 @@ export const getAllChats = async (token: string) => {
 	}
 
 	return chats;
+};
+
+export const getChatSearchSnippet = async (token: string, id: string, text: string) => {
+	const searchParams = new URLSearchParams({ text });
+	const res = await fetch(`${WEBUI_API_BASE_URL}/chats/${id}/search/snippet?${searchParams}`, {
+		headers: {
+			Accept: 'application/json',
+			...(token && { authorization: `Bearer ${token}` })
+		}
+	});
+	if (!res.ok) throw getErrorDetail(await res.json());
+	return (await res.json()) as string | null;
 };
 
 export const getChatListBySearchText = async (token: string, text: string, page: number = 1) => {
@@ -746,11 +798,12 @@ export const getChatListByTagName = async (token: string = '', tagName: string) 
 	}));
 };
 
-export const getChatById = async (token: string, id: string) => {
+export const getChatById = async (token: string, id: string, signal?: AbortSignal) => {
 	let error = null;
 	let status = 0;
 
 	const res = await fetch(`${WEBUI_API_BASE_URL}/chats/${encodeURIComponent(id)}`, {
+		signal,
 		method: 'GET',
 		headers: {
 			Accept: 'application/json',
@@ -767,6 +820,9 @@ export const getChatById = async (token: string, id: string) => {
 			return json;
 		})
 		.catch((err) => {
+			if (signal?.aborted) return null;
+			// Keep the detail the rest of the API layer rethrows, plus the status
+			// so a 404 can be told apart from a transient failure.
 			error = toChatLoadError(err, status);
 
 			console.error(err);
@@ -1310,93 +1366,21 @@ export const updateChatById = async (
 	return res;
 };
 
-type ChatMessageDeltaBody = {
-	messages: Record<string, Record<string, unknown>>;
-	currentId?: string | null;
-	base_updated_at?: number;
-};
-
-/**
- * Persist explicit message changes.
- *
- * A chat whose messages are row-authoritative (marked by the message backfill)
- * ignores a whole `history` snapshot on `POST /chats/{id}`; this is the write
- * that reaches it. The server applies only the named fields of the named
- * messages, inserts only genuinely new ones, and moves the pointer — so a
- * stale snapshot can neither resurrect a deleted message nor overwrite one
- * that is still generating. `base_updated_at` (the chat's `updated_at` the
- * caller read) additionally makes the server skip a row that changed since.
- */
-/**
- * Whole-history write that reports the HTTP status instead of throwing the
- * detail away. Only the legacy fallback uses it: it needs to tell a marked-chat
- * conflict (the server refuses the snapshot) from a transient failure before
- * deciding whether a retry is safe.
- */
-export const updateChatByIdDetailed = async (token: string, id: string, chat: object) => {
-	try {
-		const res = await fetch(`${WEBUI_API_BASE_URL}/chats/${encodeURIComponent(id)}`, {
-			method: 'POST',
-			headers: {
-				Accept: 'application/json',
-				'Content-Type': 'application/json',
-				...(token && { authorization: `Bearer ${token}` })
-			},
-			body: JSON.stringify(chat)
-		});
-		let body: any = null;
-		try {
-			body = await res.json();
-		} catch {
-			body = null;
-		}
-		return { ok: res.ok, status: res.status, body };
-	} catch (error) {
-		return { ok: false, status: 0, body: null, error };
-	}
-};
-
-export const updateChatMessageDelta = async (
+export const updateChatParams = async (
 	token: string,
 	id: string,
-	messageDelta: ChatMessageDeltaBody,
-	chatPatch: object | null = null
+	params: Record<string, unknown>
 ) => {
-	let error = null;
-
-	const res = await fetch(`${WEBUI_API_BASE_URL}/chats/${id}`, {
-		method: 'POST',
+	const res = await fetch(`${WEBUI_API_BASE_URL}/chats/${id}/params`, {
+		method: 'PATCH',
 		headers: {
-			Accept: 'application/json',
 			'Content-Type': 'application/json',
 			...(token && { authorization: `Bearer ${token}` })
 		},
-		body: JSON.stringify({
-			// Non-message chat keys (models/params/files) ride along in the same
-			// request. No history: a snapshot must never be part of this write.
-			chat: chatPatch ?? {},
-			message_delta: messageDelta
-		})
-	})
-		.then(async (res) => {
-			if (!res.ok) throw await res.json();
-			return res.json();
-		})
-		.then((json) => {
-			return json;
-		})
-		.catch((err) => {
-			error = getErrorDetail(err);
-
-			console.error(err);
-			return null;
-		});
-
-	if (error) {
-		throw error;
-	}
-
-	return res;
+		body: JSON.stringify(params)
+	});
+	if (!res.ok) throw getErrorDetail(await res.json());
+	return res.json();
 };
 
 export const compactChatById = async (token: string, id: string, model?: string | null) => {
@@ -1500,6 +1484,26 @@ export const resolveChatMessageToolCall = async (
 	return res;
 };
 
+export type ChatChild = {
+	id: string;
+	title: string;
+	type: 'subagent' | 'timer';
+	status: 'waiting' | 'running' | 'scheduled' | 'done';
+	created_at: number;
+	due_at: number | null;
+};
+
+export const getChatChildren = async (token: string, id: string): Promise<ChatChild[]> => {
+	const res = await fetch(`${WEBUI_API_BASE_URL}/chats/${id}/children`, {
+		headers: {
+			Accept: 'application/json',
+			authorization: `Bearer ${token}`
+		}
+	});
+	if (!res.ok) throw getErrorDetail(await res.json());
+	return res.json();
+};
+
 export const deleteChatById = async (token: string, id: string) => {
 	let error = null;
 
@@ -1532,10 +1536,11 @@ export const deleteChatById = async (token: string, id: string) => {
 	return res;
 };
 
-export const getTagsById = async (token: string, id: string) => {
+export const getTagsById = async (token: string, id: string, signal?: AbortSignal) => {
 	let error = null;
 
 	const res = await fetch(`${WEBUI_API_BASE_URL}/chats/${id}/tags`, {
+		signal,
 		method: 'GET',
 		headers: {
 			Accept: 'application/json',
@@ -1551,6 +1556,7 @@ export const getTagsById = async (token: string, id: string) => {
 			return json;
 		})
 		.catch((err) => {
+			if (signal?.aborted) return null;
 			error = getErrorDetail(err);
 
 			console.error(err);
@@ -1587,6 +1593,44 @@ export const addTagById = async (token: string, id: string, tagName: string) => 
 		})
 		.catch((err) => {
 			error = err.detail;
+			console.error(err);
+			return null;
+		});
+
+	if (error) {
+		throw error;
+	}
+
+	return res;
+};
+
+export const updateTagColorById = async (
+	token: string,
+	id: string,
+	tagName: string,
+	color: string
+) => {
+	let error = null;
+
+	const res = await fetch(`${WEBUI_API_BASE_URL}/chats/${id}/tags`, {
+		method: 'PATCH',
+		headers: {
+			Accept: 'application/json',
+			'Content-Type': 'application/json',
+			...(token && { authorization: `Bearer ${token}` })
+		},
+		body: JSON.stringify({
+			name: tagName,
+			color
+		})
+	})
+		.then(async (res) => {
+			if (!res.ok) throw await res.json();
+			return res.json();
+		})
+		.catch((err) => {
+			error = getErrorDetail(err);
+
 			console.error(err);
 			return null;
 		});

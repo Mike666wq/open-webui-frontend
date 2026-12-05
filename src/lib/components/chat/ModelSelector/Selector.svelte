@@ -34,7 +34,7 @@
 		MODEL_DOWNLOAD_POOL,
 		mobile,
 		models,
-		temporaryChatEnabled,
+		temporaryChat,
 		settings,
 		config,
 		showSettings

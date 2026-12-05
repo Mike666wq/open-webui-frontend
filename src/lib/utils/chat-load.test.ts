@@ -184,14 +184,16 @@ describe('continue-chat fork integration points', () => {
 		const marker = 'failed to persist socket error state';
 		const start = chat.indexOf(marker);
 		expect(start).toBeGreaterThan(-1);
-		const call = chat.slice(Math.max(0, start - 500), start);
+		const call = chat.slice(Math.max(0, start - 900), start);
 		expect(call).toContain('await saveChatHandler(_chatId, history)');
 		// saveChatHandler itself enforces the shared/temporary semantics.
-		const saveStart = chat.indexOf('const saveChatHandlerNow = async');
+		const saveStart = chat.indexOf('const saveChatHandler = async');
 		const saveBody = chat.slice(saveStart, saveStart + 700);
-		expect(saveBody).toContain('if (isShared) return;');
-		// Same rule as the old wrapping condition, now an early return.
-		expect(saveBody).toContain('if ($temporaryChatEnabled) return;');
+		// Continue-mode shares are writable, so the guard asks the shared-read-only
+		// helper rather than the plain "not the owner" flag.
+		expect(saveBody).toContain('isSharedReadOnly(chat, $user?.id)');
+		// Upstream 0.13.5 keeps the temporary-chat guard as the wrapping condition.
+		expect(saveBody).toContain('if (!$temporaryChat)');
 	});
 
 	it('serialises draft restore through one generation-aware entry', () => {
@@ -221,7 +223,7 @@ describe('continue-chat fork integration points', () => {
 		expect(chatIndex).toContain('return JSON.stringify(history) !== before;');
 		expect(chat).toContain('const historyRepaired = sanitizeHistory(history);');
 		expect(chat).toContain(
-			'if (historyRepaired && !isShared && !$temporaryChatEnabled) {'
+			'if (historyRepaired && !isShared && !$temporaryChat) {'
 		);
 		expect(chat).toContain('void saveChatHandler(repairedChatId, history)');
 	});

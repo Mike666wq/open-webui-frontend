@@ -12,7 +12,7 @@ import {
 } from './frontend-bundle.mjs';
 
 const provenance = {
-	upstreamVersion: '0.12.2',
+	upstreamVersion: '0.13.5',
 	upstreamCommit: '6a18585ff4c2e5f6805f682222cfbc46dc669ef8',
 	sourceRepository: 'Mike666wq/open-webui-frontend',
 	sourceCommit: '1234567890abcdef1234567890abcdef12345678'
