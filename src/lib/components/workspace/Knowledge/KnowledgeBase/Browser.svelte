@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { getContext, onDestroy } from 'svelte';
-	import { beforeNavigate, goto } from '$app/navigation';
+	import { getPageContext } from '$lib/utils/page';
+	const { goto } = getPageContext();
+	import { beforeNavigate } from '$app/navigation';
 	import { mobile } from '$lib/stores';
 	import { createFocusTrap } from 'focus-trap';
 	import Files from './Files.svelte';
