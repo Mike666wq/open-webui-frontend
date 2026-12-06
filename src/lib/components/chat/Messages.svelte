@@ -1,37 +1,13 @@
 <script lang="ts">
 	import { v4 as uuidv4 } from 'uuid';
-	import { config, settings, user as _user, mobile, temporaryChatEnabled } from '$lib/stores';
+	import { config, settings, user as _user, mobile } from '$lib/stores';
 	import { refreshChatList } from '$lib/stores/chatList';
 	import { tick, getContext, onMount, onDestroy, createEventDispatcher } from 'svelte';
-	import { type Writable } from 'svelte/store';
-	import type { i18n as i18nType } from 'i18next';
 	const dispatch = createEventDispatcher();
 
 	import { toast } from 'svelte-sonner';
-	import {
-		deleteChatMessageById,
-		getChatById,
-		updateChatById,
-		updateChatByIdDetailed,
-		updateChatMessageDelta
-	} from '$lib/apis/chats';
-	import {
-		buildDelta,
-		deltaForUpdatedMessage,
-		explicitMessagePatch,
-		insertMessagePayload,
-		planHistoryWrite,
-		supportsChatMessageDelta,
-		type MessageDeltaBody
-	} from '$lib/utils/chat-message-delta';
-	import { applyDeltaResponse, normalizeServerMessages } from '$lib/utils/chat-delta-apply';
-	import { runChatWrite } from '$lib/utils/chat-write-queue';
-	import { sameSaveScope, type SaveScope } from '$lib/utils/save-scope';
-	import {
-		decideLegacySave,
-		isMarkedChatConflict,
-		readChatNormalized
-	} from '$lib/utils/chat-save-policy';
+	import { chatSaveGuard } from '$lib/utils/chat-save-guard';
+	import { deleteChatMessageById, updateChatById } from '$lib/apis/chats';
 	import { copyToClipboard, extractCurlyBraceWords, getDeepestChildId } from '$lib/utils';
 	import { getOutputText } from './Messages/structuredOutput';
 
@@ -40,14 +16,14 @@
 	import Spinner from '../common/Spinner.svelte';
 
 	import ChatPlaceholder from './ChatPlaceholder.svelte';
-	import { branchFingerprint, buildNavigatorEntries } from '$lib/appearance/navigator';
-	import { clearNavigator, publishNavigatorEntries } from '$lib/stores/navigator';
+	import { getChatContext } from './context';
 
-	const i18n: Writable<i18nType> = getContext('i18n');
+	const i18n = getContext('i18n');
 
 	export let className = 'h-full flex pt-18';
 
 	export let chatId = '';
+	const { temporary } = getChatContext();
 	export let user = $_user;
 
 	export let prompt;
@@ -55,7 +31,7 @@
 	export let selectedModels;
 	export let atSelectedModel;
 
-	let messages: any[] = [];
+	let messages = [];
 
 	export let setInputText: Function = () => {};
 
@@ -72,8 +48,9 @@
 	export let forkHandler: Function | null = null;
 
 	export let readOnly = false;
-	export let shareMode: 'continue' | null = null;
+	export let writeAccess = false;
 	export let allowDelete = true;
+	export let allowToolApproval: boolean = false;
 	export let compactPreview = false;
 	export let editCodeBlock = true;
 
@@ -81,29 +58,11 @@
 	export let bottomPadding = false;
 	export let autoScroll;
 	export let messagesContainerId = 'messages-container';
+	export let branchPointMessageId: string | null = null;
 
 	export let onSelect = (e) => {};
 	export let onInsertToNote: ((content: string) => void) | null = null;
-
-	/**
-	 * Shared record of what the server holds, owned by <Chat> so both views
-	 * diff against the same state. `null` until <Chat> has loaded a chat.
-	 * Passed by context so this component's public props stay unchanged.
-	 */
-	type PersistedChat = {
-		messages: Record<string, any> | null;
-		currentId: string | null;
-		epoch: number;
-	};
-	const persistedChat: PersistedChat = getContext('persistedChat') ?? {
-		messages: null,
-		currentId: null,
-		epoch: 0
-	};
-
-	/** Typed view of the untyped `history` prop, kept local to this component. */
-	type ChatHistory = { messages: Record<string, any>; currentId: string | null };
-	const h = () => history as ChatHistory;
+	export let onOpenArtifacts: ((code?: string) => void) | null = null;
 
 	export let messagesCount: number | null = 8;
 	let messagesLoading = false;
@@ -112,12 +71,12 @@
 
 	onDestroy(() => {
 		cancelAnimationFrame(pendingRebuild);
-		clearNavigator();
 	});
 
 	const loadMoreMessages = async () => {
 		const element = getMessagesContainer();
-		const previousScrollHeight = element?.scrollHeight ?? 0;
+		const firstMessage = element?.querySelector('.message-listitem');
+		const previousTop = firstMessage?.getBoundingClientRect().top ?? 0;
 
 		messagesLoading = true;
 		messagesCount += 8;
@@ -126,8 +85,8 @@
 
 		await tick();
 
-		if (element) {
-			element.scrollTop += element.scrollHeight - previousScrollHeight;
+		if (element && firstMessage) {
+			element.scrollTop += firstMessage.getBoundingClientRect().top - previousTop;
 		}
 
 		messagesLoading = false;
@@ -135,41 +94,15 @@
 
 	let pendingRebuild = null;
 	let lastCurrentId = null;
-	let lastNavigatorSignature = '';
-
-	const publishNavigator = () => {
-		if (typeof window === 'undefined') return;
-		const userMessages = messages.filter((message) => message?.role === 'user');
-		if (!messages.length) {
-			lastNavigatorSignature = '';
-			clearNavigator();
-			return;
-		}
-		const branchId = branchFingerprint(messages);
-		const entries = buildNavigatorEntries(userMessages);
-		const signature = JSON.stringify({
-			chatId,
-			branchId,
-			entries: entries.map(({ id, ordinal, preview }) => ({ id, ordinal, preview }))
-		});
-		if (signature === lastNavigatorSignature) return;
-		lastNavigatorSignature = signature;
-		publishNavigatorEntries({
-			origin: window.location.origin,
-			chatId: chatId || 'local',
-			branchId,
-			messages: userMessages,
-			currentMessageId: entries.at(-1)?.id ?? null
-		});
-	};
 
 	const buildMessages = () => {
 		let _messages = [];
 
-		let message = h().currentId ? h().messages[h().currentId!] : null;
+		let message = history.messages[history.currentId];
 		const visitedMessageIds = new Set();
 
 		while (message && (messagesCount !== null ? _messages.length < messagesCount : true)) {
+			if (message.id === branchPointMessageId) break;
 			if (visitedMessageIds.has(message.id)) {
 				console.warn('Circular dependency detected in message history', message.id);
 				break;
@@ -177,11 +110,10 @@
 			visitedMessageIds.add(message.id);
 
 			_messages.push(message);
-			message = message.parentId !== null ? h().messages[message.parentId] : null;
+			message = message.parentId !== null ? history.messages[message.parentId] : null;
 		}
 
 		messages = _messages.reverse();
-		publishNavigator();
 	};
 
 	// Throttle message list rebuilds to once per animation frame during streaming.
@@ -189,7 +121,6 @@
 	const handleHistoryChange = (currentId, _messages) => {
 		if (!currentId) {
 			messages = [];
-			publishNavigator();
 			return;
 		}
 
@@ -212,13 +143,7 @@
 		}
 	};
 
-	$: {
-		// `void history` is the dependency: `h()` is an opaque call, so without
-		// naming `history` here Svelte compiles this effect with no dependencies
-		// and the DOM would never update on incoming messages.
-		void history;
-		handleHistoryChange(h().currentId, h().messages);
-	}
+	$: handleHistoryChange(history.currentId, history.messages);
 
 	$: if (autoScroll && bottomPadding) {
 		(async () => {
@@ -244,6 +169,19 @@
 		}
 	};
 
+	export const scrollToMessage = async (id: string) => {
+		messagesCount = null;
+		buildMessages();
+		await tick();
+		const element = getMessagesContainer()?.querySelector<HTMLElement>(
+			`#${CSS.escape(`message-${id}`)}`
+		);
+		element?.scrollIntoView({ block: 'center' });
+		element?.animate([{ backgroundColor: '#a5a5c544' }, { backgroundColor: 'transparent' }], {
+			duration: 2200
+		});
+	};
+
 	export const scrollToTop = async () => {
 		messagesCount = null;
 		buildMessages();
@@ -261,271 +199,39 @@
 		});
 	};
 
-	// Every save is diffed against the shared record of what the server holds
-	// (owned by <Chat>), so the request carries only the messages that actually
-	// changed — the write a row-authoritative (marked) chat accepts.
-
-	// Removals are persisted by their own DELETE, so the next save must not
-	// treat them as a snapshot-only removal.
-	let externalRemovals: string[] = [];
-
-	/** Which chat + baseline generation async work belongs to right now. */
-	const saveScope = (): SaveScope => ({ chatId, epoch: persistedChat.epoch });
-
-	const setPersistedBaseline = (serverMessages: Record<string, any>, currentId?: string | null) => {
-		persistedChat.messages = structuredClone(normalizeServerMessages(serverMessages));
-		// undefined = server did not report a pointer; keep the known one.
-		if (currentId !== undefined) persistedChat.currentId = currentId;
-		// A new generation: any response still in flight belongs to the old one.
-		persistedChat.epoch += 1;
-	};
-
-	/**
-	 * Re-read this chat and make the server copy the baseline — only while the
-	 * save still belongs to the chat and generation it started on.
-	 */
-	const refreshBaseline = async (scope: SaveScope) => {
-		if (!sameSaveScope(scope, saveScope())) return null;
-		try {
-			const fresh = await getChatById(localStorage.token, chatId);
-			if (!sameSaveScope(scope, saveScope())) return null;
-			const serverMessages = fresh?.chat?.history?.messages;
-			if (!serverMessages) return null;
-			setPersistedBaseline(serverMessages, fresh.chat?.history?.currentId ?? fresh.chat?.currentId);
-			return { fresh, scope: saveScope() };
-		} catch (error) {
-			console.warn('[chat] could not refresh the saved baseline', error);
-			return null;
-		}
-	};
-
-	/**
-	 * Adopt a delta response: only the messages the request wrote, only while
-	 * the chat and baseline generation are still the ones it was sent against.
-	 */
-	const applyPersistedResponse = (res: any, delta: MessageDeltaBody, scope: SaveScope) => {
-		const applied = applyDeltaResponse({
-			baseline: persistedChat,
-			localMessages: h().messages ?? {},
-			delta,
-			serverMessages: res?.chat?.history?.messages,
-			// keep "omitted" distinct from an explicit null clear
-			serverCurrentId: res?.chat?.history?.currentId,
-			epochAtSend: scope.epoch,
-			chatIdAtSend: scope.chatId,
-			currentChatId: chatId
-		});
-		if (applied) history = history;
-		return applied;
-	};
-
-	/**
-	 * Pre-delta save path: whole/sparse history write, used whenever the backend
-	 * does not advertise `chat_message_delta`. Direct callers (edit, rating,
-	 * copy, voice) reach persistDelta without passing through updateChat, so the
-	 * capability check has to live here as well.
-	 *
-	 * The response may only refresh the baseline and normalize the content we
-	 * actually sent; a local edit made while the request was in flight is left
-	 * alone.
-	 */
-	const persistLegacySnapshotDirect = async (scope: SaveScope): Promise<boolean> => {
-		if (!sameSaveScope(scope, saveScope())) return false;
-		const sentContent = new Map(
-			Object.entries(h().messages ?? {}).map(([id, message]) => [id, (message as any)?.content])
-		);
-
-		const res = await updateChatById(localStorage.token, chatId, {
-			history: history,
-			messages: messages
-		}).catch((error) => {
-			if (sameSaveScope(scope, saveScope())) {
-				console.error('[chat] failed to save conversation', error);
-				toast.error($i18n.t('Failed to save conversation'));
-			}
-			return null;
-		});
-		if (!res || !sameSaveScope(scope, saveScope())) return Boolean(res);
-
-		const serverMessages = res?.chat?.history?.messages;
-		if (serverMessages) {
-			for (const [id, msg] of Object.entries(serverMessages)) {
-				const local = h().messages?.[id];
-				if (!local) continue;
-				// Only adopt the server's normalized text when the user has not
-				// edited this message since the request was sent.
-				if ('content' in (msg as any) && local.content === sentContent.get(id)) {
-					local.content = (msg as any).content;
-				}
-			}
+	const updateChat = async () => {
+		if (!$temporary) {
 			history = history;
-			setPersistedBaseline(serverMessages, res.chat.history.currentId);
-		}
-		await refreshChatList(localStorage.token);
-		return true;
-	};
+			await tick();
+			const ticket = chatSaveGuard.begin(chatId);
+			const res = await updateChatById(localStorage.token, chatId, {
+				history: history,
+				messages: messages
+			});
 
-	/** Send one explicit change set, already inside the chat's write queue. */
-	const persistDeltaDirect = async (delta: MessageDeltaBody | null): Promise<boolean> => {
-		if ($temporaryChatEnabled || !delta) return false;
-		const scope = saveScope();
-		const res = await updateChatMessageDelta(localStorage.token, chatId, delta).catch((error) => {
-			if (sameSaveScope(scope, saveScope())) {
-				console.error('[chat] failed to persist message delta', error);
-				toast.error($i18n.t('Failed to save conversation'));
-			}
-			return null;
-		});
-		if (!res || !sameSaveScope(scope, saveScope())) return Boolean(res);
-		applyPersistedResponse(res, delta, scope);
-		await refreshChatList(localStorage.token);
-		return true;
-	};
-
-	/**
-	 * Queue one write for this chat. The delta is built *inside* the queue, so it
-	 * sees the baseline the previous write just updated — two edits to the same
-	 * message can no longer be planned from a stale baseline.
-	 */
-	const persistDelta = (
-		build: MessageDeltaBody | null | (() => MessageDeltaBody | null)
-	): Promise<boolean> =>
-		runChatWrite(chatId, async () => {
-			if ($temporaryChatEnabled) return false;
-			if (!supportsChatMessageDelta($config)) {
-				// Mixed-version: never send `message_delta` to a backend that did not
-				// advertise it; keep the original snapshot write.
-				return persistLegacySnapshotDirect(saveScope());
-			}
-			const delta = typeof build === 'function' ? build() : build;
-			if (!delta) return false;
-			return persistDeltaDirect(delta);
-		});
-
-	const warnNotSaved = () =>
-		toast.warning(
-			$i18n.t('This change was not saved: it cannot be sent as an explicit message update.')
-		);
-
-	/**
-	 * Save whatever changed since the last known server state.
-	 *
-	 * Used by the callers that mutate the history in place without naming the
-	 * message (rating, `updateChat` from a child, save-as-copy). The diff is
-	 * still explicit: only changed fields and genuinely new messages are sent.
-	 */
-	const updateChatNow = async () => {
-		if ($temporaryChatEnabled) return;
-		history = history;
-		await tick();
-
-		let scope = saveScope();
-
-		if (!supportsChatMessageDelta($config)) {
-			// Older backends have no advertised delta semantics; preserve the
-			// original whole/sparse snapshot write exactly for mixed-version use.
-			await persistLegacySnapshotDirect(scope);
-			return;
-		}
-
-		if (persistedChat.messages === null) {
-			const refreshed = await refreshBaseline(scope);
-			if (!refreshed) {
-				// Still no usable baseline for this chat: say so instead of sending
-				// something that cannot be diffed.
-				if (sameSaveScope(scope, saveScope())) {
-					console.warn('[chat] skipped message save: persisted history baseline is not loaded');
-					toast.warning(
-						$i18n.t('This change was not saved: the saved conversation state is not loaded yet.')
-					);
+			// Keep local plain-content edits aligned with the saved chat response.
+			// A response from before a refresh or a chat switch must not repaint the
+			// conversation the user is looking at now.
+			if (res?.chat?.history?.messages && chatSaveGuard.canApply(ticket, chatId)) {
+				for (const [id, msg] of Object.entries(res.chat.history.messages)) {
+					if (history.messages[id] && (msg as any).content) {
+						history.messages[id].content = (msg as any).content;
+					}
 				}
-				return;
+				history = history;
 			}
-			scope = refreshed.scope;
+
+			await refreshChatList(localStorage.token);
 		}
-
-		let plan = planHistoryWrite(persistedChat.messages, history, {
-			persistedCurrentId: persistedChat.currentId,
-			removalsAppliedExternally: externalRemovals.length > 0
-		});
-		externalRemovals = [];
-		if (plan.mode === 'skip') return;
-		if (plan.mode === 'delta') {
-			await persistDeltaDirect(plan.delta);
-			return;
-		}
-
-		// The plan cannot be a delta (a removal, or a baseline that disagrees).
-		// Re-read the same chat and recompute before deciding anything.
-		const refreshed = await refreshBaseline(scope);
-		if (!refreshed) return;
-		scope = refreshed.scope;
-
-		plan = planHistoryWrite(persistedChat.messages, history, {
-			persistedCurrentId: persistedChat.currentId
-		});
-		if (plan.mode === 'skip') return;
-		if (plan.mode === 'delta') {
-			await persistDeltaDirect(plan.delta);
-			return;
-		}
-
-		// Row authority is per chat, not per server: only a marked chat refuses
-		// the snapshot. Ordinary chats keep the previous safe whole-history write.
-		if (decideLegacySave(readChatNormalized(refreshed.fresh?.chat ?? refreshed.fresh)) === 'skip') {
-			if (!sameSaveScope(scope, saveScope())) return;
-			console.warn(`[chat] marked chat cannot take a whole-history write (${plan.reason})`);
-			warnNotSaved();
-			return;
-		}
-
-		const sentContent = new Map(
-			Object.entries(h().messages ?? {}).map(([id, message]) => [id, (message as any)?.content])
-		);
-		const result = await updateChatByIdDetailed(localStorage.token, chatId, {
-			history: history,
-			messages: messages
-		});
-		// The response describes the conversation as it was when the save began.
-		if (!sameSaveScope(scope, saveScope())) return;
-
-		if (!result.ok) {
-			if (isMarkedChatConflict(result)) {
-				console.warn('[chat] server refused a snapshot for a marked chat');
-				warnNotSaved();
-				await refreshBaseline(scope);
-				return;
-			}
-			console.error('[chat] failed to save conversation', result);
-			toast.error($i18n.t('Failed to save conversation'));
-			return;
-		}
-
-		const savedMessages = result.body?.chat?.history?.messages;
-		if (savedMessages) {
-			for (const [id, msg] of Object.entries(savedMessages)) {
-				const local = h().messages?.[id];
-				if (!local) continue;
-				if ('content' in (msg as any) && local.content === sentContent.get(id)) {
-					local.content = (msg as any).content;
-				}
-			}
-			history = history;
-			setPersistedBaseline(savedMessages, result.body.chat.history.currentId);
-		}
-		await refreshChatList(localStorage.token);
 	};
-
-	/** Every save for this chat goes through the same ordered queue. */
-	const updateChat = () => runChatWrite(chatId, updateChatNow);
 
 	const gotoMessage = async (message, idx) => {
 		// Determine the correct sibling list (either parent's children or root messages)
 		let siblings;
 		if (message.parentId !== null) {
-			siblings = h().messages[message.parentId].childrenIds;
+			siblings = history.messages[message.parentId].childrenIds;
 		} else {
-			siblings = Object.values(h().messages)
+			siblings = Object.values(history.messages)
 				.filter((msg) => msg.parentId === null)
 				.map((msg) => msg.id);
 		}
@@ -537,11 +243,8 @@
 
 		// If we're navigating to a different message
 		if (message.id !== messageId) {
-			h().currentId = getDeepestChildId(history, messageId);
+			history.currentId = getDeepestChildId(history, messageId);
 		}
-
-		// Mutating through h() bypasses the compiler; mark the store dirty.
-		history = history;
 
 		await tick();
 
@@ -559,30 +262,36 @@
 	};
 
 	const showPreviousMessage = async (message) => {
+		const refocus = document.activeElement?.classList.contains('previous-message-button');
+		let messageId = message.id;
+
 		if (message.parentId !== null) {
-			let messageId =
-				h().messages[message.parentId].childrenIds[
-					Math.max(h().messages[message.parentId].childrenIds.indexOf(message.id) - 1, 0)
+			messageId =
+				history.messages[message.parentId].childrenIds[
+					Math.max(history.messages[message.parentId].childrenIds.indexOf(message.id) - 1, 0)
 				];
 
 			if (message.id !== messageId) {
-				h().currentId = getDeepestChildId(history, messageId);
+				history.currentId = getDeepestChildId(history, messageId);
 			}
 		} else {
-			let childrenIds = Object.values(h().messages)
+			let childrenIds = Object.values(history.messages)
 				.filter((message) => message.parentId === null)
 				.map((message) => message.id);
-			let messageId = childrenIds[Math.max(childrenIds.indexOf(message.id) - 1, 0)];
+			messageId = childrenIds[Math.max(childrenIds.indexOf(message.id) - 1, 0)];
 
 			if (message.id !== messageId) {
-				h().currentId = getDeepestChildId(history, messageId);
+				history.currentId = getDeepestChildId(history, messageId);
 			}
 		}
 
-		// Mutating through h() bypasses the compiler; mark the store dirty.
-		history = history;
-
 		await tick();
+
+		if (refocus) {
+			document
+				.querySelector<HTMLElement>(`#message-${messageId} .previous-message-button`)
+				?.focus();
+		}
 
 		if ($settings?.scrollOnBranchChange ?? true) {
 			const element = getMessagesContainer();
@@ -597,34 +306,38 @@
 	};
 
 	const showNextMessage = async (message) => {
+		const refocus = document.activeElement?.classList.contains('next-message-button');
+		let messageId = message.id;
+
 		if (message.parentId !== null) {
-			let messageId =
-				h().messages[message.parentId].childrenIds[
+			messageId =
+				history.messages[message.parentId].childrenIds[
 					Math.min(
-						h().messages[message.parentId].childrenIds.indexOf(message.id) + 1,
-						h().messages[message.parentId].childrenIds.length - 1
+						history.messages[message.parentId].childrenIds.indexOf(message.id) + 1,
+						history.messages[message.parentId].childrenIds.length - 1
 					)
 				];
 
 			if (message.id !== messageId) {
-				h().currentId = getDeepestChildId(history, messageId);
+				history.currentId = getDeepestChildId(history, messageId);
 			}
 		} else {
-			let childrenIds = Object.values(h().messages)
+			let childrenIds = Object.values(history.messages)
 				.filter((message) => message.parentId === null)
 				.map((message) => message.id);
-			let messageId =
+			messageId =
 				childrenIds[Math.min(childrenIds.indexOf(message.id) + 1, childrenIds.length - 1)];
 
 			if (message.id !== messageId) {
-				h().currentId = getDeepestChildId(history, messageId);
+				history.currentId = getDeepestChildId(history, messageId);
 			}
 		}
 
-		// Mutating through h() bypasses the compiler; mark the store dirty.
-		history = history;
-
 		await tick();
+
+		if (refocus) {
+			document.querySelector<HTMLElement>(`#message-${messageId} .next-message-button`)?.focus();
+		}
 
 		if ($settings?.scrollOnBranchChange ?? true) {
 			const element = getMessagesContainer();
@@ -639,17 +352,12 @@
 	};
 
 	const rateMessage = async (messageId, rating) => {
-		h().messages[messageId].annotation = {
-			...h().messages[messageId].annotation,
+		history.messages[messageId].annotation = {
+			...history.messages[messageId].annotation,
 			rating: rating
 		};
-		// h() mutations are invisible to the compiler; mark the store dirty.
-		history = history;
 
-		// Only the annotation changed; send exactly that field.
-		await persistDelta(() =>
-			explicitMessagePatch(messageId, { annotation: h().messages[messageId].annotation })
-		);
+		await updateChat();
 	};
 
 	const editMessage = async (messageId, { content, files, output = undefined }, submit = true) => {
@@ -657,7 +365,7 @@
 			toast.error($i18n.t('Model not selected'));
 			return;
 		}
-		if (h().messages[messageId].role === 'user') {
+		if (history.messages[messageId].role === 'user') {
 			if (submit) {
 				// New user message
 				let userPrompt = content;
@@ -665,7 +373,7 @@
 
 				let userMessage = {
 					id: userMessageId,
-					parentId: h().messages[messageId].parentId,
+					parentId: history.messages[messageId].parentId,
 					childrenIds: [],
 					role: 'user',
 					user_id: $_user?.id,
@@ -676,38 +384,31 @@
 					timestamp: Math.floor(Date.now() / 1000) // Unix epoch
 				};
 
-				let messageParentId = h().messages[messageId].parentId;
+				let messageParentId = history.messages[messageId].parentId;
 
 				if (messageParentId !== null) {
-					h().messages[messageParentId].childrenIds = [
-						...h().messages[messageParentId].childrenIds,
+					history.messages[messageParentId].childrenIds = [
+						...history.messages[messageParentId].childrenIds,
 						userMessageId
 					];
 				}
 
-				h().messages[userMessageId] = userMessage;
-				h().currentId = userMessageId;
-				// h() mutations are invisible to the compiler; mark the store dirty.
-				history = history;
+				history.messages[userMessageId] = userMessage;
+				history.currentId = userMessageId;
 
 				await tick();
 				await sendMessage(history, userMessageId);
 			} else {
-				// Edit user message: only its content/files changed.
-				h().messages[messageId].content = content;
-				h().messages[messageId].files = files;
-				// h() mutations are invisible to the compiler; mark the store dirty.
-				history = history;
-
-				// Explicit fields: a diff against a baseline that already holds the
-				// new text would swallow the edit (A→B→A).
-				await persistDelta(() => explicitMessagePatch(messageId, { content, files }));
+				// Edit user message
+				history.messages[messageId].content = content;
+				history.messages[messageId].files = files;
+				await updateChat();
 			}
 		} else {
 			if (submit) {
 				// New response message (Save As Copy)
 				const responseMessageId = uuidv4();
-				const message = h().messages[messageId];
+				const message = history.messages[messageId];
 				const parentId = message.parentId;
 
 				const responseMessage = {
@@ -723,50 +424,29 @@
 					timestamp: Math.floor(Date.now() / 1000) // Unix epoch
 				};
 
-				h().messages[responseMessageId] = responseMessage;
-				h().currentId = responseMessageId;
+				history.messages[responseMessageId] = responseMessage;
+				history.currentId = responseMessageId;
 
 				// Append messageId to childrenIds of parent message
 				if (parentId !== null) {
-					h().messages[parentId].childrenIds = [
-						...h().messages[parentId].childrenIds,
+					history.messages[parentId].childrenIds = [
+						...history.messages[parentId].childrenIds,
 						responseMessageId
 					];
 				}
-				// h() mutations are invisible to the compiler; mark the store dirty.
-				history = history;
 
-				// Save As Copy: one new message plus the pointer. The parent's
-				// childrenIds is derived by the server from parentId.
-				await persistDelta(() =>
-					buildDelta(
-						{ [responseMessageId]: insertMessagePayload(responseMessage) },
-						responseMessageId
-					)
-				);
+				await updateChat();
 			} else {
-				// Edit response message: only its content/output changed.
+				// Edit response message
 				if (content !== undefined) {
-					h().messages[messageId].originalContent = h().messages[messageId].content;
-					h().messages[messageId].content = content;
+					history.messages[messageId].originalContent = history.messages[messageId].content;
+					history.messages[messageId].content = content;
 				}
 				if (output !== undefined) {
-					h().messages[messageId].output = output;
-					h().messages[messageId].content = getOutputText(output);
+					history.messages[messageId].output = output;
+					history.messages[messageId].content = getOutputText(output);
 				}
-				// h() mutations are invisible to the compiler; mark the store dirty.
-				history = history;
-
-				const current = h().messages[messageId];
-				await persistDelta(() =>
-					explicitMessagePatch(messageId, {
-						content: current.content,
-						...(output !== undefined ? { output } : {}),
-						...(current.originalContent !== undefined
-							? { originalContent: current.originalContent }
-							: {})
-					})
-				);
+				await updateChat();
 			}
 		}
 	};
@@ -776,79 +456,52 @@
 	};
 
 	const saveMessage = async (messageId, message) => {
-		if (!h().messages?.[messageId]) {
+		if (!history.messages?.[messageId]) {
 			return;
 		}
 
-		// Merge only the fields this operation owns. Replacing the whole message
-		// with a stale copy is what let an async tag write erase a rating that had
-		// just been saved, and would also re-send stale content.
-		const current = h().messages[messageId];
-		const annotation = { ...(current.annotation ?? {}), ...(message?.annotation ?? {}) };
-		const feedbackId = message?.feedbackId ?? current.feedbackId;
-		h().messages[messageId] = { ...current, annotation, feedbackId };
-		// h() mutations are invisible to the compiler; mark the store dirty.
-		history = history;
-
-		await persistDelta(() =>
-			explicitMessagePatch(messageId, {
-				annotation,
-				...(feedbackId !== undefined ? { feedbackId } : {})
-			})
-		);
+		history.messages[messageId] = message;
+		await updateChat();
 	};
 
 	const deleteMessage = async (messageId) => {
-		const messageToDelete = h().messages[messageId];
+		const messageToDelete = history.messages[messageId];
 		const parentMessageId = messageToDelete.parentId;
 		const childMessageIds = messageToDelete.childrenIds ?? [];
 
 		// Collect all grandchildren
 		const grandchildrenIds = childMessageIds.flatMap(
-			(childId) => h().messages[childId]?.childrenIds ?? []
+			(childId) => history.messages[childId]?.childrenIds ?? []
 		);
 
 		// Update parent's children
-		if (parentMessageId && h().messages[parentMessageId]) {
-			h().messages[parentMessageId].childrenIds = [
-				...h().messages[parentMessageId].childrenIds.filter((id) => id !== messageId),
+		if (parentMessageId && history.messages[parentMessageId]) {
+			history.messages[parentMessageId].childrenIds = [
+				...history.messages[parentMessageId].childrenIds.filter((id) => id !== messageId),
 				...grandchildrenIds
 			];
 		}
 
 		// Update grandchildren's parent
 		grandchildrenIds.forEach((grandchildId) => {
-			if (h().messages[grandchildId]) {
-				h().messages[grandchildId].parentId = parentMessageId;
+			if (history.messages[grandchildId]) {
+				history.messages[grandchildId].parentId = parentMessageId;
 			}
 		});
 
 		// Delete the message and its children
 		[messageId, ...childMessageIds].forEach((id) => {
-			delete h().messages[id];
+			delete history.messages[id];
 		});
 
-		h().currentId = getDeepestChildId(history, parentMessageId);
+		history.currentId = getDeepestChildId(history, parentMessageId);
 		history = history;
 
-		if (!$temporaryChatEnabled) {
-			// The DELETE is the authority for this removal; record it so the next
-			// diff does not mistake the deletion for a snapshot-only removal.
-			externalRemovals.push(messageId, ...childMessageIds);
-			const scope = saveScope();
+		if (!$temporary) {
+			const ticket = chatSaveGuard.begin(chatId);
 			const res = await deleteChatMessageById(localStorage.token, chatId, messageId);
-			// A response for a chat the user already left must not replace the
-			// baseline of the conversation now on screen.
-			if (!sameSaveScope(scope, saveScope())) return;
-			if (res?.chat?.history) {
-				// Adopt the server's remaining rows as the baseline, but keep local
-				// messages: another edit may have landed while the DELETE was out.
-				setPersistedBaseline(res.chat.history.messages ?? {}, res.chat.history.currentId);
-			} else if (persistedChat.messages) {
-				// No history in the response: the removed ids are gone server-side
-				// either way, so drop them from the baseline to keep the diff clean.
-				for (const id of [messageId, ...childMessageIds]) delete persistedChat.messages[id];
-				persistedChat.epoch += 1;
+			if (res?.chat?.history && chatSaveGuard.canApply(ticket, chatId)) {
+				history = res.chat.history;
 			}
 
 			await refreshChatList(localStorage.token);
@@ -868,15 +521,15 @@
 	};
 </script>
 
-<div class="min-w-0 w-full {className}">
-	{#if Object.keys(history?.messages ?? {}).length == 0}
+<div class={className}>
+	{#if Object.keys(history?.messages ?? {}).length == 0 || (branchPointMessageId && history?.currentId === branchPointMessageId)}
 		<ChatPlaceholder modelIds={selectedModels} {atSelectedModel} {onSelect} />
 	{:else}
-		<div class="w-full min-w-0 pt-2">
+		<div class="w-full pt-2">
 			{#key chatId}
 				<section class="w-full" aria-labelledby="chat-conversation">
 					<h2 class="sr-only" id="chat-conversation">{$i18n.t('Chat Conversation')}</h2>
-					{#if messages.at(0)?.parentId !== null}
+					{#if messages.at(0)?.parentId !== null && messages.at(0)?.parentId !== branchPointMessageId}
 						<Loader
 							on:visible={(e) => {
 								console.log('visible');
@@ -891,43 +544,47 @@
 							</div>
 						</Loader>
 					{/if}
-					<ul role="log" aria-live="polite" aria-relevant="additions" aria-atomic="false">
-						{#each messages as message, messageIdx (message.id)}
-							<Message
-								{chatId}
-								bind:history
-								{selectedModels}
-								messageId={message.id}
-								idx={messageIdx}
-								{user}
-								{setInputText}
-								{gotoMessage}
-								{showPreviousMessage}
-								{showNextMessage}
-								{updateChat}
-								{editMessage}
-								{deleteMessage}
-								{rateMessage}
-								{actionMessage}
-								{saveMessage}
-								{submitMessage}
-								{regenerateResponse}
-								{continueResponse}
-								{mergeResponses}
-								{addMessages}
-								{onToolCallResolved}
-								{forkHandler}
-								{allowDelete}
-								{triggerScroll}
-								{readOnly}
-								{compactPreview}
-								{editCodeBlock}
-								{topPadding}
-								{onInsertToNote}
-								{shareMode}
-							/>
-						{/each}
-					</ul>
+					<div role="log" aria-live="polite" aria-relevant="additions" aria-atomic="false">
+						<ul>
+							{#each messages as message, messageIdx (message.id)}
+								<Message
+									{chatId}
+									bind:history
+									selectedModels={atSelectedModel ? [atSelectedModel.id] : selectedModels}
+									messageId={message.id}
+									idx={messageIdx}
+									{user}
+									{setInputText}
+									{gotoMessage}
+									{showPreviousMessage}
+									{showNextMessage}
+									{updateChat}
+									{editMessage}
+									{deleteMessage}
+									{rateMessage}
+									{actionMessage}
+									{saveMessage}
+									{submitMessage}
+									{regenerateResponse}
+									{continueResponse}
+									{mergeResponses}
+									{addMessages}
+									{onToolCallResolved}
+									{forkHandler}
+									{allowDelete}
+									{allowToolApproval}
+									{triggerScroll}
+									{readOnly}
+									{compactPreview}
+									{editCodeBlock}
+									{topPadding}
+									{onInsertToNote}
+									{onOpenArtifacts}
+									{writeAccess}
+								/>
+							{/each}
+						</ul>
+					</div>
 				</section>
 				<div class="pb-18" />
 				{#if bottomPadding}

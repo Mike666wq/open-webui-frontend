@@ -2133,6 +2133,21 @@ async function main() {
 			deviceScaleFactor: 2,
 			mobile: true
 		});
+		// A transformed ancestor becomes the containing block for the fixed
+		// outline popover, so measure only after the mobile layout transition
+		// has settled; otherwise a mid-slide translateX offsets the popover.
+		await client.waitForExpression(
+			`(() => {
+				let el = document.querySelector('#note-editor');
+				while (el) {
+					const t = getComputedStyle(el).transform;
+					if (t !== 'none' && t !== 'matrix(1, 0, 0, 1, 0, 0)') return false;
+					el = el.parentElement;
+				}
+				return true;
+			})()`,
+			'note layout settles'
+		);
 		await client.click(
 			"document.querySelector('button[aria-label=笔记目录]')",
 			'open heading outline'
@@ -2141,12 +2156,22 @@ async function main() {
 			"document.querySelectorAll('.outline-popover > button').length === 2",
 			'outline headings'
 		);
-		assert.ok(
-			await client.evaluate(
-				"(() => {const r=document.querySelector('.outline-popover').getBoundingClientRect();return r.left>=0 && r.right<=innerWidth;})()"
-			),
-			'mobile outline stays inside the viewport'
-		);
+		const outlineBounds = await client.evaluate(`(() => {
+			const p = document.querySelector('.outline-popover');
+			const r = p.getBoundingClientRect();
+			const chain = [];
+			let el = p.parentElement;
+			while (el && el !== document.body) {
+				const s = getComputedStyle(el);
+				if (s.transform !== 'none' || s.filter !== 'none' || s.contain !== 'none' || s.willChange !== 'auto') {
+					const er = el.getBoundingClientRect();
+					chain.push({ tag: el.tagName, cls: String(el.className).slice(0, 50), transform: s.transform, left: er.left, right: er.right, width: er.width });
+				}
+				el = el.parentElement;
+			}
+			return { left: r.left, right: r.right, innerWidth, scrollX, ok: r.left >= 0 && r.right <= innerWidth, chain };
+		})()`);
+		assert.ok(outlineBounds.ok, 'mobile outline stays inside the viewport: ' + JSON.stringify(outlineBounds));
 		await client.screenshot('note-outline-mobile.png');
 		await client.click(
 			"[...document.querySelectorAll('.outline-popover > button')].find(e=>e.textContent.includes('重点回顾'))",

@@ -1,4 +1,7 @@
 <script lang="ts">
+	import Comments from '$lib/components/comments/Comments.svelte';
+	import type { CommentsRequest } from '$lib/components/comments/CommentsPanel.svelte';
+	let comments: CommentsRequest | null = null;
 	import { marked } from 'marked';
 	import Sortable from 'sortablejs';
 	import fileSaver from 'file-saver';
@@ -43,6 +46,7 @@
 	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import ManageModelsModal from './Models/ManageModelsModal.svelte';
 	import ModelDefaultsPanel from './Models/ModelDefaultsPanel.svelte';
+	import RouterModelsPanel from './Models/RouterModelsPanel.svelte';
 	import ModelMenu from '$lib/components/admin/Settings/Models/ModelMenu.svelte';
 	import EllipsisHorizontal from '$lib/components/icons/EllipsisHorizontal.svelte';
 	import EyeSlash from '$lib/components/icons/EyeSlash.svelte';
@@ -66,13 +70,10 @@
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
 	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
 	import AdminViewSelector from './Models/AdminViewSelector.svelte';
-	import { getProviderConnections, getProviderCatalog, updateProviderConnection, updateProviderModel } from '$lib/apis/providers';
-	import { serviceAdapters, supportedServicePurposes, SERVICE_PURPOSES } from '$lib/utils/provider-services';
-	import AccessControl from '$lib/components/workspace/common/AccessControl.svelte';
-	import { connectionAccess, groupConnectionModels, type ProviderConnectionRow, type ProviderModelRow } from './Models/model-uses';
 	import TagSelector from '$lib/components/workspace/common/TagSelector.svelte';
+	import { isMachine } from '$lib/utils/machines';
 
-	type ModelListItem = { id: string; name?: string };
+	type ModelListItem = { id: string; name?: string; owned_by?: string };
 
 	let shiftKey = false;
 
@@ -94,12 +95,11 @@
 	let defaultPinnedModelIdSet = new Set<string>();
 
 	let savedModels: ModelListItem[] = [];
-	let togglingModels = new Set<string>();
 	let allModels: ModelListItem[] = [];
 	let availableModelIds = new Set<string>();
 
 	let filteredModels = [];
-	let selectedModelId = null;
+	let selectedModelId: string | null = null;
 
 	let showManageModal = false;
 	let showResetModal = false;
@@ -111,66 +111,7 @@
 	let modelDefaultsPanel = null;
 	let modelDefaultsDirty = false;
 
-	let providerConnections: ProviderConnectionRow[] = [];
-	let providerTemplates: any[] = [];
-	let providerError = '';
-	let providerBusy = '';
-	let editingProviderModel = '';
-	let providerDisplayName = '';
-	let providerUses: Record<string, string> = {};
-	let editingProviderAccess = '';
-	let providerVisibility: 'private' | 'shared' = 'private';
-	let providerGrants: any[] = [];
-	$: providerGroups = groupConnectionModels(providerConnections);
-	const providerPurposeLabels: Record<string, string> = {
-		chat: 'Chat', transcription: 'Transcription', speech: 'Speech', image: 'Image', uncategorized: 'Uncategorized'
-	};
-	const providerTemplateFor = (connection: ProviderConnectionRow) => providerTemplates.find((template) => template.id === (connection as any).provider_template || template.id === (connection as any).provider_id);
-	const canManageProvider = (connection: ProviderConnectionRow) => connection.visibility === 'shared' ? $user?.role === 'admin' : connection.owner_id === $user?.id;
-	const loadProviderConnections = async () => {
-		try {
-			const [rows, catalog] = await Promise.all([getProviderConnections(), getProviderCatalog()]);
-			providerConnections = Array.isArray(rows) ? rows : (rows?.connections ?? []);
-			providerTemplates = catalog.data;
-			providerError = '';
-		} catch (err) { providerError = String(err).replace(/^Error: /, ''); }
-	};
-	const beginProviderEdit = (connection: ProviderConnectionRow, model: ProviderModelRow) => {
-		editingProviderModel = `${connection.id}:${model.upstream_id}`;
-		providerDisplayName = model.name ?? model.display_name ?? model.upstream_id;
-		providerUses = { ...(model.uses ?? {}) };
-	};
-	const saveProviderModel = async (connection: ProviderConnectionRow, model: ProviderModelRow, payload: { display_name?: string; uses?: Record<string, string>; enabled?: boolean }) => {
-		providerBusy = `${connection.id}:${model.upstream_id}`;
-		try {
-			await updateProviderModel(connection.id, model.upstream_id, payload);
-			await loadProviderConnections();
-			editingProviderModel = '';
-		} catch (err) { toast.error(String(err).replace(/^Error: /, '')); }
-		finally { providerBusy = ''; }
-	};
-	const beginProviderAccess = (connection: ProviderConnectionRow) => {
-		editingProviderAccess = connection.id;
-		providerVisibility = connection.visibility === 'shared' ? 'shared' : 'private';
-		providerGrants = [...(connection.access_control ?? [])];
-	};
-	const saveProviderAccess = async (connection: ProviderConnectionRow) => {
-		providerBusy = connection.id;
-		try {
-			await updateProviderConnection(connection.id, { visibility: providerVisibility, ...(providerVisibility === 'shared' ? { access_control: providerGrants } : {}) });
-			await loadProviderConnections();
-			editingProviderAccess = '';
-		} catch (err) { toast.error(String(err).replace(/^Error: /, '')); }
-		finally { providerBusy = ''; }
-	};
 	let viewOption = 'available';
-	let providerViewLoaded = false;
-	$: if (viewOption === 'provider' && !providerViewLoaded) {
-		providerViewLoaded = true;
-		loadProviderConnections();
-	} else if (viewOption !== 'provider') {
-		providerViewLoaded = false;
-	}
 	let tags: string[] = [];
 	let selectedTag = '';
 
@@ -211,9 +152,9 @@
 			return 'text-[#4f7a5a] dark:text-[#8db395]';
 		}
 		if (isSharedModel(model)) {
-			return 'text-[#3a5678] dark:text-[#8ba6c6]';
+			return 'text-[#4f6f93] dark:text-[#8ba6c6]';
 		}
-		return 'mist-text-muted';
+		return 'text-base-500 dark:text-base-400';
 	};
 
 	$: defaultModelIdSet = new Set(defaultModelIds);
@@ -228,8 +169,9 @@
 			.filter((m) => {
 				if (viewOption === 'available') return availableModelIds.has(m.id) || isPresetModel(m);
 				if (viewOption === 'unavailable') return !availableModelIds.has(m.id) && !isPresetModel(m);
-				if (viewOption === 'base') return !isPresetModel(m);
+				if (viewOption === 'base') return availableModelIds.has(m.id) && !isPresetModel(m);
 				if (viewOption === 'workspace') return isPresetModel(m);
+				if (viewOption === 'router') return m?.owned_by === 'router';
 				if (viewOption === 'enabled') return m?.is_active ?? true;
 				if (viewOption === 'disabled') return !(m?.is_active ?? true);
 				if (viewOption === 'visible') return !(m?.meta?.hidden ?? false);
@@ -338,22 +280,29 @@
 	const init = async () => {
 		models = null;
 
-		modelsConfig = await getModelsConfig(localStorage.token);
+		[modelsConfig, savedModels, allModels] = await Promise.all([
+			getModelsConfig(localStorage.token),
+			getAllModels(localStorage.token),
+			getModels(localStorage.token)
+		]);
+		_models.set(allModels);
+
 		modelOrderList = modelsConfig?.MODEL_ORDER_LIST ?? [];
 		defaultModelIds = (modelsConfig?.DEFAULT_MODELS ?? '').split(',').filter((id) => id);
 		defaultPinnedModelIds = (modelsConfig?.DEFAULT_PINNED_MODELS ?? '')
 			.split(',')
 			.filter((id) => id);
 
-		savedModels = await getAllModels(localStorage.token);
+		savedModels = savedModels.filter((model: ModelListItem) => !model.id.startsWith('agent:'));
 		tags = [...new Set(savedModels.flatMap(modelTags))].sort();
 		if (selectedTag && !tags.includes(selectedTag)) {
 			selectedTag = '';
 		}
 
-		allModels = await getModels(localStorage.token);
+		allModels = allModels.filter((model: ModelListItem) => !isMachine(model.owned_by));
 
-		const providerModels = await getModels(localStorage.token, null, true);
+		// run after /api/models to reuse its cached provider response
+		const providerModels = await getModels(localStorage.token, true);
 		const allModelIds = new Set<string>(allModels.map((model: ModelListItem) => model.id));
 		allModels = [
 			...allModels,
@@ -384,18 +333,11 @@
 		modelOrderList = [
 			...modelOrderList.filter((id) => models.some((model) => model.id === id)),
 			...models
-				.map((model) => model.id)
+				.map((model: ModelListItem) => model.id)
 				.filter((id) => !modelOrderList.includes(id))
 				.sort((a, b) => a.localeCompare(b))
 		];
 		modelOrderDirty = false;
-
-		_models.set(
-			await getModels(
-				localStorage.token,
-				$config?.features?.enable_direct_connections && ($settings?.directConnections ?? null)
-			)
-		);
 	};
 
 	const saveModelOrder = async (orderedModelIds: string[]) => {
@@ -416,12 +358,7 @@
 			modelsConfig = res;
 			modelOrderDirty = false;
 			toast.success($i18n.t('Model order saved successfully'));
-			_models.set(
-				await getModels(
-					localStorage.token,
-					$config?.features?.enable_direct_connections && ($settings?.directConnections ?? null)
-				)
-			);
+			_models.set(await getModels(localStorage.token));
 		}
 
 		savingModelOrder = false;
@@ -530,7 +467,7 @@
 			sortable = null;
 		}
 
-		if (viewOption !== 'provider' && modelListElement && filteredModels.length > 0) {
+		if (modelListElement && filteredModels.length > 0) {
 			sortable = new Sortable(modelListElement, {
 				animation: 150,
 				handle: '.model-item-handle',
@@ -586,44 +523,28 @@
 	};
 
 	const toggleModelHandler = async (model) => {
-		if (togglingModels.has(model.id)) return;
-		togglingModels = new Set([...togglingModels, model.id]);
-		const previousState = !model.is_active;
-		try {
-			if (!savedModels.find((m: ModelListItem) => m.id === model.id) && !isPresetModel(model)) {
-				const res = await createNewModel(localStorage.token, {
-					id: model.id,
-					name: model.name,
-					base_model_id: null,
-					meta: {},
-					params: {},
-					access_grants: [],
-					is_active: model.is_active
-				});
-				if (!res) throw new Error($i18n.t('Failed to update model'));
+		if (!savedModels.find((m: ModelListItem) => m.id === model.id) && !isPresetModel(model)) {
+			const res = await createNewModel(localStorage.token, {
+				id: model.id,
+				name: model.name,
+				base_model_id: null,
+				meta: {},
+				params: {},
+				access_grants: [],
+				is_active: model.is_active
+			}).catch((error) => {
+				return null;
+			});
+
+			if (res) {
 				savedModels = [...savedModels, res];
-			} else {
-				await toggleModelById(localStorage.token, model.id);
 			}
-		} catch (error) {
-			model.is_active = previousState;
-			allModels = [...allModels];
-			toast.error(String(error instanceof Error ? error.message : error));
-			return;
-		} finally {
-			togglingModels.delete(model.id);
-			togglingModels = new Set(togglingModels);
+		} else {
+			await toggleModelById(localStorage.token, model.id);
 		}
-		try {
-			_models.set(
-				await getModels(
-					localStorage.token,
-					$config?.features?.enable_direct_connections && ($settings?.directConnections ?? null)
-				)
-			);
-		} catch (error) {
-			toast.error(String(error instanceof Error ? error.message : error));
-		}
+
+		// await init();
+		_models.set(await getModels(localStorage.token));
 	};
 
 	const deleteModelHandler = async (model: ModelListItem) => {
@@ -660,12 +581,7 @@
 
 		await upsertModelHandler(updatedModel, { meta: updatedModel.meta }, false);
 		models = models.map((model) => (model.id === updatedModel.id ? updatedModel : model));
-		_models.set(
-			await getModels(
-				localStorage.token,
-				$config?.features?.enable_direct_connections && ($settings?.directConnections ?? null)
-			)
-		);
+		_models.set(await getModels(localStorage.token));
 
 		toast.success(
 			updatedModel.meta.hidden
@@ -698,15 +614,13 @@
 		).catch(() => null);
 
 		if (res) {
+			if (!savedModels.find((m: ModelListItem) => m.id === model.id)) {
+				savedModels = [...savedModels, res];
+			}
 			models = models.map((m) =>
 				m.id === model.id ? { ...m, access_grants: res.access_grants ?? nextAccessGrants } : m
 			);
-			_models.set(
-				await getModels(
-					localStorage.token,
-					$config?.features?.enable_direct_connections && ($settings?.directConnections ?? null)
-				)
-			);
+			_models.set(await getModels(localStorage.token));
 			toast.success(
 				isPublicModel({ access_grants: nextAccessGrants })
 					? $i18n.t('Model is now public')
@@ -736,7 +650,14 @@
 			? (await exportModels(localStorage.token, [model.id]))[0]
 			: getFullModel(model);
 
+	let routerModelsPanel: RouterModelsPanel;
+
 	const openModelHandler = async (model: any) => {
+		if (model?.owned_by === 'router') {
+			await routerModelsPanel?.openModel(model.id);
+			return;
+		}
+
 		if (isPresetModel(model)) {
 			showSettings.set(false);
 			await goto(`/workspace/models/edit?id=${encodeURIComponent(model.id)}`);
@@ -853,10 +774,10 @@
 	{#if selectedModelId === null}
 		<div class="flex h-full min-h-0 flex-col text-sm">
 			<div class="mb-0.5 flex items-center justify-between">
-				<h2 class="text-sm font-medium text-gray-900 dark:text-white">
+				<h2 class="text-sm font-medium text-base-900 dark:text-base-0">
 					{$i18n.t('settings.admin.models.title')}
-					<span class="ml-2 font-normal text-gray-500 dark:text-gray-500">
-						{viewOption === 'provider' ? '' : filteredModels.length}
+					<span class="ml-2 font-normal text-base-500 dark:text-base-500">
+						{filteredModels.length}
 					</span>
 				</h2>
 			</div>
@@ -899,17 +820,8 @@
 			{/if}
 
 			<div class="flex min-h-0 flex-1 flex-col space-y-1">
-				{#if viewOption !== 'provider'}
-					<ModelDefaultsPanel
-						bind:this={modelDefaultsPanel}
-						bind:dirty={modelDefaultsDirty}
-						initHandler={init}
-					/>
-				{/if}
-
 				<div class="flex h-8 shrink-0 items-center w-full gap-2">
 					<div class="flex min-w-0 flex-1 items-center">
-						{#if viewOption !== 'provider'}
 						<div class=" self-center ml-1 mr-3">
 							<Search className="size-3.5" />
 						</div>
@@ -918,11 +830,12 @@
 							class=" w-full text-sm py-1 rounded-r-xl outline-hidden bg-transparent"
 							bind:value={searchValue}
 							placeholder={$i18n.t('Search Models')}
+							aria-label={$i18n.t('Search Models')}
 						/>
 						{#if searchValue}
 							<div class="self-center pl-1.5 translate-y-[0.5px] rounded-l-xl bg-transparent">
 								<button
-									class="p-0.5 rounded-full hover:bg-gray-100 dark:hover:bg-gray-900 transition"
+									class="py-0.5 rounded-full transition hover:text-base-900 dark:hover:text-base-100 text-base-500 dark:text-base-400 px-0"
 									aria-label={$i18n.t('Clear search')}
 									on:click={() => {
 										searchValue = '';
@@ -931,7 +844,6 @@
 									<XMark className="size-3" strokeWidth="2" />
 								</button>
 							</div>
-						{/if}
 						{/if}
 					</div>
 
@@ -950,7 +862,7 @@
 						>
 							<AdminViewSelector bind:value={viewOption} align="end" />
 
-							{#if viewOption !== 'provider' && (tags ?? []).length > 0}
+							{#if (tags ?? []).length > 0}
 								<TagSelector
 									bind:value={selectedTag}
 									align="end"
@@ -961,11 +873,10 @@
 							{/if}
 						</div>
 
-						{#if viewOption !== 'provider'}
 						<Dropdown closeOnSelect align="end">
 							<Tooltip content={$i18n.t('Actions')}>
 								<button
-									class="flex h-8 items-center gap-1.5 rounded-xl bg-transparent px-1.5 text-[0.8125rem] font-normal text-gray-700 transition hover:text-gray-900 dark:text-gray-200 dark:hover:text-gray-100"
+									class="flex h-8 items-center gap-1.5 rounded-xl bg-transparent px-1.5 text-[0.8125rem] font-normal text-base-700 transition hover:text-base-900 dark:text-base-200 dark:hover:text-base-100"
 									type="button"
 								>
 									<span>{$i18n.t('Actions')}</span>
@@ -977,7 +888,7 @@
 								<DropdownMenu className="min-w-[10.625rem] shadow-sm">
 									{#if $user?.role === 'admin'}
 										<button
-											class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] disabled:pointer-events-none disabled:opacity-40 hover:text-gray-900 dark:hover:text-gray-100"
+											class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] disabled:pointer-events-none disabled:opacity-40 hover:text-base-900 dark:hover:text-base-100"
 											type="button"
 											disabled={modelsImportInProgress}
 											on:click={() => {
@@ -991,7 +902,7 @@
 										</button>
 
 										<button
-											class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-gray-900 dark:hover:text-gray-100"
+											class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
 											type="button"
 											on:click={() => {
 												downloadModels(
@@ -1009,7 +920,7 @@
 									{/if}
 
 									<button
-										class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-gray-900 dark:hover:text-gray-100"
+										class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
 										type="button"
 										on:click={() => {
 											showManageModal = true;
@@ -1022,7 +933,7 @@
 									</button>
 
 									<button
-										class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-gray-900 dark:hover:text-gray-100"
+										class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
 										type="button"
 										on:click={() => {
 											showResetModal = true;
@@ -1034,10 +945,10 @@
 										</div>
 									</button>
 
-									<hr class="mx-1 my-0.5 border-gray-100 dark:border-gray-800" />
+									<hr class="mx-1 my-0.5 border-base-100 dark:border-base-800" />
 
 									<button
-										class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-gray-900 dark:hover:text-gray-100"
+										class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
 										type="button"
 										on:click={() => {
 											enableAllHandler();
@@ -1050,7 +961,7 @@
 									</button>
 
 									<button
-										class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-gray-900 dark:hover:text-gray-100"
+										class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
 										type="button"
 										on:click={() => {
 											disableAllHandler();
@@ -1062,10 +973,10 @@
 										</div>
 									</button>
 
-									<hr class="mx-1 my-0.5 border-gray-100 dark:border-gray-800" />
+									<hr class="mx-1 my-0.5 border-base-100 dark:border-base-800" />
 
 									<button
-										class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-gray-900 dark:hover:text-gray-100"
+										class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
 										type="button"
 										on:click={() => {
 											showAllHandler();
@@ -1078,7 +989,7 @@
 									</button>
 
 									<button
-										class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-gray-900 dark:hover:text-gray-100"
+										class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
 										type="button"
 										on:click={() => {
 											hideAllHandler();
@@ -1092,59 +1003,9 @@
 								</DropdownMenu>
 							</div>
 						</Dropdown>
-						{/if}
 					</div>
 				</div>
 
-				{#if viewOption === 'provider'}
-					<div class="min-h-0 flex-1 space-y-5 overflow-y-auto pr-1 text-sm" data-testid="provider-purpose-view">
-						{#if providerError}<p role="alert" class="break-words text-red-600">{providerError} <button type="button" class="underline" on:click={loadProviderConnections}>{$i18n.t('Try again')}</button></p>{/if}
-						<p class="text-xs text-gray-600 dark:text-gray-300">{$i18n.t('Sharing applies to the entire connection, including all its models.')}</p>
-						{#each providerGroups as group}
-							<section aria-label={$i18n.t(providerPurposeLabels[group.purpose])} class="space-y-2">
-								<h3 class="border-b pb-1 font-medium dark:border-gray-700">{$i18n.t(providerPurposeLabels[group.purpose])}</h3>
-								{#each group.connections as { connection, models }}
-									<div class="rounded-xl border border-gray-200 p-3 dark:border-gray-700">
-										<div class="flex flex-wrap items-center gap-2">
-											<strong>{connection.name}</strong><span class="text-xs text-gray-500">{models.length} {$i18n.t('models')} · {connection.is_enabled === false ? $i18n.t('Disabled') : $i18n.t('Enabled')} · {$i18n.t(connectionAccess(connection) === 'public' ? 'Public' : connectionAccess(connection) === 'shared' ? 'Shared' : 'Private')}</span>
-											{#if canManageProvider(connection) && $user?.role === 'admin' && (connection as any).auth_type !== 'oauth'}<button type="button" class="ml-auto rounded-lg border px-2 py-1 text-xs dark:border-gray-600" on:click={() => beginProviderAccess(connection)}>{$i18n.t('Sharing')}</button>{/if}
-										</div>
-										{#if editingProviderAccess === connection.id}
-											<div class="mt-2 space-y-2 rounded-lg bg-gray-50 p-2 dark:bg-gray-800">
-												<label class="block">{$i18n.t('Visibility')} <select bind:value={providerVisibility} class="ml-2 rounded border bg-transparent p-1"><option value="private">{$i18n.t('Private')}</option><option value="shared">{$i18n.t('Shared')}</option></select></label>
-												{#if providerVisibility === 'shared'}<AccessControl bind:accessGrants={providerGrants} accessRoles={['read']} />{/if}
-												<button type="button" disabled={providerBusy !== ''} class="rounded border px-2 py-1" on:click={() => saveProviderAccess(connection)}>{$i18n.t('Save')}</button>
-												<button type="button" class="ml-2 underline" on:click={() => (editingProviderAccess = '')}>{$i18n.t('Cancel')}</button>
-											</div>
-										{/if}
-										{#each models as model (model.upstream_id)}
-											<div class="mt-2 border-t pt-2 dark:border-gray-700">
-												<div class="flex flex-wrap items-center gap-2"><span class="min-w-0 break-all">{model.name ?? model.display_name ?? model.upstream_id}</span><span class="text-xs text-gray-500">{model.enabled === false ? $i18n.t('Disabled') : $i18n.t('Enabled')}</span>
-													{#if canManageProvider(connection)}
-														<button type="button" class="ml-auto underline" on:click={() => beginProviderEdit(connection, model)}>{$i18n.t('Edit')}</button>
-														<button type="button" class="underline" disabled={providerBusy !== ''} on:click={() => saveProviderModel(connection, model, { enabled: model.enabled === false })}>{$i18n.t(model.enabled === false ? 'Enable' : 'Disable')}</button>
-													{/if}
-												</div>
-												{#if editingProviderModel === `${connection.id}:${model.upstream_id}`}
-													<div class="mt-2 space-y-2"><label class="block">{$i18n.t('Display name')} <input class="w-full rounded border bg-transparent p-2" bind:value={providerDisplayName} /></label>
-														<div class="flex flex-wrap gap-2">
-															{#each SERVICE_PURPOSES.filter((purpose) => supportedServicePurposes(providerTemplateFor(connection)).includes(purpose)) as purpose}
-																{@const adapters = serviceAdapters(providerTemplateFor(connection), purpose)}
-																{#if adapters.length}<label class="text-xs">{$i18n.t(providerPurposeLabels[purpose])} <select class="rounded border bg-transparent p-1" value={providerUses[purpose] ?? ''} on:change={(event) => { const value = event.currentTarget.value; providerUses = { ...providerUses }; if (value) providerUses[purpose] = value; else delete providerUses[purpose]; }}><option value="">{$i18n.t('Disabled')}</option>{#each adapters as adapter}<option value={adapter}>{adapter}</option>{/each}</select></label>{/if}
-															{/each}
-														</div>
-														<button type="button" class="rounded border px-2 py-1" disabled={providerBusy !== ''} on:click={() => saveProviderModel(connection, model, { display_name: providerDisplayName.trim() || model.upstream_id, uses: providerUses })}>{$i18n.t('Save')}</button>
-														<button type="button" class="ml-2 underline" on:click={() => (editingProviderModel = '')}>{$i18n.t('Cancel')}</button>
-													</div>
-												{/if}
-											</div>
-										{/each}
-									</div>
-								{/each}
-							</section>
-						{/each}
-					</div>
-				{:else}
 				<div
 					class="my-0.5 min-h-0 flex-1 space-y-px {filteredModels.length > 0
 						? 'overflow-y-auto scrollbar-hover pr-1.5'
@@ -1155,13 +1016,13 @@
 					{#if filteredModels.length > 0}
 						{#each filteredModels as model, modelIdx (`${model.id}-${modelIdx}`)}
 							<div
-								class="flex cursor-pointer transition w-full px-2 py-1 rounded-xl hover:bg-gray-50/70 dark:hover:bg-gray-850/50 {model
+								class="group/setting-row flex cursor-pointer transition w-full px-2 py-1 rounded-xl hover:bg-base-50/70 dark:hover:bg-base-850/50 {model
 									?.meta?.hidden
 									? 'opacity-50 dark:opacity-50'
 									: ''}"
 								id="model-item-{model.id}"
 							>
-								<div class="self-center pr-1 -ml-1 mist-text-muted">
+								<div class="self-center pr-1 -ml-1 text-base-400 dark:text-base-600">
 									<Tooltip content={$i18n.t('Drag to reorder')}>
 										<EllipsisVertical className="size-4 cursor-move model-item-handle" />
 									</Tooltip>
@@ -1182,7 +1043,7 @@
 													: 'opacity-50 dark:opacity-50'} bg-transparent rounded-xl"
 											>
 												<img
-													src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${model.id}&lang=${$i18n.language}`}
+													src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${model.id}&lang=${$i18n.language}&v=${model.updated_at}`}
 													alt={$i18n.t('modelfile profile')}
 													class=" rounded-xl size-7 object-cover"
 													loading="lazy"
@@ -1201,7 +1062,7 @@
 									<div
 										class="flex min-w-0 flex-1 pr-1 self-center {(model?.is_active ?? true)
 											? ''
-											: 'text-gray-500'}"
+											: 'text-base-500'}"
 									>
 										<Tooltip
 											content={marked.parse(
@@ -1211,13 +1072,17 @@
 														? `${model?.ollama?.digest} **(${model?.ollama?.modified_at})**`
 														: model.id
 											)}
+											allowHTML={true}
 											className="min-w-0 flex-1"
 											placement="top-start"
 										>
 											<div
 												class="flex min-w-0 items-center gap-1.5 text-[0.8125rem] font-normal leading-4"
 											>
-												<span class="min-w-0 truncate">{model.name}</span>
+												<span
+													class="min-w-0 truncate text-base-600 dark:text-base-400 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white"
+													>{model.name}</span
+												>
 
 												<span
 													class="shrink-0 text-[0.6875rem] font-normal leading-4 {modelAccessClass(
@@ -1229,7 +1094,7 @@
 
 												{#if defaultModelIdSet.has(model.id)}
 													<span
-														class="shrink-0 text-[0.6875rem] font-normal leading-4 mist-text-muted"
+														class="shrink-0 text-[0.6875rem] font-normal leading-4 text-base-500 dark:text-base-400"
 													>
 														{$i18n.t('Selected')}
 													</span>
@@ -1237,7 +1102,7 @@
 
 												{#if defaultPinnedModelIdSet.has(model.id)}
 													<span
-														class="shrink-0 text-[0.6875rem] font-normal leading-4 mist-text-muted"
+														class="shrink-0 text-[0.6875rem] font-normal leading-4 text-base-500 dark:text-base-400"
 													>
 														{$i18n.t('Pinned')}
 													</span>
@@ -1250,7 +1115,8 @@
 									{#if shiftKey}
 										<Tooltip content={model?.meta?.hidden ? $i18n.t('Show') : $i18n.t('Hide')}>
 											<button
-												class="self-center w-fit text-sm p-1.5 dark:text-gray-300 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 rounded-xl"
+												aria-label={model?.meta?.hidden ? $i18n.t('Show') : $i18n.t('Hide')}
+												class="self-center w-fit text-sm p-1.5 dark:text-base-300 dark:hover:text-base-0 hover:bg-base-1000/5 dark:hover:bg-base-0/5 rounded-xl"
 												type="button"
 												on:click={() => {
 													hideModelHandler(model);
@@ -1270,11 +1136,11 @@
 												: $i18n.t('Set as Selected Model')}
 										>
 											<button
-												class="self-center w-fit text-sm p-1.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 {defaultModelIdSet.has(
+												class="self-center w-fit text-sm p-1.5 rounded-xl hover:bg-base-1000/5 dark:hover:bg-base-0/5 {defaultModelIdSet.has(
 													model.id
 												)
-													? 'text-gray-900 dark:text-white'
-													: 'mist-text-muted dark:hover:text-white'}"
+													? 'text-base-900 dark:text-base-0'
+													: 'text-base-500 dark:text-base-400 dark:hover:text-base-0'}"
 												type="button"
 												aria-label={defaultModelIdSet.has(model.id)
 													? $i18n.t('Remove Selected Model')
@@ -1293,11 +1159,11 @@
 												: $i18n.t('Set as Pinned Model')}
 										>
 											<button
-												class="self-center w-fit text-sm p-1.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 {defaultPinnedModelIdSet.has(
+												class="self-center w-fit text-sm p-1.5 rounded-xl hover:bg-base-1000/5 dark:hover:bg-base-0/5 {defaultPinnedModelIdSet.has(
 													model.id
 												)
-													? 'text-gray-900 dark:text-white'
-													: 'mist-text-muted dark:hover:text-white'}"
+													? 'text-base-900 dark:text-base-0'
+													: 'text-base-500 dark:text-base-400 dark:hover:text-base-0'}"
 												type="button"
 												aria-label={defaultPinnedModelIdSet.has(model.id)
 													? $i18n.t('Remove Pinned Model')
@@ -1320,7 +1186,7 @@
 												: $i18n.t('Make Public')}
 										>
 											<button
-												class="self-center w-fit text-sm p-1.5 rounded-xl text-gray-500 hover:bg-black/5 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-white"
+												class="self-center w-fit text-sm p-1.5 rounded-xl text-base-500 hover:bg-base-1000/5 dark:text-base-400 dark:hover:bg-base-0/5 dark:hover:text-base-0"
 												type="button"
 												aria-label={isPublicModel(model)
 													? $i18n.t('Make Private')
@@ -1339,7 +1205,7 @@
 									{/if}
 
 									<button
-										class="hidden sm:flex self-center w-fit text-sm p-1.5 dark:text-gray-300 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 rounded-xl"
+										class="hidden sm:flex self-center w-fit text-sm p-1.5 dark:text-base-300 dark:hover:text-base-0 hover:bg-base-1000/5 dark:hover:bg-base-0/5 rounded-xl"
 										type="button"
 										aria-label={$i18n.t('Edit')}
 										on:click={() => {
@@ -1363,6 +1229,7 @@
 									</button>
 
 									<ModelMenu
+										onComment={(request) => (comments = request)}
 										user={$user}
 										{model}
 										deleteLabel={canResetModel(model) ? $i18n.t('Reset') : $i18n.t('Delete')}
@@ -1399,8 +1266,9 @@
 										onClose={() => {}}
 									>
 										<button
-											class="self-center w-fit text-sm p-1.5 dark:text-gray-300 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 rounded-xl"
+											class="self-center w-fit text-sm p-1.5 dark:text-base-300 dark:hover:text-base-0 hover:bg-base-1000/5 dark:hover:bg-base-0/5 rounded-xl"
 											type="button"
+											aria-label={$i18n.t('More Options')}
 										>
 											<EllipsisHorizontal className="size-3.5" />
 										</button>
@@ -1413,8 +1281,8 @@
 												: $i18n.t('Disabled')}
 										>
 											<Switch
-												disabled={togglingModels.has(model.id)}
 												bind:state={model.is_active}
+												ariaLabel={$i18n.t('Enabled')}
 												on:change={async () => {
 													toggleModelHandler(model);
 												}}
@@ -1428,10 +1296,10 @@
 						<div class="flex h-full w-full items-center justify-center py-10">
 							<div class="max-w-md text-center">
 								<div class="mb-2 text-xl">😕</div>
-								<div class="mb-1 text-sm text-gray-700 dark:text-gray-300">
+								<div class="mb-1 text-sm text-base-700 dark:text-base-300">
 									{$i18n.t('No models found')}
 								</div>
-								<div class=" text-gray-500 text-center text-xs">
+								<div class=" text-base-500 text-center text-xs">
 									{$i18n.t('Try adjusting your search or filter to find what you are looking for.')}
 								</div>
 							</div>
@@ -1439,9 +1307,19 @@
 					{/if}
 				</div>
 
+				<div class="shrink-0 space-y-1 pt-2">
+					<RouterModelsPanel bind:this={routerModelsPanel} initHandler={init} />
+
+					<ModelDefaultsPanel
+						bind:this={modelDefaultsPanel}
+						bind:dirty={modelDefaultsDirty}
+						initHandler={init}
+					/>
+				</div>
+
 				<div class="flex justify-end pt-6 text-sm font-normal">
 					<button
-						class="flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-gray-900 px-2.5 text-xs font-normal text-white transition hover:bg-black disabled:opacity-60 dark:bg-gray-100 dark:text-gray-900 dark:hover:bg-white disabled:cursor-not-allowed"
+						class="flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-base-900 px-2.5 text-xs font-normal text-base-0 transition hover:bg-base-1000 disabled:opacity-60 dark:bg-base-100 dark:text-base-900 dark:hover:bg-base-0 disabled:cursor-not-allowed"
 						type="button"
 						disabled={(!modelOrderDirty && !modelDefaultsDirty) ||
 							savingModelOrder ||
@@ -1458,7 +1336,6 @@
 						{/if}
 					</button>
 				</div>
-				{/if}
 			</div>
 		</div>
 	{:else}
@@ -1466,7 +1343,11 @@
 			admin
 			edit
 			model={models.find((m) => m.id === selectedModelId)}
+			providerModel={allModels.find((m) => m.id === selectedModelId)}
 			preset={false}
+			onAccessUpdate={(model) => {
+				savedModels = [...savedModels.filter((m) => m.id !== model.id), model];
+			}}
 			onSubmit={async (model) => {
 				console.log(model);
 				if (!(await upsertModelHandler(model))) {
@@ -1488,3 +1369,5 @@
 		<Spinner className="size-5" />
 	</div>
 {/if}
+
+<Comments modal bind:view={comments} />

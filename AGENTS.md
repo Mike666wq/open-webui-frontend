@@ -1,8 +1,8 @@
 # AGENTS.md — Open WebUI Frontend
 
 Independent frontend source for the Android Open WebUI Client. The initial source was imported from
-the **complete official Open WebUI v0.12.2 UI** at
-`open-webui/open-webui@6a18585ff4c2e5f6805f682222cfbc46dc669ef8`.
+the **complete official Open WebUI v0.13.5 UI** at
+`open-webui/open-webui@926f826eaef6179c092a936eede6c7363e425975`.
 
 This repo has its own Git history from that imported baseline and **does not track or synchronize an
 upstream remote**. The baseline version and commit stay recorded in `frontend.upstream.json`.

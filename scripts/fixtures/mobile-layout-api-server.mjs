@@ -336,6 +336,21 @@ const readingNote = {
 	title: '目录与全屏验收',
 	write_access: false,
 	data: {
+		// 0.13.5 notes are paged; the editor reads `pages[0].content`.
+		pages: [
+			{
+				id: 'reading-page-1',
+				title: '课程概览',
+				content: {
+					html:
+						'<h1>课程概览</h1><p>' +
+						'课堂正文。'.repeat(1200) +
+						'</p><h2>重点回顾</h2><p>本节结论。</p>',
+					md: '# 课程概览\n\n课堂正文。\n\n## 重点回顾\n\n本节结论。',
+					json: null
+				}
+			}
+		],
 		content: {
 			html:
 				'<h1>课程概览</h1><p>' +
@@ -696,12 +711,18 @@ function api(pathname) {
 	}
 	if (pathname === '/api/usage') return usage;
 	if (pathname === '/api/v1/tools/') return [];
+	// 0.13.5 loads functions alongside tools and skills; a 404 aborts chat setup.
+	if (pathname === '/api/v1/functions/') return [];
+	if (pathname === '/api/v1/folders/active') return [];
+	if (pathname === '/api/v1/chats/all/tags') return [];
 	if (pathname === '/api/v1/configs/banners') return [];
 	if (pathname === '/api/v1/skills/') return [];
 	if (pathname === '/api/v1/terminals/') return [];
 	if (pathname === '/api/v1/chats/') return [chat];
 	if (pathname === `/api/v1/chats/${conversationId}`) return chat;
 	if (pathname === `/api/v1/chats/${conversationId}/tags`) return [];
+	// 0.13.5 saves the tab layout per chat; a 404 surfaces as a blocking dialog.
+	if (pathname === `/api/v1/chats/${conversationId}/view`) return { state: null, revision: 0 };
 	if (pathname === `/api/v1/chats/${conversationId}/messages/fixture-assistant`) {
 		return {
 			id: 'fixture-assistant',

@@ -17,8 +17,8 @@ const maximumArchiveBytes = 1024 * 1024 * 1024;
 export function validateFrontendLock(value) {
   if (value?.schema !== 1 || value.sourceRepository !== repository ||
       !sourceCommit.test(value.sourceCommit ?? '') ||
-      value.upstreamVersion !== '0.12.2' ||
-      value.upstreamCommit !== '6a18585ff4c2e5f6805f682222cfbc46dc669ef8' ||
+      value.upstreamVersion !== '0.13.5' ||
+      value.upstreamCommit !== '926f826eaef6179c092a936eede6c7363e425975' ||
       !digest.test(value.archiveSha256 ?? '') || !digest.test(value.manifestSha256 ?? '')) {
     throw new Error('Invalid pinned official frontend identity or digest');
   }

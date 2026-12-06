@@ -6,7 +6,7 @@
 
 <section class="{first ? '' : 'mt-5'} {className}">
 	{#if title}
-		<h3 class="mb-2 text-xs mist-text-muted">
+		<h3 class="mb-2 text-xs text-base-400 dark:text-base-600">
 			{title}
 		</h3>
 	{/if}

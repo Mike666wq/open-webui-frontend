@@ -4,8 +4,8 @@ import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 const repository = 'Mike666wq/open-webui-frontend';
-const expectedUpstreamVersion = '0.12.2';
-const expectedUpstreamCommit = '6a18585ff4c2e5f6805f682222cfbc46dc669ef8';
+const expectedUpstreamVersion = '0.13.5';
+const expectedUpstreamCommit = '926f826eaef6179c092a936eede6c7363e425975';
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
 function argumentsFrom(argv) {

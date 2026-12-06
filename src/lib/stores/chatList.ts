@@ -1,9 +1,13 @@
 import { get, readonly, writable } from 'svelte/store';
-import { getChatList, getPinnedChatList } from '$lib/apis/chats';
 import { shouldMarkChatListAllLoaded } from '$lib/utils/chat-load';
+import { getChatList, getPinnedChatList } from '$lib/apis/chats';
+import { getActiveFolders, type ActiveFolder } from '$lib/apis/folders';
+import { markFolderChatsDirty, updateFolderChatLists } from './folderStates';
+import { renameChatTabs } from './chatViewStates';
 
 type ChatListItem = {
 	id: string;
+	pending_approval?: boolean;
 	[key: string]: unknown;
 };
 
@@ -12,6 +16,59 @@ const pinnedChatsStore = writable<ChatListItem[]>([]);
 
 export const chats = readonly(chatsStore);
 export const pinnedChats = readonly(pinnedChatsStore);
+
+// Latest few chats for the new-chat landing, from folders and pins too (the sidebar's
+// list leaves those out). Null until the first load, so the landing can wait for it.
+const recentChatsStore = writable<ChatListItem[] | null>(null);
+export const recentChats = readonly(recentChatsStore);
+
+const RECENT_CHATS_LIMIT = 5;
+
+export const refreshRecentChats = async (token: string = '') => {
+	const list = (await getChatList(token, 1, true, true, {
+		sortBy: 'updated_at',
+		status: 'active',
+		limit: RECENT_CHATS_LIMIT
+	}).catch(() => [])) as ChatListItem[];
+	recentChatsStore.set((list ?? []).slice(0, RECENT_CHATS_LIMIT));
+};
+
+// Folders with something running, waiting or left open, for the same landing.
+const activeFoldersStore = writable<ActiveFolder[]>([]);
+export const activeFolders = readonly(activeFoldersStore);
+
+export const refreshActiveFolders = async (token: string = '') => {
+	activeFoldersStore.set(await getActiveFolders(token).catch(() => []));
+};
+
+// How the sidebar's chat list is filtered and sorted; remembered per browser.
+export type ChatListView = {
+	status: 'active' | 'archived' | 'all';
+	sortBy: 'updated_at' | 'created_at';
+};
+
+const chatListViewStore = writable<ChatListView>({
+	status: 'active',
+	sortBy: 'updated_at',
+	...(() => {
+		try {
+			return JSON.parse(localStorage.getItem('sidebar-chat-list-view') ?? '{}');
+		} catch {
+			return {};
+		}
+	})()
+});
+export const chatListView = readonly(chatListViewStore);
+
+export const setChatListView = async (token: string, patch: Partial<ChatListView>) => {
+	chatListViewStore.update((view) => ({ ...view, ...patch }));
+	try {
+		localStorage.setItem('sidebar-chat-list-view', JSON.stringify(get(chatListViewStore)));
+	} catch {
+		// Not remembered, but the list still updates.
+	}
+	return refreshChatList(token);
+};
 
 let currentPage = 1;
 let paginationReady = false;
@@ -27,7 +84,6 @@ type RefreshChatListOptions = {
 type ChatListResult = {
 	accepted: boolean;
 	allLoaded: boolean;
-	error?: unknown;
 };
 
 export const refreshChatList = async (
@@ -39,7 +95,7 @@ export const refreshChatList = async (
 	loadingNextPage = false;
 
 	const [chatsResult, pinnedResult] = await Promise.all([
-		(getChatList(token, 1) as Promise<ChatListItem[]>).then(
+		(getChatList(token, 1, false, false, get(chatListViewStore)) as Promise<ChatListItem[]>).then(
 			(value) => ({ ok: true as const, value }),
 			(error) => ({ ok: false as const, error })
 		),
@@ -55,17 +111,15 @@ export const refreshChatList = async (
 		return { accepted: false, allLoaded };
 	}
 
-	// Keep the last good list on screen when one of the parallel requests fails.
-	// The caller decides whether to show a retry; clearing the store here made
-	// the sidebar look permanently empty after a transient failure.
+	// Keep the last good list on screen when the refresh fails; clearing here made
+	// the sidebar look permanently empty after a transient error.
 	if (!chatsResult.ok) {
 		throw chatsResult.error;
 	}
 
-	const nextChats = chatsResult.value;
 	currentPage = 1;
-	allLoaded = shouldMarkChatListAllLoaded(nextChats.length, false);
-	chatsStore.set(nextChats);
+	allLoaded = shouldMarkChatListAllLoaded(chatsResult.value.length, false);
+	chatsStore.set(chatsResult.value);
 
 	if (options.clearPinned) {
 		pinnedChatsStore.set([]);
@@ -74,14 +128,10 @@ export const refreshChatList = async (
 	}
 
 	paginationReady = true;
-	return {
-		accepted: true,
-		allLoaded,
-		...(pinnedResult.ok ? {} : { error: pinnedResult.error })
-	};
+	return { accepted: true, allLoaded };
 };
 
-// The sidebar owns folder state. This bridge lets other components refresh it.
+// Retained data is updated even when no folder component is mounted.
 type FolderRefreshHandler = (folderId?: string | null, chat?: ChatListItem | null) => unknown;
 const folderRefreshHandlers = new Set<FolderRefreshHandler>();
 
@@ -96,7 +146,17 @@ export const refreshFolderChatLists = async (
 	folderId?: string | null,
 	chat?: ChatListItem | null
 ) => {
+	if (folderId !== null) {
+		if (folderId && chat) updateFolderChatLists(chat, folderId);
+		else markFolderChatsDirty(folderId);
+	}
 	await Promise.all([...folderRefreshHandlers].map((handler) => handler(folderId, chat)));
+};
+
+// Folder lists and open tabs keep their own copy of a chat's title.
+export const setChatTitle = (id: string, title: string) => {
+	updateFolderChatLists({ id, title });
+	renameChatTabs(id, title);
 };
 
 export const refreshSidebar = async (token: string = '') => {
@@ -117,25 +177,20 @@ export const loadNextChatListPage = async (token: string = ''): Promise<ChatList
 	loadingNextPage = true;
 
 	try {
-		let nextChats: ChatListItem[];
-		try {
-			nextChats = (await getChatList(token, nextPage)) as ChatListItem[];
-		} catch (error) {
-			if (generation !== requestGeneration) {
-				return { accepted: false, allLoaded };
-			}
-			// A failed page load must not end pagination; retry can ask again.
-			return { accepted: false, allLoaded, error };
-		}
+		const nextChats = (await getChatList(
+			token,
+			nextPage,
+			false,
+			false,
+			get(chatListViewStore)
+		)) as ChatListItem[];
 
 		if (generation !== requestGeneration) {
 			return { accepted: false, allLoaded };
 		}
 
-		allLoaded = shouldMarkChatListAllLoaded(nextChats.length, false);
-		// A successful empty page is the end of pagination; a failed one must
-		// leave currentPage unchanged so the same page can be retried.
-		if (nextChats.length > 0) currentPage = nextPage;
+		allLoaded = nextChats.length === 0;
+		currentPage = nextPage;
 
 		const existingIds = new Set((get(chatsStore) ?? []).map((chat) => chat.id));
 		const uniqueChats = nextChats.filter((chat) => !existingIds.has(chat.id));
@@ -147,14 +202,18 @@ export const loadNextChatListPage = async (token: string = ''): Promise<ChatList
 	}
 };
 
-export const setChatActive = (chatId: string, active: boolean): boolean => {
+export const setChatActive = (
+	chatId: string,
+	active: boolean,
+	pendingApproval = false
+): boolean => {
 	let found = false;
 	const updateChat = (chat: ChatListItem) => {
 		if (chat.id !== chatId) {
 			return chat;
 		}
 		found = true;
-		return { ...chat, active };
+		return { ...chat, active, pending_approval: pendingApproval };
 	};
 
 	chatsStore.update((items) => (items ? items.map(updateChat) : items));

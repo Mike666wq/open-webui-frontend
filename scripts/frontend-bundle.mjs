@@ -107,7 +107,9 @@ export async function createManifest(buildDirectory, routes, provenance) {
 		!/^[0-9a-f]{40}$/.test(provenance.sourceCommit) ||
 		!/^[0-9a-f]{40}$/.test(provenance.upstreamCommit) ||
 		provenance.sourceRepository !== 'Mike666wq/open-webui-frontend' ||
-		provenance.upstreamVersion !== '0.12.2'
+		// The baseline is pinned in frontend.upstream.json and moves with each
+		// upstream migration; the bundle only needs a well-formed version.
+		!/^\d+\.\d+\.\d+$/.test(provenance.upstreamVersion)
 	) {
 		throw new Error('Invalid or unsupported frontend provenance');
 	}

@@ -7,12 +7,12 @@ import path from 'node:path';
 import { createRunnerFrontendLock } from './create-runner-frontend-lock.mjs';
 
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
-const upstreamCommit = '6a18585ff4c2e5f6805f682222cfbc46dc669ef8';
+const upstreamCommit = '926f826eaef6179c092a936eede6c7363e425975';
 
 async function fixture({
 	sourceCommit = 'a'.repeat(40),
 	sourceRepository = 'Mike666wq/open-webui-frontend',
-	upstreamVersion = '0.12.2',
+	upstreamVersion = '0.13.5',
 	bundleCommit = sourceCommit
 } = {}) {
 	const root = await mkdtemp(path.join(tmpdir(), 'runner-frontend-lock-'));
@@ -65,7 +65,7 @@ test('runner lock pins source, upstream provenance and deterministic bytes', asy
 		assert.deepEqual(first, second);
 		assert.deepEqual(JSON.parse(await readFile(output, 'utf8')), first);
 		assert.equal(first.sourceCommit, value.sourceCommit);
-		assert.equal(first.upstreamVersion, '0.12.2');
+		assert.equal(first.upstreamVersion, '0.13.5');
 		assert.equal(first.upstreamCommit, upstreamCommit);
 		assert.equal(first.archiveSha256, digest(value.archive));
 		assert.equal(first.manifestSha256, digest(value.manifestBytes));
