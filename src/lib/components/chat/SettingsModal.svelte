@@ -19,6 +19,8 @@
 	import About from './Settings/About.svelte';
 	import General from './Settings/General.svelte';
 	import Interface from './Settings/Interface.svelte';
+	import AppearanceSettings from '$lib/components/appearance/AppearanceSettings.svelte';
+	import AppearanceEditor from '$lib/components/appearance/AppearanceEditor.svelte';
 	import Notifications from './Settings/Notifications.svelte';
 	import Shortcuts from './Settings/Shortcuts.svelte';
 	import Audio from './Settings/Audio.svelte';
@@ -182,6 +184,7 @@
 	// while searching.
 	const legacyAdminTabs = ['admin:code-execution', 'admin:pipelines'];
 	let showLegacyTabs = false;
+	let appearanceEditorOpen = false;
 	// Open once when a legacy tab becomes selected, but leave it collapsible afterwards.
 	$: if (legacyAdminTabs.includes(selectedTab)) showLegacyTabs = true;
 	$: legacyTabsOpen = showLegacyTabs || search.trim() !== '';
@@ -209,6 +212,12 @@
 			titleKey: 'settings.personal.interface.title',
 			title: $i18n.t('settings.personal.interface.title'),
 			searchPrefixes: ['settings.personal.interface.']
+		},
+		{
+			id: 'appearance',
+			titleKey: 'settings.personal.appearance.title',
+			title: $i18n.t('Appearance & reading'),
+			searchPrefixes: ['settings.personal.appearance.', 'appearance', 'wallpaper', 'glass']
 		},
 		{
 			id: 'notifications',
@@ -596,7 +605,20 @@
 							</span>
 						{/if}
 
-						{#if tabId === 'general'}
+						{#if tabId === 'connections'}
+							<button
+								role="tab"
+								aria-controls="tab-connections"
+								aria-selected={selectedTab === 'connections'}
+								class={tabButtonClass(selectedTab === 'connections')}
+								on:click={() => {
+									selectTab('connections');
+								}}
+							>
+								<AdjustmentsHorizontal className="size-3.5" strokeWidth="2" />
+								<span>{$i18n.t('Connections')}</span>
+							</button>
+						{:else if tabId === 'general'}
 							<button
 								role="tab"
 								aria-controls="tab-general"
@@ -621,6 +643,19 @@
 							>
 								<AdjustmentsHorizontal className="size-3.5" strokeWidth="2" />
 								<span>{$i18n.t('settings.personal.interface.title')}</span>
+							</button>
+						{:else if tabId === 'appearance'}
+							<button
+								role="tab"
+								aria-controls="tab-appearance"
+								aria-selected={selectedTab === 'appearance'}
+								class={tabButtonClass(selectedTab === 'appearance')}
+								on:click={() => {
+									selectTab('appearance');
+								}}
+							>
+								<AdjustmentsHorizontal className="size-3.5" strokeWidth="2" />
+								<span>{$i18n.t('Appearance & reading')}</span>
 							</button>
 						{:else if tabId === 'notifications'}
 							<button
@@ -811,8 +846,8 @@
 
 	<div class="flex-1 min-w-0 min-h-0 p-4 md:px-5 flex flex-col">
 		<div
-			class="flex-1 min-h-0 overflow-hidden"
-			id={isAdminTab(selectedTab) ? adminTabPanelId(selectedTab) : undefined}
+			class="settings-content-scroll flex-1 min-h-0 overflow-y-auto overflow-x-hidden"
+			id={isAdminTab(selectedTab) ? adminTabPanelId(selectedTab) : `tab-${selectedTab}`}
 		>
 			{#if selectedTab === 'connections'}
 				<Connections />
@@ -832,6 +867,8 @@
 						toast.success($i18n.t('Settings saved successfully!'));
 					}}
 				/>
+			{:else if selectedTab === 'appearance'}
+				<AppearanceSettings onedit={() => (appearanceEditorOpen = true)} />
 			{:else if selectedTab === 'notifications'}
 				<Notifications {saveSettings} />
 			{:else if selectedTab === 'shortcuts'}
@@ -923,4 +960,9 @@
 			{/if}
 		</div>
 	</div>
+
+<AppearanceEditor
+	open={appearanceEditorOpen}
+	onclose={() => (appearanceEditorOpen = false)}
+/>
 </Modal>

@@ -1,7 +1,18 @@
 <script lang="ts">
+	import '$lib/styles/mist-tokens.css';
+	import '$lib/styles/mist-surfaces.css';
+	import '$lib/styles/mist-app.css';
+	import '$lib/styles/mist-messages.css';
+	import '$lib/styles/mist-messages-panel.css';
+
 	import { toast } from 'svelte-sonner';
 	import { onMount, tick, getContext, setContext } from 'svelte';
 	import type { AppLayoutContext } from '$lib/types';
+
+	import { AppBackdrop } from '$lib/components/mist';
+	import { AppearanceProvider, appearanceSettings, wallpaperVariant } from '$lib/appearance';
+	import { navigatorOpen } from '$lib/stores/navigator';
+	import PageChromeControls from '$lib/components/layout/PageChromeControls.svelte';
 
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
@@ -514,18 +525,26 @@
 {/if}
 
 {#if $user}
-	<div class="app relative">
+	<AppearanceProvider />
+	<div
+		class="app owui-mist-app relative"
+		data-appearance={$appearanceSettings.enabled ? 'on' : 'off'}
+		data-navigator-open={$navigatorOpen ? 'true' : 'false'}
+	>
+		{#if $appearanceSettings.enabled}
+			<AppBackdrop variant={$wallpaperVariant} />
+		{/if}
 		<div
-			class=" text-base-700 dark:text-base-100 bg-base-0 dark:bg-base-900 h-screen max-h-[100dvh] overflow-auto flex flex-row justify-end"
+			class="owui-app-shell text-gray-700 dark:text-gray-100 h-screen max-h-[100dvh] overflow-auto flex flex-row justify-end"
 		>
 			{#if !['user', 'admin'].includes($user?.role)}
 				<AccountPending />
 			{:else}
 				<Sidebar />
+				<PageChromeControls />
 
 				{#if loaded}
-					<main class="contents">
-						<div id="main-content" tabindex="-1" class="sr-only left-0 top-0"></div>
+					<main id="main-content" tabindex="-1" class="contents">
 						{#if routeHasTabs || usePageTabs}
 							<Chat
 								initialPage={usePageTabs

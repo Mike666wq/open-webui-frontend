@@ -1,6 +1,15 @@
 <script lang="ts">
 	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import HotkeyHint from '$lib/components/common/HotkeyHint.svelte';
+	import { formatChord, keybindings, Shortcut } from '$lib/shortcuts';
+
+	// Painted as a pseudo-element: the hint stays visible without becoming part
+	// of the menu item's accessible text.
+	// The settings shortcut is configurable, so its chord comes from the user's
+	// bindings rather than the static registry.
+	const settingsShortcut = Shortcut.OPEN_SETTINGS;
+	$: settingsChord = formatChord($keybindings[settingsShortcut]);
+	$: settingsChordLabel = $settings?.keyboardShortcuts === false ? '' : settingsChord;
 	import { createEventDispatcher, getContext, onMount, tick } from 'svelte';
 
 	import { goto } from '$app/navigation';
@@ -621,7 +630,8 @@
 
 			<button
 				role="menuitem"
-				class="flex h-[1.6875rem] items-center gap-2 rounded-xl px-2 text-[0.8125rem] w-full hover:bg-base-50/60 dark:hover:bg-base-800/60 transition cursor-pointer select-none"
+				data-chord={settingsChordLabel}
+				class="flex h-[1.6875rem] items-center gap-2 rounded-xl px-2 text-[0.8125rem] w-full hover:bg-base-50/60 dark:hover:bg-base-800/60 transition cursor-pointer select-none after:ms-auto after:hidden after:text-[0.7rem] after:text-base-400 after:content-[attr(data-chord)] md:after:inline"
 				type="button"
 				on:click={async () => {
 					show = false;
@@ -638,7 +648,6 @@
 					<Settings className="size-3.5" strokeWidth="1.5" />
 				</div>
 				<div class=" self-center truncate">{$i18n.t('Settings')}</div>
-				<HotkeyHint name="openSettings" className="ms-auto" />
 			</button>
 
 			<button

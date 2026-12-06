@@ -1111,3 +1111,11 @@ html[data-owui-appearance='on']
 		min-height: 32px;
 	}
 }
+
+/*
+ * Workspace section tabs: the upstream inactive colour is base-300, which falls
+ * below 4.5:1 on the light mist surface. Use the contrast-checked muted token.
+ */
+.owui-mist-app a[href^='/workspace/']:not([aria-current='page']) {
+	color: var(--mist-muted) !important;
+}

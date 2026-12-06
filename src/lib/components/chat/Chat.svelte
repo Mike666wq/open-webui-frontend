@@ -6647,7 +6647,7 @@
 										}}
 										bind:selectedModels
 										{atSelectedModel}
-										className={embedded || fullWidthTabs ? 'h-full flex pt-4' : 'h-full flex pt-18'}
+										className={embedded || fullWidthTabs ? 'owui-messages h-full flex pt-4' : 'owui-messages h-full flex pt-18'}
 										{sendMessage}
 										{showMessage}
 										{submitMessage}

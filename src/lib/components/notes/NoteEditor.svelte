@@ -1,5 +1,7 @@
 <script lang="ts">
 	import NoteKnowledgeModal from './Notes/NoteKnowledgeModal.svelte';
+	import NoteOutline from './NoteOutline.svelte';
+	import { focusLayer } from '$lib/components/common/focusLayer';
 	import { describeApiError } from '$lib/utils/api-error';
 	import { canonicalNoteTitle } from './note-knowledge';
 	import { updateFolderChatLists } from '$lib/stores/folderStates';
@@ -112,7 +114,7 @@
 	let noteRoot: HTMLDivElement;
 	let noteContent: HTMLDivElement;
 
-	let editor = null;
+	let editor: any = null;
 	let revealedSearch = '';
 	$: if (editor && note?.id === id && $pageUrl.searchParams.get('search')) {
 		const query = $pageUrl.searchParams.get('search')!.trim().toLowerCase();
@@ -137,7 +139,7 @@
 		}
 	}
 	let autoFormat = true;
-	let note = null;
+	let note: any = null;
 	let activePageId = '';
 	let activePage: NotePage;
 	let savedCommentHashes: Record<string, string> = {};
@@ -490,6 +492,7 @@
 
 	let debounceTimeout: NodeJS.Timeout | null = null;
 	let showKnowledgeModal = false;
+	let expandedNote = false;
 	let knowledgeNamesLoaded = false;
 
 	const openKnowledgeModal = async () => {
@@ -1158,7 +1161,23 @@ ${content}
 	</div>
 </DeleteConfirmDialog>
 
-<div bind:this={noteRoot} class="w-full h-full flex">
+<svelte:window
+	on:keydown={(e) => {
+		if (expandedNote && e.key === 'Escape') {
+			e.preventDefault();
+			expandedNote = false;
+		}
+	}}
+/>
+<div
+	bind:this={noteRoot}
+	use:focusLayer={expandedNote}
+	role={expandedNote ? 'dialog' : undefined}
+	aria-modal={expandedNote ? true : undefined}
+	aria-label={expandedNote ? note?.title : undefined}
+	class:note-expanded={expandedNote}
+	class="w-full h-full flex"
+>
 	<div class="h-full flex flex-col min-w-0 flex-1 relative">
 		<div class="relative flex-1 w-full h-full flex justify-center" id="note-editor">
 			{#if loading}
@@ -1299,6 +1318,15 @@ ${content}
 										</div>
 									{/if}
 								{/if}
+
+							<NoteOutline {editor} />
+							<button
+								type="button"
+								class="shrink-0 rounded-lg border px-2 py-1 text-xs"
+								aria-pressed={expandedNote}
+								on:click={() => (expandedNote = !expandedNote)}
+								>{$i18n.t(expandedNote ? 'Exit full screen' : 'Full screen')}</button
+							>
 
 								{#if commentsEnabled}
 									<Dropdown
@@ -1787,4 +1815,14 @@ ${content}
 	/>
 {/if}
 
-
+<style>
+	.note-expanded {
+		position: fixed;
+		inset: 0;
+		z-index: 100;
+		height: 100dvh !important;
+		background: rgb(var(--mist-surface-rgb, 255 255 255) / var(--mist-reading-alpha, 0.5));
+		backdrop-filter: blur(var(--mist-reading-blur, 12px));
+		color: var(--mist-ink, #172334);
+	}
+</style>

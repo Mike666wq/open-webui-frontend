@@ -69,6 +69,7 @@
 		'/channels/:id/encrypted': () => import('$lib/components/channel/EncryptedChannel.svelte'),
 		'/notes': () => import('$lib/components/notes/NotesPage.svelte'),
 		'/notes/new': () => import('$lib/components/notes/CreateNote.svelte'),
+		'/notes/recordings': () => import('$lib/components/notes/Recordings.svelte'),
 		'/notes/:id': () => import('$lib/components/notes/NoteEditor.svelte'),
 		'/automations': () => import('$lib/components/automations/Automations.svelte'),
 		'/automations/:id': () => import('$lib/components/automations/Automation.svelte'),
@@ -105,8 +106,10 @@
 				? `/workspace/${parts[2]}/:id`
 				: `/${parts[1]}/:id${parts[3] === 'encrypted' ? '/encrypted' : ''}`;
 	$: key = pageTabKey($url);
-	$: props = route.includes(':id')
-		? { id }
+	$: props = route === '/notes/recordings'
+		? {}
+		: route.includes(':id')
+			? { id }
 		: parts[1] === 'workspace' &&
 			  parts[3] === 'create' &&
 			  ['knowledge', 'prompts'].includes(parts[2])

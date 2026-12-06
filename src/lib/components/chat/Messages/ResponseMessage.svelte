@@ -750,34 +750,42 @@
 
 {#key message.id}
 	<div
-		class=" flex w-full message-{message.id}"
+		class="owui-assistant-message flex w-full message-{message.id}"
 		id="message-{message.id}"
 		dir={$settings.chatDirection}
 		style="scroll-margin-top: 3rem;"
 	>
-		<div class={`shrink-0 ltr:mr-2 rtl:ml-2 hidden @lg:flex mt-0.5 `}>
+		<div class={`owui-assistant-avatar shrink-0 ltr:mr-2 rtl:ml-2 hidden @lg:flex mt-0.5 `}>
 			<ProfileImage
-				src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${model?.id ?? message.model}&lang=${$i18n.language}&v=${model?.info?.updated_at}`}
+				src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${model?.id ?? message.model}&lang=${$i18n.language}`}
 				className={'size-7 assistant-message-profile-image'}
 			/>
 		</div>
 
-		<div class="flex-auto w-0 pl-1 relative">
-			{#if !compactPreview}
-				<Name>
-					<Tooltip content={localizedModelName} placement="top-start">
-						<span
-							id="response-message-model-name"
-							class="line-clamp-1 text-base-1000 dark:text-base-0"
-						>
-							{localizedModelName}
-						</span>
-					</Tooltip>
-					{#if showSelectedModel}
-						<span class="truncate text-base-500">{selectedModelName}</span>
-					{/if}
-				</Name>
-			{/if}
+		<div class="owui-assistant-card flex-auto w-0 pl-1 relative">
+			<div class="owui-assistant-card__header">
+				<div class="owui-assistant-avatar owui-assistant-avatar--mobile shrink-0">
+					<ProfileImage
+						src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${model?.id ?? message.model}&lang=${$i18n.language}`}
+						className={'size-7 assistant-message-profile-image'}
+					/>
+				</div>
+				{#if !compactPreview}
+					<Name>
+						<Tooltip content={localizedModelName} placement="top-start">
+							<span
+								id="response-message-model-name"
+								class="line-clamp-1 text-base-1000 dark:text-base-0"
+							>
+								{localizedModelName}
+							</span>
+						</Tooltip>
+						{#if showSelectedModel}
+							<span class="truncate text-base-500">{selectedModelName}</span>
+						{/if}
+					</Name>
+				{/if}
+			</div>
 
 			{#if isInternalMessage(parentMessage)}
 				{#if parentMessage.meta.type === 'timer'}

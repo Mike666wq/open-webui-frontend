@@ -161,7 +161,7 @@
 />
 
 <div
-	class="flex w-full user-message group {!isOwn && !message?.meta?.internal
+	class="owui-user-message flex w-full user-message group {!isOwn && !message?.meta?.internal
 		? compactPreview
 			? 'my-2'
 			: 'mb-2'
@@ -171,7 +171,7 @@
 	style="scroll-margin-top: 3rem;"
 >
 	{#if !compactPreview && (!chatBubble || !isOwn) && !isInternalMessage(message)}
-		<div class="shrink-0 me-2 {chatBubble ? 'mt-6' : 'hidden @lg:flex mt-0.5'}">
+		<div class="owui-user-avatar shrink-0 me-2 {chatBubble ? 'mt-6' : 'hidden @lg:flex mt-0.5'}">
 			<!-- LICENSE covers this Open WebUI fallback logo.
 			Do not alter, remove, obscure, or replace it except as LICENSE permits:
 			https://docs.openwebui.com/license. -->
@@ -389,7 +389,7 @@
 						class="flex {chatBubble ? `${isOwn ? 'justify-end' : 'justify-start'} pb-1` : 'w-full'}"
 					>
 						<div
-							class="rounded-3xl {chatBubble
+							class="owui-user-bubble rounded-3xl {chatBubble
 								? `max-w-[90%] px-4 py-1.5  bg-base-50 dark:bg-base-850 ${
 										message.files ? (isOwn ? 'rounded-se-lg' : 'rounded-ss-lg') : ''
 									}`

@@ -261,6 +261,9 @@
 				horizontal = true;
 				dragging = true;
 			}
+			// Capture phase: keep the mobile tab drawer from also claiming this
+			// horizontal gesture, which would open over the wallpaper we are panning.
+			event.stopPropagation();
 			if (event.cancelable) event.preventDefault();
 			liveFocus = Math.min(1, Math.max(0, startFocus - dx / geometry.overflowX));
 		};

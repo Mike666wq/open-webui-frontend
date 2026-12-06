@@ -1,5 +1,5 @@
 import { get } from 'svelte/store';
-import { selectedMachineId, selectedFolder, chatId } from '$lib/stores';
+import { selectedMachineId, selectedFolder, chatId, providerCatalogs } from '$lib/stores';
 import { WEBUI_BASE_URL } from '$lib/constants';
 import { machineIdOf } from '$lib/utils/machines';
 
@@ -59,6 +59,10 @@ export const getModels = async (
 	if (error) {
 		throw error;
 	}
+
+	// The selector reports a failed provider catalogue next to the model list;
+	// it is only meaningful for the chat-facing list.
+	if (!base) providerCatalogs.set(res?.catalogs ?? []);
 
 	return res?.data ?? [];
 };
