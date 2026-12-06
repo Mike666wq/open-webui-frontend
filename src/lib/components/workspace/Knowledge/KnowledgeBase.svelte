@@ -5,13 +5,13 @@
 
 	import { onMount, getContext, onDestroy } from 'svelte';
 	import KnowledgeBrowser from './KnowledgeBase/Browser.svelte';
-	import type { Writable } from 'svelte/store';
+	import { get, type Writable } from 'svelte/store';
 	import type { i18n as i18nType } from 'i18next';
 
 	const i18n = getContext<Writable<i18nType>>('i18n');
 
-	import { goto } from '$app/navigation';
-	import { page } from '$app/stores';
+	import { getPageContext } from '$lib/utils/page';
+	const { goto, url: pageUrl } = getPageContext();
 	import { config, user, settings } from '$lib/stores';
 
 	import { uploadFile } from '$lib/apis/files';
@@ -87,7 +87,7 @@
 		meta?: any;
 	};
 
-	let id = '';
+	export let id = '';
 	let knowledge: Knowledge | null = null;
 	let isExternalKnowledge = false;
 
@@ -793,7 +793,10 @@
 	};
 
 	onMount(async () => {
-		id = $page.params.id ?? '';
+		if (!id) {
+			const parts = get(pageUrl).pathname.split('/');
+			id = decodeURIComponent(parts[3] ?? '');
+		}
 		if (!id) {
 			goto('/workspace/knowledge');
 			return;

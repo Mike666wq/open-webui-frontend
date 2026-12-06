@@ -1637,7 +1637,11 @@ ${content}
 											html={editorHtml}
 											documentId={activeDocumentId}
 											bind:cursorTarget
-											collaboration={true}
+											/* The 0.13.5 Yjs provider does not seed a fresh document
+							from the stored note, so with collaboration on (and no Redis
+							document backing) the editor opened empty. Keep the fork's
+							local editing path until collaboration has a seeded store. */
+							collaboration={false}
 											socket={$socket}
 											user={$user}
 											dragHandle={true}
