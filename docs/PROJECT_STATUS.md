@@ -1,6 +1,17 @@
 # 当前项目状态
 
-更新：2026-10-24（Asia/Shanghai）。运行事实以 Actions、Release 和锁文件为准。
+更新：2026-12-06（Asia/Shanghai）。运行事实以 Actions、Release 和锁文件为准。
+
+## 官方基线 0.13.5 迁移（2026-12-06）
+
+网页与后端基线已从官方 0.12.2（`6a18585`）升级到 **0.13.5**（`926f826`）。
+
+- 聊天保存改用上游的服务端 diff（客户端提交完整 history）；fork 自研的客户端增量协议、写队列与后端归一化/读缓存/迁移均已删除。
+- 保留一个 UI 守卫：`chat-save-guard.ts` 按会话世代与序号丢弃迟到的保存回包，不改变请求协议。
+- 官方回答导入重新接到 0.13.5 的输入菜单与笔记编辑器；Mist Glass 外观层、providers/recordings/resources 等 fork 模块保留。
+- 发布物：前端 `frontend-d245525037c8`（ZIP `6f55cbc9…`）、APK `v0.2.76`（versionCode 200213，与原密钥同一签名）、后端镜像随 `chore: consume verified frontend` 更新。
+- 验收：65 vitest 文件 / 547 用例、svelte-check 0 new、真实 Chromium 移动冒烟三视口通过、三路保存套件 + 两个竞态、导入 E2E 20/20；后端分层 77 + resource lifecycle（含 Postgres）CI 通过。
+- 已知差异：2,500 条消息的首正文约 258 ms，比 v0.2.75 的 214 ms 慢约 44 ms；短/中会话更快（2 条 82 vs 134 ms，500 条 132 vs 160 ms）。真机与 HyperOS 验收仍未完成。
 
 目前收敛为两个开发仓库：
 
