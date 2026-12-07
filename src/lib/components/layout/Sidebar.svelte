@@ -116,6 +116,7 @@
 	import CodeIcon from './Sidebar/icons/Code.svelte';
 	import EditPencilIcon from './Sidebar/icons/EditPencil.svelte';
 	import NotesIcon from './Sidebar/icons/Notes.svelte';
+	import MicIcon from '../icons/Mic.svelte';
 	import SearchIcon from './Sidebar/icons/Search.svelte';
 	import Sidebar from '../icons/Sidebar.svelte';
 	import WorkspaceIcon from './Sidebar/icons/Workspace.svelte';
@@ -132,7 +133,9 @@
 	import MoreHorizontalIcon from './Sidebar/icons/MoreHorizontal.svelte';
 	import MobileSwipePanel from '../common/MobileSwipePanel.svelte';
 
-	const DEFAULT_PINNED_ITEMS = ['notes', 'workspace'];
+	// 'recordings' sits directly under 'notes': /notes/recordings shipped without
+	// any way to reach it from the sidebar, so users could not find the page.
+	const DEFAULT_PINNED_ITEMS = ['notes', 'recordings', 'workspace'];
 
 	let scrollTop = 0;
 
@@ -350,6 +353,13 @@
 					($config?.features?.enable_notes ?? false) &&
 					($user?.role === 'admin' || ($user?.permissions?.features?.notes ?? true))
 				);
+			case 'recordings':
+				// Same gate the recordings page itself uses, plus the notes page it lives under.
+				return (
+					($config?.features?.enable_recording_documents ?? false) &&
+					($config?.features?.enable_notes ?? false) &&
+					($user?.role === 'admin' || ($user?.permissions?.features?.notes ?? true))
+				);
 			case 'workspace':
 				return (
 					$user?.role === 'admin' ||
@@ -376,9 +386,16 @@
 		}
 	};
 
-	const getMenuItemMeta = (id) => {
-		const items = {
+	const getMenuItemMeta = (id: string) => {
+		// Typed explicitly: the pinned-item list hands us plain strings, and an
+		// untyped literal makes `items[id]` an implicit-any index read.
+		const items: Record<string, { label: string; href: string; iconType: string }> = {
 			notes: { label: $i18n.t('Notes'), href: '/notes', iconType: 'note' },
+			recordings: {
+				label: $i18n.t('Recording to document'),
+				href: '/notes/recordings',
+				iconType: 'recordings'
+			},
 			workspace: { label: $i18n.t('Workspace'), href: '/workspace', iconType: 'workspace' },
 			automations: { label: $i18n.t('Automations'), href: '/automations', iconType: 'automations' },
 			calendar: { label: $i18n.t('Calendar'), href: '/calendar', iconType: 'calendar' },
@@ -1313,10 +1330,12 @@
 										<div
 											class="self-center flex size-[calc(30px*var(--app-text-scale,1))] items-center justify-center rounded-lg transition group-hover:bg-base-100 dark:group-hover:bg-base-900"
 										>
-											{#if itemId === 'notes'}
-												<NotesIcon className="size-4" strokeWidth="1.5" />
-											{:else if itemId === 'workspace'}
-												<WorkspaceIcon className="size-4" strokeWidth="1.5" />
+										{#if itemId === 'notes'}
+											<NotesIcon className="size-4" strokeWidth="1.5" />
+										{:else if itemId === 'recordings'}
+											<MicIcon className="size-4" strokeWidth="1.5" />
+										{:else if itemId === 'workspace'}
+											<WorkspaceIcon className="size-4" strokeWidth="1.5" />
 											{:else if itemId === 'automations'}
 												<ClockIcon className="size-4" strokeWidth="1.5" />
 											{:else if itemId === 'calendar'}
@@ -1553,10 +1572,12 @@
 											aria-label={$i18n.t(meta.label)}
 										>
 											<div class="self-center flex size-4 shrink-0 items-center justify-center">
-												{#if itemId === 'notes'}
-													<NotesIcon className="size-4" strokeWidth="1.5" />
-												{:else if itemId === 'workspace'}
-													<WorkspaceIcon className="size-4" strokeWidth="1.5" />
+{#if itemId === 'notes'}
+												<NotesIcon className="size-4" strokeWidth="1.5" />
+											{:else if itemId === 'recordings'}
+												<MicIcon className="size-4" strokeWidth="1.5" />
+											{:else if itemId === 'workspace'}
+												<WorkspaceIcon className="size-4" strokeWidth="1.5" />
 												{:else if itemId === 'automations'}
 													<ClockIcon className="size-4" strokeWidth="1.5" />
 												{:else if itemId === 'calendar'}
