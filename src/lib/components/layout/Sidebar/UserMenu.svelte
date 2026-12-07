@@ -11,6 +11,8 @@
 	$: settingsChord = formatChord($keybindings[settingsShortcut]);
 	$: settingsChordLabel = $settings?.keyboardShortcuts === false ? '' : settingsChord;
 	import { createEventDispatcher, getContext, onMount, tick } from 'svelte';
+	import type { Writable } from 'svelte/store';
+	import type { i18n as I18n } from 'i18next';
 
 	import { goto } from '$app/navigation';
 	import type { AppLayoutContext } from '$lib/types';
@@ -35,6 +37,7 @@
 	import HelpCircleIcon from './icons/HelpCircle.svelte';
 	import LogOutIcon from './icons/LogOut.svelte';
 	import MapIcon from './icons/Map.svelte';
+	import MicIcon from '$lib/components/icons/Mic.svelte';
 	import NotesIcon from './icons/Notes.svelte';
 	import PinIcon from './icons/Pin.svelte';
 	import PinSlashIcon from './icons/PinSlash.svelte';
@@ -46,7 +49,9 @@
 	import { updateUserStatus, updateUserSettings } from '$lib/apis/users';
 	import { toast } from 'svelte-sonner';
 
-	const i18n = getContext('i18n');
+	// Typed like the other components that read the i18n context: an untyped
+	// getContext makes every $i18n use a svelte-check diagnostic.
+	const i18n = getContext<Writable<I18n>>('i18n');
 	const appLayout = getContext<AppLayoutContext | undefined>('appLayout');
 
 	export let show = false;
@@ -373,6 +378,39 @@
 							</button>
 						</Tooltip>
 					{/if}
+				</div>
+			{/if}
+
+			{#if ($config?.features?.enable_recording_documents ?? false) && ($config?.features?.enable_notes ?? false) && ($user?.role === 'admin' || ($user?.permissions?.features?.notes ?? true))}
+				<div
+					class="user-menu-row flex items-center w-full rounded-xl hover:bg-base-50/60 dark:hover:bg-base-800/60 transition-colors"
+				>
+					<a
+						role="menuitem"
+						href="/notes/recordings"
+						draggable="false"
+						class="flex flex-1 min-w-0 h-[1.6875rem] items-center gap-2 rounded-xl px-2 text-[0.8125rem] cursor-pointer select-none"
+						on:click={async (e) => {
+							if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;
+							e.preventDefault();
+							show = false;
+							if (appLayout?.openPageTab)
+								appLayout.openPageTab({
+									href: '/notes/recordings',
+									label: $i18n.t('Recording to document')
+								});
+							else goto('/notes/recordings');
+							if ($mobile) {
+								await tick();
+								showSidebar.set(false);
+							}
+						}}
+					>
+						<div class="self-center">
+							<MicIcon className="size-3.5" strokeWidth="1.5" />
+						</div>
+						<div class="self-center truncate">{$i18n.t('Recording to document')}</div>
+					</a>
 				</div>
 			{/if}
 
