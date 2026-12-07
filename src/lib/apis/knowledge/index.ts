@@ -944,10 +944,15 @@ export const syncKnowledgeCleanup = async (
 	return res;
 };
 
-export const deleteKnowledgeById = async (token: string, id: string) => {
+export const deleteKnowledgeById = async (token: string, id: string, confirmShared = false) => {
 	let error = null;
 
-	const res = await fetch(`${WEBUI_API_BASE_URL}/knowledge/${id}/delete`, {
+	// A shared base holding documents is recycled only after the member
+	// confirms it affects everyone; an empty base needs no confirmation.
+	const searchParams = new URLSearchParams();
+	searchParams.append('confirm_shared', confirmShared.toString());
+
+	const res = await fetch(`${WEBUI_API_BASE_URL}/knowledge/${id}/delete?${searchParams.toString()}`, {
 		method: 'DELETE',
 		headers: {
 			Accept: 'application/json',
@@ -1135,12 +1140,16 @@ export const deleteKnowledgeDirectory = async (
 	token: string,
 	id: string,
 	dirId: string,
-	moveFiles: boolean = true
+	moveFiles: boolean = true,
+	confirmShared: boolean = false
 ) => {
 	let error = null;
 
 	const searchParams = new URLSearchParams();
 	searchParams.append('move_files', moveFiles.toString());
+	// A shared knowledge base only lets a directory that destroys documents go
+	// after the member has confirmed it. Empty folders need no confirmation.
+	searchParams.append('confirm_shared', confirmShared.toString());
 
 	const res = await fetch(
 		`${WEBUI_API_BASE_URL}/knowledge/${id}/dirs/${dirId}/delete?${searchParams.toString()}`,

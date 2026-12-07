@@ -55,6 +55,7 @@
 		updated_at: number;
 		file_count?: number;
 		write_access?: boolean;
+		access_grants?: { id: string }[];
 		meta?: any;
 		user?: {
 			name?: string;
@@ -68,6 +69,9 @@
 	let loaded = false;
 	let showDeleteConfirm = false;
 	let showCreateModal = false;
+	// A shared knowledge base is recycled only after its members are warned.
+	let confirmSharedDelete = false;
+	let deleteFailure = '';
 	let tagsContainerElement: HTMLDivElement;
 
 	let selectedItem: KnowledgeListItem | null = null;
@@ -202,9 +206,24 @@
 
 	const deleteHandler = async (item: KnowledgeListItem | null) => {
 		if (!item) return;
+		deleteFailure = '';
 
-		const res = await deleteKnowledgeById(localStorage.token, item.id).catch((e) => {
-			toast.error(`${e}`);
+		const res = await deleteKnowledgeById(
+			localStorage.token,
+			item.id,
+			confirmSharedDelete
+		).catch((e) => {
+			const detail = e as { reason?: string; items?: { reasons?: string[] }[] };
+			const shared = detail?.items?.some((entry) =>
+				entry.reasons?.includes('shared_confirmation_required')
+			);
+			deleteFailure = shared
+				? $i18n.t(
+						'This knowledge base is shared. Confirm that deleting it affects all members before continuing.'
+					)
+				: (detail?.reason ?? `${e}`);
+			showDeleteConfirm = true;
+			return null;
 		});
 
 		if (res) {
@@ -323,7 +342,18 @@
 	<DeleteConfirmDialog
 		bind:show={showDeleteConfirm}
 		on:confirm={() => selectedItem && withListFocus(listElement, selectedItem, deleteHandler)}
-	/>
+	>
+		{#if deleteFailure}
+			<p role="alert" class="mb-3 text-sm text-red-600">{deleteFailure}</p>
+		{/if}
+		{#if selectedItem?.access_grants?.length}
+			<label class="flex items-start gap-2 text-sm"
+				><input type="checkbox" bind:checked={confirmSharedDelete} class="mt-1" />{$i18n.t(
+					'If this knowledge base is shared, I confirm that deleting it affects all members.'
+				)}</label
+			>
+		{/if}
+	</DeleteConfirmDialog>
 
 	<Modal bind:show={showCreateModal} size="md" ariaLabel={$i18n.t('Create a knowledge base')}>
 		<KnowledgeEditor
@@ -556,10 +586,12 @@
 															exportHandler(item);
 														}
 													: null}
-												on:delete={() => {
-													selectedItem = item;
-													showDeleteConfirm = true;
-												}}
+on:delete={() => {
+											selectedItem = item;
+											confirmSharedDelete = false;
+											deleteFailure = '';
+											showDeleteConfirm = true;
+										}}
 											/>
 										</div>
 									{/if}

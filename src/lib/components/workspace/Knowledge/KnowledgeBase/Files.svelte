@@ -287,7 +287,8 @@
 					localStorage.token,
 					knowledge.id,
 					deletion.directory.id,
-					!deleteContents
+					!deleteContents,
+					confirmSharedRemoval
 				);
 				toast.success($i18n.t('Directory deleted.'));
 				onChanged(undefined, res.file_ids);
@@ -364,7 +365,8 @@
 	on:confirm={remove}
 >
 	{#if deletionFailure}<p role="alert" class="mb-3 text-sm text-red-600">{deletionFailure}</p>{/if}
-	{#if deletion?.file}<p class="mb-3 text-sm">{fileName(deletion.file)}</p>
+	{#if deletion?.file}<p class="mb-3 text-sm">{fileName(deletion.file)}</p>{/if}
+	{#if deletion?.file}
 		<label class="flex items-start gap-2 text-sm"
 			><input
 				type="checkbox"
@@ -373,6 +375,20 @@
 				class="mt-1"
 			/>{$i18n.t(
 				'If this knowledge base is shared, I confirm that removing this document affects all members.'
+			)}</label
+		>
+	{:else if deletion?.directory && deleteContents}
+		<!-- Deleting a shared folder together with its documents is destructive
+		     for every member, so it needs the same explicit confirmation a file
+		     removal does. Moving the contents out needs none. -->
+		<label class="flex items-start gap-2 text-sm"
+			><input
+				type="checkbox"
+				bind:checked={confirmSharedRemoval}
+				disabled={removing}
+				class="mt-1"
+			/>{$i18n.t(
+				'If this knowledge base is shared, I confirm that deleting this directory and its contents affects all members.'
 			)}</label
 		>
 	{/if}
