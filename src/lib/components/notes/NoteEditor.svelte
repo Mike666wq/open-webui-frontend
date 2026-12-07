@@ -103,6 +103,9 @@
 
 	import FilesOverlay from '../chat/MessageInput/FilesOverlay.svelte';
 	import NoteMenu from './Notes/NoteMenu.svelte';
+	import RecordMenu from './RecordMenu.svelte';
+	import VoiceRecording from '$lib/components/chat/MessageInput/VoiceRecording.svelte';
+	import Mic from '../icons/Mic.svelte';
 	import EllipsisHorizontal from '../icons/EllipsisHorizontal.svelte';
 	import Sparkles from '../icons/Sparkles.svelte';
 	import Tooltip from '../common/Tooltip.svelte';
@@ -387,6 +390,9 @@
 	let noteChatMessageInput = null;
 	// The chat composer records audio; in a note chat it lands in the note instead of the message.
 	$: noteAudioHandler = note?.write_access ? (file: File) => inputFileHandler(file) : null;
+	// The note toolbar records audio straight into the note (server-side transcription).
+	let recording = false;
+	let displayMediaRecord = false;
 	// Opening a note lands in its body; the docked chat composer no longer takes focus.
 	let focusedNoteId = '';
 	const focusOpenedNote = (instance) => {
@@ -1179,6 +1185,13 @@ ${content}
 	class="w-full h-full flex"
 >
 	<div class="h-full flex flex-col min-w-0 flex-1 relative">
+		{#if note?.meta?.recording_id && note?.user_id === $user?.id}
+			<a
+				class="mx-auto px-4 py-2 text-xs underline"
+				href={`/notes/recordings?id=${note.meta.recording_id}`}
+				>{$i18n.t('Recording and transcription details')}</a
+			>
+		{/if}
 		<div class="relative flex-1 w-full h-full flex justify-center" id="note-editor">
 			{#if loading}
 				<div class=" absolute top-0 bottom-0 left-0 right-0 flex">
@@ -1356,6 +1369,62 @@ ${content}
 											{/if}
 										</div>
 									</Dropdown>
+								{/if}
+
+								{#if note?.write_access}
+									<RecordMenu
+										onRecord={async () => {
+											displayMediaRecord = false;
+
+											try {
+												let stream = await navigator.mediaDevices
+													.getUserMedia({ audio: true })
+													.catch(function (err) {
+														toast.error(
+															$i18n.t(`Permission denied when accessing microphone: {{error}}`, {
+																error: err
+															})
+														);
+														return null;
+													});
+
+												if (stream) {
+													recording = true;
+													const tracks = stream.getTracks();
+													tracks.forEach((track) => track.stop());
+												}
+												stream = null;
+											} catch {
+												toast.error($i18n.t('Permission denied when accessing microphone'));
+											}
+										}}
+										onCaptureAudio={async () => {
+											displayMediaRecord = true;
+
+											recording = true;
+										}}
+										onUpload={async () => {
+											const input = document.createElement('input');
+											input.type = 'file';
+											input.accept = 'audio/*';
+											input.multiple = false;
+											input.click();
+
+											input.onchange = async (e: Event) => {
+												const files = (e.target as HTMLInputElement | null)?.files;
+
+												if (files && files.length > 0) {
+													await inputFileHandler(files[0]);
+												}
+											};
+										}}
+									>
+										<Tooltip content={$i18n.t('Record')} placement="top">
+											<div class="p-1 bg-transparent hover:bg-white/5 transition rounded-lg">
+												<Mic className="size-4" />
+											</div>
+										</Tooltip>
+									</RecordMenu>
 								{/if}
 
 								<NoteMenu
@@ -1704,6 +1773,32 @@ ${content}
 							>
 								<span>{$i18n.t('AI assistant')}</span>
 							</button>
+							{#if recording}
+								<div class="pointer-events-auto absolute bottom-14 right-2 z-40 flex w-[min(24rem,calc(100%-1rem))] select-none">
+									<div class="flex-1 w-full">
+										<VoiceRecording
+											bind:recording
+											className="p-1 w-full max-w-full"
+											transcribe={false}
+											displayMedia={displayMediaRecord}
+											echoCancellation={false}
+											noiseSuppression={false}
+											onCancel={() => {
+												recording = false;
+												displayMediaRecord = false;
+											}}
+											onConfirm={(data) => {
+												if (data?.file) {
+													inputFileHandler(data?.file);
+												}
+
+												recording = false;
+												displayMediaRecord = false;
+											}}
+										/>
+									</div>
+								</div>
+							{/if}
 							<!-- The composer keeps its position; expanding only grows the conversation above it. -->
 							<!-- Collapsed, it floats over the page on the same fade as the folder composer. -->
 							<!-- It sits on the whole row, so the pages panel doesn't shift it. -->
