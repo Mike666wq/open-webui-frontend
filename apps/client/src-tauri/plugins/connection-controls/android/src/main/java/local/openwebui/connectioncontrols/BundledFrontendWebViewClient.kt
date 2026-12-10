@@ -17,19 +17,24 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
+import java.io.FileNotFoundException
 import java.io.InputStream
 import java.util.concurrent.ConcurrentHashMap
 
 /** APK resources are immutable; verify each first use before returning any bytes. */
 internal class BundledFrontendAssets(private val assets: AssetManager) {
-    val manifest = runCatching {
+    private val loaded = runCatching {
         assets.open("${BundledFrontendManifest.ASSET_DIRECTORY}/${BundledFrontendManifest.MANIFEST_FILE}")
             .use { stream ->
                 val bytes = stream.readBytes()
-                require(bytes.size <= 16 * 1024 * 1024)
+                require(bytes.size <= 16 * 1024 * 1024) { "Bundled frontend manifest is too large" }
                 BundledFrontendManifest.parse(JSONObject(bytes.toString(Charsets.UTF_8)))
             }
-    }.getOrNull()
+    }
+    val manifest: BundledFrontendManifest? = loaded.getOrNull()
+
+    /** Null when this APK's bundled frontend is usable; otherwise why it is not. */
+    val failure: String? = loaded.exceptionOrNull()?.let { failureReason(it) }
 
     private val verified = ConcurrentHashMap.newKeySet<String>()
 
@@ -40,6 +45,21 @@ internal class BundledFrontendAssets(private val assets: AssetManager) {
             verified.add(file.path)
         }
         return assets.open(path)
+    }
+
+    companion object {
+        /**
+         * A rejected bundle used to surface as a bare "could not prepare the
+         * session", which only a packet capture could explain. Name the reason.
+         */
+        internal fun failureReason(error: Throwable): String = when (error) {
+            is BundledFrontendRejected -> "bundled frontend rejected (${error.code}): ${error.message}"
+            is FileNotFoundException ->
+                "bundled frontend ${BundledFrontendManifest.MANIFEST_FILE} is missing from this APK"
+            else ->
+                "bundled frontend ${BundledFrontendManifest.MANIFEST_FILE} is unreadable: " +
+                    (error.message ?: error.javaClass.simpleName)
+        }
     }
 }
 
@@ -54,8 +74,12 @@ internal class BundledFrontendWebViewClient(
 ) : WebViewClient() {
     private val sessions = FrontendSessionGate()
 
-    fun prepare(origin: String, generation: Long): Boolean =
-        assets.manifest != null && sessions.prepare(origin, generation)
+    /** Null when the pinned bundle can serve this session; otherwise why it cannot. */
+    fun prepareFailure(origin: String, generation: Long): String? {
+        assets.failure?.let { return it }
+        return if (sessions.prepare(origin, generation)) null
+        else "could not prepare the pinned bundled frontend session"
+    }
 
     fun update(state: ClientStateArgs) {
         sessions.update(

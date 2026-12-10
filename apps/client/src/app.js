@@ -2,6 +2,7 @@ import { invoke } from '@tauri-apps/api/core';
 import clientConfig from './client-config.generated.js';
 import { transition } from './connection-state.js';
 import { validateServiceUrl } from './trust.js';
+import { connectionFailureText } from './connection-failure.js';
 import { androidStrings } from './android-strings.js';
 import './styles.css';
 
@@ -16,6 +17,7 @@ const diagnosticsStatus = document.querySelector('#diagnostics-status');
 let state = 'settings';
 const isAndroid = /Android/i.test(navigator.userAgent);
 const strings = androidStrings(isAndroid, navigator.language);
+const genericFailure = strings?.failure ?? 'Connection failed. Check the address and network, then retry.';
 if (isAndroid) {
   document.documentElement.classList.add('android-client-root');
   document.body.classList.add('android-client');
@@ -56,7 +58,7 @@ async function connect(event) {
   try {
     await invoke('connect-service', { address: service.origin });
   } catch (cause) {
-    render('failed', strings?.failure ?? String(cause));
+    render('failed', connectionFailureText(cause, genericFailure));
   }
 }
 
@@ -83,11 +85,15 @@ async function initialize() {
   try {
     const state = await invoke('get-connection-state');
     address.value = state.candidateUrl || state.lastSuccessUrl || clientConfig.defaultServiceUrl;
-    if (state.error) render('failed', strings?.failure ?? state.error);
+    if (state.error) render('failed', connectionFailureText(state.error, genericFailure));
     if (state.startupUrl) {
       address.value = state.startupUrl;
-      await invoke('connect-service', { address: state.startupUrl });
-      render('connect');
+      try {
+        await invoke('connect-service', { address: state.startupUrl });
+        render('connect');
+      } catch (cause) {
+        render('failed', connectionFailureText(cause, genericFailure));
+      }
     }
   } catch (cause) {
     render('failed', strings?.settingsFailure ?? `Could not load connection settings: ${String(cause)}`);

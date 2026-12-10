@@ -7,9 +7,13 @@ import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import {
+  expectedUpstreamCommit,
+  expectedUpstreamVersion,
+  frontendRepository as repository,
+} from './frontend-pin.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const repository = 'Mike666wq/open-webui-frontend';
 const sourceCommit = /^[0-9a-f]{40}$/;
 const digest = /^[0-9a-f]{64}$/;
 const maximumArchiveBytes = 1024 * 1024 * 1024;
@@ -17,8 +21,8 @@ const maximumArchiveBytes = 1024 * 1024 * 1024;
 export function validateFrontendLock(value) {
   if (value?.schema !== 1 || value.sourceRepository !== repository ||
       !sourceCommit.test(value.sourceCommit ?? '') ||
-      value.upstreamVersion !== '0.13.5' ||
-      value.upstreamCommit !== '926f826eaef6179c092a936eede6c7363e425975' ||
+      value.upstreamVersion !== expectedUpstreamVersion ||
+      value.upstreamCommit !== expectedUpstreamCommit ||
       !digest.test(value.archiveSha256 ?? '') || !digest.test(value.manifestSha256 ?? '')) {
     throw new Error('Invalid pinned official frontend identity or digest');
   }

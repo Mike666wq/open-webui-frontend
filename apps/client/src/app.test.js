@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { validateServiceUrl, classifyNavigation } from './trust.js';
 import { androidStrings } from './android-strings.js';
 import { transition } from './connection-state.js';
+import { connectionFailureText } from './connection-failure.js';
 
 const service = validateServiceUrl('https://chat.example.org:8443');
 const localOrigins = new Set(['tauri://localhost', 'http://tauri.localhost']);
@@ -48,6 +49,20 @@ test('connection settings expose connecting and failure retry transitions', () =
   assert.equal(transition('connected', { type: 'failed' }), 'connected');
 });
 
+
+test('a rejected bundled frontend keeps its reason under the friendly failure line', () => {
+  const fallback = androidStrings(true, 'zh-CN').failure;
+  const cause = 'bundled frontend rejected (upstream-version-mismatch): bundled frontend 0.13.5, this APK expects 0.12.2';
+  assert.equal(connectionFailureText(cause, fallback), `${fallback}\n${cause}`);
+  assert.equal(
+    connectionFailureText(new Error('bundled frontend frontend-manifest.json is missing from this APK'), fallback),
+    `${fallback}\nbundled frontend frontend-manifest.json is missing from this APK`,
+  );
+  assert.equal(connectionFailureText(undefined, fallback), fallback);
+  assert.equal(connectionFailureText('   ', fallback), fallback);
+  assert.equal(connectionFailureText(fallback, fallback), fallback);
+  assert.equal(connectionFailureText('boom', ''), 'Connection failed.\nboom');
+});
 
 test('Android local strings follow Chinese locales without changing desktop defaults', () => {
   assert.equal(androidStrings(false, 'zh-CN'), null);

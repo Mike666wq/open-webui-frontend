@@ -19,7 +19,7 @@ class BundledFrontendPolicyTest {
 
     private fun metadata() = JSONObject()
         .put("schema", 1)
-        .put("upstreamVersion", "0.12.2")
+        .put("upstreamVersion", BundledFrontendVersion.UPSTREAM_VERSION)
         .put("upstreamCommit", "a".repeat(40))
         .put("sourceRepository", "Mike666wq/open-webui-frontend")
         .put("sourceCommit", "b".repeat(40))
@@ -160,10 +160,33 @@ class BundledFrontendPolicyTest {
         }
         rejects { BundledFrontendManifest.parse(metadata().also { it.getJSONArray("files").put(file("index.html", "text/html")) }) }
         rejects { BundledFrontendManifest.parse(metadata().put("schema", 2)) }
-        rejects { BundledFrontendManifest.parse(metadata().put("upstreamVersion", "0.13.0")) }
+        rejects { BundledFrontendManifest.parse(metadata().put("upstreamVersion", "not-the-pinned-version")) }
         rejects { BundledFrontendManifest.parse(metadata().put("sourceCommit", "main")) }
         rejects { BundledFrontendManifest.parse(metadata().put("pageRoutes", JSONArray(listOf("/.*")))) }
         rejects { BundledFrontendManifest.parse(metadata().put("pageRoutes", JSONArray(listOf("^/c/.*$")))) }
+    }
+
+    @Test fun aBundleVersionMismatchNamesBothVersionsInsteadOfAFailureWithoutACause() {
+        val stale = "0.0.0-stale-bundle"
+        val error = assertThrows(BundledFrontendRejected::class.java) {
+            BundledFrontendManifest.parse(metadata().put("upstreamVersion", stale))
+        }
+        assertEquals("upstream-version-mismatch", error.code)
+        assertTrue(error.message, error.message.contains(stale))
+        assertTrue(error.message, error.message.contains(BundledFrontendVersion.UPSTREAM_VERSION))
+        val surfaced = BundledFrontendAssets.failureReason(error)
+        assertTrue(surfaced, surfaced.contains("upstream-version-mismatch"))
+        assertTrue(surfaced, surfaced.contains(stale))
+    }
+
+    @Test fun aMissingOrUnreadableManifestSurfacesAConcreteReason() {
+        val missing = BundledFrontendAssets.failureReason(
+            java.io.FileNotFoundException("bundled-frontend/frontend-manifest.json")
+        )
+        assertTrue(missing, missing.contains("missing from this APK"))
+        val unreadable = BundledFrontendAssets.failureReason(IllegalArgumentException("Unsupported frontend manifest"))
+        assertTrue(unreadable, unreadable.contains("unreadable"))
+        assertTrue(unreadable, unreadable.contains("Unsupported frontend manifest"))
     }
 
     @Test fun assetIntegrityIsCheckedBeforeAResponseCanExposeAnyBytes() {

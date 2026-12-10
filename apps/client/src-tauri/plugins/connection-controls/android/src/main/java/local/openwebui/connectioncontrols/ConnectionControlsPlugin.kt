@@ -132,8 +132,15 @@ class ConnectionControlsPlugin(private val activity: Activity) : Plugin(activity
         // App-owned Rust must await this before navigating the WebView. It is not
         // exposed in any page capability or command permission.
         activity.runOnUiThread {
-            if (bundledFrontendClient?.prepare(args.origin, args.generation) == true) invoke.resolve()
-            else invoke.reject("Could not prepare the pinned bundled frontend session")
+            val client = bundledFrontendClient
+            if (client == null) {
+                invoke.reject("the bundled frontend is unavailable in this build")
+                return@runOnUiThread
+            }
+            // Reject with the real reason (version mismatch, missing asset,
+            // unreadable manifest) so the connection screen can show it.
+            val failure = client.prepareFailure(args.origin, args.generation)
+            if (failure == null) invoke.resolve() else invoke.reject(failure)
         }
     }
 

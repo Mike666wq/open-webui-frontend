@@ -7,6 +7,16 @@ import java.net.URLDecoder
 import java.security.MessageDigest
 import java.util.Locale
 
+/**
+ * A bundled frontend this APK refuses to use. [code] is stable for diagnostics;
+ * [message] is what the connection screen shows, so a mismatch never hides
+ * behind the generic "connection failed" text again.
+ */
+internal class BundledFrontendRejected(
+    val code: String,
+    override val message: String,
+) : IllegalArgumentException(message)
+
 /** Immutable build metadata and routing rules; intentionally independent of Android. */
 internal data class BundledFrontendFile(
     val path: String,
@@ -43,7 +53,15 @@ internal class BundledFrontendManifest private constructor(
         fun parse(json: JSONObject): BundledFrontendManifest {
             require(json.getInt("schema") == 1) { "Unsupported frontend manifest" }
             val upstreamVersion = json.getString("upstreamVersion")
-            require(upstreamVersion == "0.12.2") { "Unsupported upstream frontend" }
+            // The expected version is generated from frontend.lock.json at build
+            // time (see :generateBundledFrontendVersion), so an APK always accepts
+            // the frontend it ships with: a lock bump moves both sides at once.
+            if (upstreamVersion != BundledFrontendVersion.UPSTREAM_VERSION) {
+                throw BundledFrontendRejected(
+                    "upstream-version-mismatch",
+                    "bundled frontend $upstreamVersion, this APK expects ${BundledFrontendVersion.UPSTREAM_VERSION}",
+                )
+            }
             val upstreamCommit = json.getString("upstreamCommit")
             val sourceCommit = json.getString("sourceCommit")
             require(commit.matches(upstreamCommit) && commit.matches(sourceCommit))

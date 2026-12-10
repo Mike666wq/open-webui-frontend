@@ -2,10 +2,15 @@
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import {
+	frontendRepository,
+	expectedUpstreamVersion as frontendPinVersion,
+	expectedUpstreamCommit as frontendPinCommit,
+} from './frontend-pin.mjs';
 
-const repository = 'Mike666wq/open-webui-frontend';
-const expectedUpstreamVersion = '0.13.5';
-const expectedUpstreamCommit = '926f826eaef6179c092a936eede6c7363e425975';
+const repository = frontendRepository;
+const expectedUpstreamVersion = frontendPinVersion;
+const expectedUpstreamCommit = frontendPinCommit;
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
 function argumentsFrom(argv) {

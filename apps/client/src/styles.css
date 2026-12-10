@@ -86,7 +86,8 @@ body.android-client { background: var(--client-bg); color: var(--client-text); m
 .android-client input:focus { outline: 2px solid var(--client-accent); outline-offset: 2px; }
 .android-client button { min-height: 48px; width: 100%; justify-self: stretch; border-radius: 14px; padding: 13px 18px; background: var(--client-accent); color: #fff; font-size: 15px; font-weight: 600; }
 .android-client .secondary { margin: 16px 0 0; border: 1px solid var(--client-border); background: transparent; color: var(--client-muted); font-size: 13px; }
-.android-client .error { color: var(--client-error); line-height: 1.5; }
+/* The failure reason travels on its own line under the friendly text. */
+.android-client .error { color: var(--client-error); line-height: 1.5; white-space: pre-line; }
 .android-client #diagnostics-status { color: var(--client-muted); line-height: 1.5; font-size: 13px; }
 @media (prefers-color-scheme: dark) { .android-client button:not(.secondary) { color: #0d2047; } }
 @media (max-height: 520px) {
