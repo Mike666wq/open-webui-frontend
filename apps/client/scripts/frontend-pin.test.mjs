@@ -53,3 +53,20 @@ test('the Android build generates that constant from frontend.lock.json', async 
   assert.match(source, /generateBundledFrontendVersion/, 'build.gradle.kts must keep the generator task wired in');
   assert.match(source, /BundledFrontendVersion\.kt/, 'build.gradle.kts must generate BundledFrontendVersion.kt');
 });
+
+test('the generated source reaches Kotlin without the AGP legacy source-set API', async () => {
+  const source = await read(gradle);
+  assert.match(
+    source,
+    /sourceSets\.getByName\("main"\)\.kotlin\.srcDir\(generatedFrontendSource\)/,
+    'the generated directory must be registered on the Kotlin main source set',
+  );
+  // AGP 8 casts its decorated android source sets to a legacy type they no
+  // longer implement, so `android { sourceSets.getByName("main").java.srcDir() }`
+  // throws at configuration time and fails the APK build.
+  assert.doesNotMatch(
+    source,
+    /sourceSets\.getByName\("main"\)\.java\.srcDir\(/,
+    'android.sourceSets[*].java.srcDir() crashes AGP 8: use the Kotlin source set instead',
+  );
+});

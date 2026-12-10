@@ -1,6 +1,6 @@
 import org.gradle.api.tasks.testing.Test
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 
 plugins {
     id("com.android.library")
@@ -25,10 +25,14 @@ val generateBundledFrontendVersion = tasks.register("generateBundledFrontendVers
             "Missing ${frontendLock.path}. The bundled frontend version must come from " +
                 "apps/client/frontend.lock.json, never from a literal in Kotlin."
         }
-        @Suppress("UNCHECKED_CAST")
-        val lock = groovy.json.JsonSlurper().parseText(frontendLock.readText()) as Map<String, Any?>
-        val version = (lock["upstreamVersion"] as? String)?.trim().orEmpty()
-        val commit = (lock["upstreamCommit"] as? String)?.trim().orEmpty()
+        // Read the two fields directly: the lock is a flat JSON object this repo
+        // writes itself, and a JSON parser would drag the buildscript classpath
+        // into a configuration-cache-sensitive task for no real gain.
+        val lockText = frontendLock.readText()
+        fun lockField(name: String): String =
+            Regex("\"$name\"\\s*:\\s*\"([^\"]*)\"").find(lockText)?.groupValues?.get(1)?.trim().orEmpty()
+        val version = lockField("upstreamVersion")
+        val commit = lockField("upstreamCommit")
         check(Regex("""^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$""").matches(version)) {
             "frontend.lock.json upstreamVersion is not a version string: '$version'"
         }
@@ -73,8 +77,6 @@ android {
         consumerProguardFiles("consumer-rules.pro")
     }
 
-    sourceSets.getByName("main").java.srcDir(generatedFrontendSource.get().asFile)
-
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_1_8
         targetCompatibility = JavaVersion.VERSION_1_8
@@ -85,9 +87,17 @@ kotlin {
     compilerOptions {
         jvmTarget = JvmTarget.JVM_1_8
     }
+
+    // Source of BundledFrontendVersion.kt. Registered through the Kotlin
+    // extension because AGP 8's legacy android.sourceSets accessor casts its own
+    // decorated sets to com.android.build.gradle.api.AndroidLibrarySourceSet,
+    // a type they no longer implement -- using it fails the APK build outright.
+    sourceSets.getByName("main").kotlin.srcDir(generatedFrontendSource)
 }
 
-tasks.withType<KotlinCompile>().configureEach {
+// KotlinCompilationTask is the stable marker every Kotlin compile task
+// implements, unlike the version-specific concrete task classes.
+tasks.withType<KotlinCompilationTask<*>>().configureEach {
     dependsOn(generateBundledFrontendVersion)
 }
 
