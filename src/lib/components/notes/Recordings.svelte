@@ -32,7 +32,8 @@
 		knowledgeSnapshotState,
 		summaryRequestKey,
 		formatSyncTime,
-		mapWithConcurrency
+		mapWithConcurrency,
+		transcriptNoteUpdate
 	} from './Recordings/utils';
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 	let selectedModelRef = '';
@@ -325,11 +326,11 @@
 	async function save() {
 		if (!note) return;
 		if (!documentTitle.trim()) throw new Error($i18n.t('Document title is required'));
-		note = await updateNoteById(localStorage.token, note.id, {
-			title: documentTitle.trim(),
-			data: { ...note.data, content: { md: content } },
-			meta: note.meta
-		});
+		note = await updateNoteById(
+			localStorage.token,
+			note.id,
+			transcriptNoteUpdate(documentTitle.trim(), content, note.meta)
+		);
 		savedContent = content;
 		documentTitle = savedTitle = note.title;
 		toast.success($i18n.t('Saved'));
@@ -439,10 +440,10 @@
 			await addFileToKnowledgeById(localStorage.token, knowledgeId, file.id);
 			fileId = file.id;
 		}
-		note = await updateNoteById(localStorage.token, fresh.id, {
-			title: fresh.title,
-			data: fresh.data,
-			meta: {
+		note = await updateNoteById(
+			localStorage.token,
+			fresh.id,
+			transcriptNoteUpdate(fresh.title, content, {
 				...fresh.meta,
 				recording_knowledge: { ...mappings, [knowledgeId]: fileId },
 				recording_knowledge_sync: {
@@ -452,8 +453,8 @@
 						updated_at: Date.now()
 					}
 				}
-			}
-		});
+			})
+		);
 		knowledgeNotice = $i18n.t('Saved {{document}} to {{knowledge}}', {
 			document: fresh.title,
 			knowledge: knowledge.find((base) => base.id === knowledgeId)?.name ?? knowledgeId

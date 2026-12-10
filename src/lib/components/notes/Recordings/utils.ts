@@ -40,6 +40,26 @@ export async function mapWithConcurrency<T, R>(
 	return results;
 }
 
+/**
+ * Body for `POST /api/v1/notes/{id}/update` when this page writes a transcript
+ * note back.
+ *
+ * Notes are page-based (`data.pages` + `data.pages_revision`) and the server
+ * rejects any update that carries the page list back to it:
+ * `400 Use page operations instead of replacing all pages`. Spreading the
+ * loaded `note.data` into the payload therefore broke both the Save button and
+ * the knowledge snapshot, which records its mapping through this same call.
+ * Only the text of one page may cross the wire, and `page_id` says which one.
+ */
+export function transcriptNoteUpdate(title: string, content: string, meta?: object) {
+	return {
+		title,
+		data: { content: { md: content } },
+		page_id: 'main',
+		...(meta === undefined ? {} : { meta })
+	};
+}
+
 export function knowledgeSnapshotState(
 	meta: any,
 	knowledgeId: string,
