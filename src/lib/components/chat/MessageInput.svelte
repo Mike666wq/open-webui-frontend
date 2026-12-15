@@ -2262,7 +2262,7 @@
 								: ''} {disabled && !isActive
 								? 'opacity-60'
 								: ''} transition px-0.5 bg-base-0/80 dark:bg-[color-mix(in_oklab,var(--color-base-850)_55%,var(--color-base-900))]/90 backdrop-blur-md dark:text-base-100"
-							dir={$settings?.chatDirection ?? 'auto'}
+							dir={($settings?.chatDirection ?? 'auto').toLowerCase() as 'ltr' | 'rtl' | 'auto'}
 						>
 							{#if atSelectedModel !== undefined}
 								<div class="px-2.5 pt-2.5 text-left w-full flex flex-col z-10">
@@ -2295,7 +2295,7 @@
 							{#if files.length > 0}
 								<div
 									class="mx-2 mt-2 pb-1 flex items-center flex-wrap gap-1.5"
-									dir={$settings?.chatDirection ?? 'auto'}
+									dir={($settings?.chatDirection ?? 'auto').toLowerCase() as 'ltr' | 'rtl' | 'auto'}
 								>
 									{#each files as file, fileIdx}
 										{#if file.type === 'image' || isRasterImageContentType(file?.content_type)}

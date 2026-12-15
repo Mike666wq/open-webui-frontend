@@ -689,21 +689,6 @@
 				</div>
 			</button>
 
-			{#if $user?.role === 'admin'}
-				<Tooltip content={$i18n.t('Settings')} placement="top">
-					<button
-						type="button"
-						aria-label={$i18n.t('Settings')}
-						class="mr-1.5 p-0.5 rounded-md text-base-400 hover:text-base-600 dark:text-base-500 dark:hover:text-base-300 transition"
-						on:click|stopPropagation={() => {
-							show = false;
-							showSettings.set('admin:integrations');
-						}}
-					>
-						<Cog6 className="size-3.5" />
-					</button>
-				</Tooltip>
-			{/if}
 		</div>
 
 		<SearchInput bind:value={toolQuery} placeholder={$i18n.t('Search tools')} />

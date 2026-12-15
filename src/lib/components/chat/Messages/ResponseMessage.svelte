@@ -752,7 +752,7 @@
 	<div
 		class="owui-assistant-message flex w-full message-{message.id}"
 		id="message-{message.id}"
-		dir={$settings.chatDirection}
+		dir={($settings.chatDirection ?? 'auto').toLowerCase() as 'ltr' | 'rtl' | 'auto'}
 		style="scroll-margin-top: 3rem;"
 	>
 		<div class={`owui-assistant-avatar shrink-0 ltr:mr-2 rtl:ml-2 hidden @lg:flex mt-0.5 `}>
@@ -811,7 +811,7 @@
 						{#if message?.files && message.files?.filter( (f) => ['image', 'video', 'file'].includes(f.type) ).length > 0}
 							<div
 								class="my-1 w-full flex overflow-x-auto gap-2 flex-wrap"
-								dir={$settings?.chatDirection ?? 'auto'}
+								dir={($settings?.chatDirection ?? 'auto').toLowerCase() as 'ltr' | 'rtl' | 'auto'}
 							>
 								{#each message.files.filter( (f) => ['image', 'video', 'file'].includes(f.type) ) as file}
 									<div>

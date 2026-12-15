@@ -15,11 +15,6 @@
 	onMount(async () => {
 		if ($user?.role !== 'admin') {
 			await goto('/', { replaceState: true });
-		} else if (
-			!$config?.features?.enable_functions &&
-			$page.url.pathname.includes('/admin/functions')
-		) {
-			await goto('/admin', { replaceState: true });
 		}
 		loaded = true;
 	});
@@ -78,31 +73,13 @@
 
 						<a
 							draggable="false"
-							class="min-w-fit px-1 text-sm {$page.url.pathname.includes('/admin/evaluations')
-								? ''
-								: 'text-base-300 dark:text-base-600 hover:text-base-700 dark:hover:text-base-0'} transition select-none"
-							href="/admin/evaluations">{$i18n.t('Evaluations')}</a
-						>
-
-						{#if $config?.features?.enable_functions}
-							<a
-								draggable="false"
-								class="min-w-fit px-1 text-sm {$page.url.pathname.includes('/admin/functions')
-									? ''
-									: 'text-base-300 dark:text-base-600 hover:text-base-700 dark:hover:text-base-0'} transition select-none"
-								href="/admin/functions">{$i18n.t('Functions')}</a
-							>
-						{/if}
-
-						<a
-							draggable="false"
 							class="min-w-fit px-1 text-sm {$page.url.pathname.includes('/admin/settings')
 								? ''
 								: 'text-base-300 dark:text-base-600 hover:text-base-700 dark:hover:text-base-0'} transition select-none"
 							href="/admin/settings"
 							on:click={(event) => {
 								event.preventDefault();
-								showSettings.set('admin:general');
+								showSettings.set('admin:connections');
 							}}>{$i18n.t('Settings')}</a
 						>
 					</div>

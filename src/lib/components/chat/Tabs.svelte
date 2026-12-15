@@ -1973,7 +1973,7 @@
 			const url = new URL(href, location.origin);
 			if (active?.id === mainChatTabId && !isSavedChatId(chatId)) {
 				// delete() re-encodes the other parameters even when it removes nothing.
-				if ($temporaryChat !== ($settings?.temporaryChatByDefault ?? false))
+				if ($temporaryChat !== true)
 					url.searchParams.set('temporary-chat', String($temporaryChat));
 				else if (url.searchParams.has('temporary-chat')) url.searchParams.delete('temporary-chat');
 			} else if (active?.id === mainChatTabId && url.pathname === get(page).url.pathname) {

@@ -57,9 +57,9 @@
 	$: modelSuggestionPrompts =
 		resolveLocalizedModelPromptSuggestions(atSelectedModel, $i18n.language) ??
 		resolveLocalizedModelPromptSuggestions(models[selectedModelIdx], $i18n.language);
-	$: showRecentChats = !modelSuggestionPrompts?.length && ($recentChats?.length ?? 0) > 0;
-	// Until recent chats first load, show neither rather than flash the defaults.
-	$: waitingForRecentChats = !modelSuggestionPrompts?.length && $recentChats === null;
+	// Chat history is disabled in the slimmed build.
+	$: showRecentChats = false;
+	$: waitingForRecentChats = false;
 	$: selectedSuggestionPrompts =
 		modelSuggestionPrompts ??
 		resolveLocalizedPromptSuggestions(
@@ -71,7 +71,6 @@
 
 	onMount(() => {
 		mounted = true;
-		refreshRecentChats(localStorage.token);
 	});
 </script>
 

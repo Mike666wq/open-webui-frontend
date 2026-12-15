@@ -291,7 +291,7 @@
 				<div
 					class="flex gap-3 px-4 pt-3 pb-2"
 					data-app-reply={event.app_id}
-					dir={$settings.chatDirection}
+					dir={($settings.chatDirection ?? 'auto').toLowerCase() as 'ltr' | 'rtl' | 'auto'}
 				>
 					<span
 						class="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-lg bg-base-100 dark:bg-base-800"

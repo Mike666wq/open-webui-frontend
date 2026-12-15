@@ -67,26 +67,7 @@
 	};
 </script>
 
-{#snippet renderTemporaryChatToggle()}
-	{#if $user?.role === 'user' ? ($user?.permissions?.chat?.temporary ?? true) && !($user?.permissions?.chat?.temporary_enforced ?? false) : true}
-		{#if !chat?.id}
-			<Tooltip content={$i18n.t(`Temporary Chat`)}>
-				<button
-					class="flex size-6 cursor-pointer items-center justify-center rounded-lg text-base-500 transition hover:bg-base-50/40 hover:text-base-700 dark:text-base-400 dark:hover:bg-base-800/40 dark:hover:text-base-200"
-					id="temporary-chat-button"
-					on:click={() => onTemporaryChange?.(!$temporaryChat)}
-					aria-label={$i18n.t(`Temporary Chat`)}
-				>
-					{#if $temporaryChat}
-						<ChatBubbleDottedChecked className="size-4" strokeWidth="1.5" />
-					{:else}
-						<ChatBubbleDotted className="size-4" strokeWidth="1.5" />
-					{/if}
-				</button>
-			</Tooltip>
-		{/if}
-	{/if}
-{/snippet}
+{#snippet renderTemporaryChatToggle()}{/snippet}
 
 {#snippet renderTabBarActions()}
 	{@render renderTemporaryChatToggle()}
@@ -100,23 +81,6 @@
 
 {#snippet renderChatActions()}
 	{#if !tabbed}{@render renderTemporaryChatToggle()}{/if}
-	{#if $user?.role === 'user' ? ($user?.permissions?.chat?.temporary ?? true) && !($user?.permissions?.chat?.temporary_enforced ?? false) : true}
-		{#if chat?.id && $temporaryChat}
-			<Tooltip content={$i18n.t(`Save Chat`)}>
-				<button
-					class="flex size-6 cursor-pointer items-center justify-center rounded-lg text-base-500 transition hover:bg-base-50/40 hover:text-base-700 dark:text-base-400 dark:hover:bg-base-800/40 dark:hover:text-base-200"
-					id="save-temporary-chat-button"
-					on:click={async () => {
-						onSaveTempChat();
-					}}
-					aria-label={$i18n.t(`Save Chat`)}
-				>
-					<ChatCheck className="size-4.5" strokeWidth="1.5" />
-				</button>
-			</Tooltip>
-		{/if}
-	{/if}
-
 	{#if $mobile && !$temporaryChat && chat && chat.id}
 		<Tooltip content={$i18n.t('New Chat')}>
 			<button

@@ -43,24 +43,13 @@
 	import Keyboard from '../icons/Keyboard.svelte';
 	import UsageIcon from '../icons/UsageIcon.svelte';
 	import AdminTabIcon from '$lib/components/admin/Settings/AdminTabIcon.svelte';
-	import AdminGeneral from '$lib/components/admin/Settings/General.svelte';
 	import AdminAuthentication from '$lib/components/admin/Settings/Authentication.svelte';
 	import AdminConnections from '$lib/components/admin/Settings/Connections.svelte';
 	import Connections from './Settings/Connections.svelte';
-	import AdminEvaluations from '$lib/components/admin/Settings/Evaluations.svelte';
-	import AdminModels from '$lib/components/admin/Settings/Models.svelte';
-	import AdminSubagents from '$lib/components/admin/Settings/Subagents.svelte';
-	import AdminAnalytics from '$lib/components/admin/Analytics.svelte';
-	import AdminIntegrations from '$lib/components/admin/Settings/Integrations.svelte';
 	import AdminDocuments from '$lib/components/admin/Settings/Documents.svelte';
-	import AdminWebSearch from '$lib/components/admin/Settings/WebSearch.svelte';
-	import AdminCodeExecution from '$lib/components/admin/Settings/CodeExecution.svelte';
-	import AdminPipelines from '$lib/components/admin/Settings/Pipelines.svelte';
 	import AdminInterface from '$lib/components/admin/Settings/Interface.svelte';
 	import AdminAudio from '$lib/components/admin/Settings/Audio.svelte';
 	import ServiceDispatchSettings from '$lib/components/admin/Settings/ServiceDispatchSettings.svelte';
-	import AdminImages from '$lib/components/admin/Settings/Images.svelte';
-	import AdminDatabase from '$lib/components/admin/Settings/Database.svelte';
 
 	const i18n: Writable<any> = getContext('i18n');
 
@@ -184,7 +173,7 @@
 	// Code Execution and Pipelines are kept for existing setups, so they sit behind a closed
 	// "Legacy" row at the end of Tools. It opens on click, when one of them gets selected, or
 	// while searching.
-	const legacyAdminTabs = ['admin:code-execution', 'admin:pipelines'];
+	const legacyAdminTabs: string[] = [];
 	let showLegacyTabs = false;
 	let appearanceEditorOpen = false;
 	// Open once when a legacy tab becomes selected, but leave it collapsible afterwards.
@@ -283,12 +272,6 @@
 	let adminSettings: SettingsTab[];
 	$: adminSettings = [
 		{
-			id: 'admin:general',
-			titleKey: 'settings.admin.general.title',
-			title: $i18n.t('settings.admin.general.title'),
-			searchPrefixes: ['settings.admin.general.', 'settings.personal.interface.']
-		},
-		{
 			id: 'admin:authentication',
 			titleKey: 'settings.admin.authentication.title',
 			title: $i18n.t('settings.admin.authentication.title'),
@@ -307,40 +290,10 @@
 			searchPrefixes: ['settings.admin.connections.']
 		},
 		{
-			id: 'admin:models',
-			titleKey: 'settings.admin.models.title',
-			title: $i18n.t('settings.admin.models.title'),
-			searchPrefixes: ['settings.admin.models.', 'settings.personal.general.parameters.']
-		},
-		{
-			id: 'admin:evaluations',
-			titleKey: 'settings.admin.evaluations.title',
-			title: $i18n.t('Evaluations'),
-			searchPrefixes: ['settings.admin.evaluations.']
-		},
-		{
-			id: 'admin:subagents',
-			titleKey: 'settings.admin.subagents.title',
-			title: $i18n.t('settings.admin.subagents.title'),
-			searchPrefixes: ['settings.admin.subagents.']
-		},
-		{
-			id: 'admin:integrations',
-			titleKey: 'settings.admin.integrations.title',
-			title: $i18n.t('settings.admin.integrations.title'),
-			searchPrefixes: ['settings.admin.integrations.', 'settings.admin.general.apps.']
-		},
-		{
 			id: 'admin:documents',
 			titleKey: 'settings.admin.documents.title',
 			title: $i18n.t('settings.admin.documents.title'),
 			searchPrefixes: ['settings.admin.documents.']
-		},
-		{
-			id: 'admin:web',
-			titleKey: 'settings.admin.web.title',
-			title: $i18n.t('settings.admin.web.title'),
-			searchPrefixes: ['settings.admin.web.']
 		},
 		{
 			id: 'admin:audio',
@@ -353,36 +306,6 @@
 			titleKey: 'settings.admin.services.title',
 			title: $i18n.t('settings.admin.services.title'),
 			searchPrefixes: ['settings.admin.services.']
-		},
-		{
-			id: 'admin:images',
-			titleKey: 'Images & Videos',
-			title: $i18n.t('Images & Videos'),
-			searchPrefixes: ['settings.admin.images.', 'settings.admin.videos.']
-		},
-		{
-			id: 'admin:code-execution',
-			titleKey: 'settings.admin.codeExecution.title',
-			title: $i18n.t('settings.admin.codeExecution.title'),
-			searchPrefixes: ['settings.admin.codeExecution.']
-		},
-		{
-			id: 'admin:pipelines',
-			titleKey: 'settings.admin.pipelines.title',
-			title: $i18n.t('settings.admin.pipelines.title'),
-			searchPrefixes: ['settings.admin.pipelines.']
-		},
-		{
-			id: 'admin:analytics',
-			titleKey: 'settings.admin.analytics.title',
-			title: $i18n.t('settings.admin.analytics.title'),
-			searchPrefixes: ['settings.admin.analytics.']
-		},
-		{
-			id: 'admin:db',
-			titleKey: 'settings.admin.db.title',
-			title: $i18n.t('settings.admin.db.title'),
-			searchPrefixes: ['settings.admin.db.']
 		}
 	];
 	let availableSettings: SettingsTab[] = [];
@@ -913,8 +836,7 @@
 				/>
 			{:else if selectedTab === 'about'}
 				<About />
-			{:else if selectedTab === 'admin:general'}
-				<AdminGeneral saveHandler={adminConfigSaveHandler} />
+
 			{:else if selectedTab === 'admin:authentication'}
 				<AdminAuthentication />
 			{:else if selectedTab === 'admin:connections'}
@@ -923,28 +845,15 @@
 						toast.success($i18n.t('Settings saved successfully!'));
 					}}
 				/>
-			{:else if selectedTab === 'admin:models'}
-				<AdminModels bind:tabState />
-			{:else if selectedTab === 'admin:evaluations'}
-				<AdminEvaluations />
-			{:else if selectedTab === 'admin:subagents'}
-				<AdminSubagents />
-			{:else if selectedTab === 'admin:analytics'}
-				<AdminAnalytics />
-			{:else if selectedTab === 'admin:integrations'}
-				<AdminIntegrations {saveSettings} />
+
+
+
+
 			{:else if selectedTab === 'admin:documents'}
 				<AdminDocuments on:save={adminConfigSaveHandler} />
-			{:else if selectedTab === 'admin:web'}
-				<AdminWebSearch saveHandler={adminConfigSaveHandler} />
-			{:else if selectedTab === 'admin:code-execution'}
-				<AdminCodeExecution saveHandler={adminConfigSaveHandler} />
-			{:else if selectedTab === 'admin:pipelines'}
-				<AdminPipelines
-					saveHandler={() => {
-						toast.success($i18n.t('Settings saved successfully!'));
-					}}
-				/>
+
+
+
 			{:else if selectedTab === 'admin:interface'}
 				<AdminInterface
 					saveHandler={() => {
@@ -959,18 +868,8 @@
 				/>
 			{:else if selectedTab === 'admin:services'}
 				<ServiceDispatchSettings />
-			{:else if selectedTab === 'admin:images'}
-				<AdminImages
-					on:save={() => {
-						toast.success($i18n.t('Settings saved successfully!'));
-					}}
-				/>
-			{:else if selectedTab === 'admin:db'}
-				<AdminDatabase
-					saveHandler={() => {
-						toast.success($i18n.t('Settings saved successfully!'));
-					}}
-				/>
+
+
 			{/if}
 		</div>
 	</div>

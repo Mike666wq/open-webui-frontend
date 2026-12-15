@@ -60,59 +60,23 @@
 	const formatCount = (count: number | null) => formatNumber(count ?? 0);
 
 	const loadWorkspaceCounts = async () => {
-		const canViewModels = $user?.role === 'admin' || $user?.permissions?.workspace?.models;
 		const canViewKnowledge = $user?.role === 'admin' || $user?.permissions?.workspace?.knowledge;
-		const canViewPrompts = $user?.role === 'admin' || $user?.permissions?.workspace?.prompts;
-		const canViewSkills = $user?.role === 'admin' || $user?.permissions?.workspace?.skills;
-		const canViewTools =
-			$config?.features?.enable_tools &&
-			($user?.role === 'admin' || $user?.permissions?.workspace?.tools);
-
-		const [modelRes, knowledgeRes, promptRes, skillRes, toolRes] = await Promise.all([
-			canViewModels
-				? getModelItems(localStorage.token, null, null, null, null, null, 1).catch(() => null)
-				: null,
-			canViewKnowledge
-				? searchKnowledgeBases(localStorage.token, null, null, 1, null).catch(() => null)
-				: null,
-			canViewPrompts
-				? getPromptItems(localStorage.token, null, null, null, null, null, 1).catch(() => null)
-				: null,
-			canViewSkills ? getSkillItems(localStorage.token, null, null, 1).catch(() => null) : null,
-			canViewTools ? getToolList(localStorage.token).catch(() => null) : null
-		]);
+		const knowledgeRes = canViewKnowledge
+			? await searchKnowledgeBases(localStorage.token, null, null, 1, null).catch(() => null)
+			: null;
 
 		workspaceCounts.set({
-			models: getCount(modelRes),
+			models: null,
 			knowledge: getCount(knowledgeRes),
-			prompts: getCount(promptRes),
-			skills: getCount(skillRes),
-			tools: getCount(toolRes)
+			prompts: null,
+			skills: null,
+			tools: null
 		});
 	};
 
 	onMount(async () => {
-		if ($user?.role !== 'admin') {
-			if ($pageUrl.pathname.includes('/models') && !$user?.permissions?.workspace?.models) {
-				goto('/', { replaceState: true });
-			} else if (
-				$pageUrl.pathname.includes('/knowledge') &&
-				!$user?.permissions?.workspace?.knowledge
-			) {
-				goto('/', { replaceState: true });
-			} else if (
-				$pageUrl.pathname.includes('/prompts') &&
-				!$user?.permissions?.workspace?.prompts
-			) {
-				goto('/', { replaceState: true });
-			} else if (
-				$pageUrl.pathname.includes('/tools') &&
-				(!$config?.features?.enable_tools || !$user?.permissions?.workspace?.tools)
-			) {
-				goto('/', { replaceState: true });
-			} else if ($pageUrl.pathname.includes('/skills') && !$user?.permissions?.workspace?.skills) {
-				goto('/', { replaceState: true });
-			}
+		if ($user?.role !== 'admin' && !$user?.permissions?.workspace?.knowledge) {
+			goto('/', { replaceState: true });
 		}
 
 		loaded = true;
@@ -168,24 +132,6 @@
 								}
 							}}
 						>
-							{#if $user?.role === 'admin' || $user?.permissions?.workspace?.models}
-								<a
-									draggable="false"
-									data-sveltekit-keepfocus
-									aria-current={activeWorkspaceSection === 'models' ? 'page' : null}
-									class="min-w-fit px-1 text-sm inline-flex items-center gap-1 {activeWorkspaceSection ===
-									'models'
-										? 'text-base-900 dark:text-base-100'
-										: 'text-base-300 dark:text-base-600 hover:text-base-700 dark:hover:text-base-0'} transition select-none"
-									href="/workspace/models"
-								>
-									<span>{$i18n.t('Models')}</span>
-									<span class="text-sm opacity-60">
-										{formatCount($workspaceCounts.models)}
-									</span>
-								</a>
-							{/if}
-
 							{#if $user?.role === 'admin' || $user?.permissions?.workspace?.knowledge}
 								<a
 									draggable="false"
@@ -204,59 +150,6 @@
 								</a>
 							{/if}
 
-							{#if $user?.role === 'admin' || $user?.permissions?.workspace?.prompts}
-								<a
-									draggable="false"
-									data-sveltekit-keepfocus
-									aria-current={activeWorkspaceSection === 'prompts' ? 'page' : null}
-									class="min-w-fit px-1 text-sm inline-flex items-center gap-1 {activeWorkspaceSection ===
-									'prompts'
-										? 'text-base-900 dark:text-base-100'
-										: 'text-base-300 dark:text-base-600 hover:text-base-700 dark:hover:text-base-0'} transition select-none"
-									href="/workspace/prompts"
-								>
-									<span>{$i18n.t('Prompts')}</span>
-									<span class="text-sm opacity-60">
-										{formatCount($workspaceCounts.prompts)}
-									</span>
-								</a>
-							{/if}
-
-							{#if $user?.role === 'admin' || $user?.permissions?.workspace?.skills}
-								<a
-									draggable="false"
-									data-sveltekit-keepfocus
-									aria-current={activeWorkspaceSection === 'skills' ? 'page' : null}
-									class="min-w-fit px-1 text-sm inline-flex items-center gap-1 {activeWorkspaceSection ===
-									'skills'
-										? 'text-base-900 dark:text-base-100'
-										: 'text-base-300 dark:text-base-600 hover:text-base-700 dark:hover:text-base-0'} transition select-none"
-									href="/workspace/skills"
-								>
-									<span>{$i18n.t('Skills')}</span>
-									<span class="text-sm opacity-60">
-										{formatCount($workspaceCounts.skills)}
-									</span>
-								</a>
-							{/if}
-
-							{#if $config?.features?.enable_tools && ($user?.role === 'admin' || $user?.permissions?.workspace?.tools)}
-								<a
-									draggable="false"
-									data-sveltekit-keepfocus
-									aria-current={activeWorkspaceSection === 'tools' ? 'page' : null}
-									class="min-w-fit px-1 text-sm inline-flex items-center gap-1 {activeWorkspaceSection ===
-									'tools'
-										? 'text-base-900 dark:text-base-100'
-										: 'text-base-300 dark:text-base-600 hover:text-base-700 dark:hover:text-base-0'} transition select-none"
-									href="/workspace/tools"
-								>
-									<span>{$i18n.t('Tools')}</span>
-									<span class="text-sm opacity-60">
-										{formatCount($workspaceCounts.tools)}
-									</span>
-								</a>
-							{/if}
 						</div>
 
 						<div class="ml-auto flex shrink-0 items-center gap-1">
@@ -270,9 +163,6 @@
 
 			<div
 				class="pb-1 flex-1 min-w-0 max-h-full overflow-y-auto overflow-x-hidden"
-				class:px-3={!['/workspace/models/create', '/workspace/models/edit'].includes(
-					$pageUrl.pathname
-				)}
 				id="workspace-container"
 			>
 				<slot />

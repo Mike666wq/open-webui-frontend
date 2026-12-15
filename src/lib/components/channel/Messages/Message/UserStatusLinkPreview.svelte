@@ -10,8 +10,8 @@
 	export let resolvedUser = null;
 	export let loadingUser = false;
 
-	export let side = 'top';
-	export let align = 'start';
+	export let side: 'top' | 'bottom' | 'left' | 'right' = 'top';
+	export let align: 'start' | 'center' | 'end' = 'start';
 	export let sideOffset = 6;
 
 	let user = null;

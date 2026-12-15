@@ -3011,9 +3011,8 @@
 			if (await openInFolder(id, preserveTabs)) return;
 			if ($page.params.id !== id) return;
 			chatIdProp = id;
-		} else if ($page.params.folderId || $page.url.pathname === '/') {
-			selectedFolder.set($page.data.folder ?? null);
-			if ($page.data.folder) void refreshFolder($page.data.folder.id);
+		} else if ($page.url.pathname === '/') {
+			selectedFolder.set(null);
 			// On a first load the input is on screen before set-up, so what was entered there stays.
 			await initNewChat({ preserveTabs, preserveInput: !preserveTabs, url: $page.url });
 		} else if (initialPage) {
@@ -3223,11 +3222,9 @@
 			updateLastReadAt($chatId);
 		}
 
-		const param = searchParams.get('temporary-chat');
+		// The slimmed build only keeps temporary chat: new conversations are never saved.
 		temporaryChat.set(
-			isTemporaryEnforced() ||
-				(!!canUseTemporaryChats({ user: $user, config: $config }) &&
-					(temporary ?? (param ? param === 'true' : !!$settings?.temporaryChatByDefault)))
+			isTemporaryEnforced() || !!canUseTemporaryChats({ user: $user, config: $config })
 		);
 
 		const availableModels = ($models ?? [])

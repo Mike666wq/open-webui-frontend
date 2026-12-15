@@ -631,7 +631,7 @@
 	}
 
 	$: current = $navigating?.to
-		? $navigating.to.params?.folderId === folderId
+		? /** @type {any} */ ($navigating.to.params)?.folderId === folderId
 		: $selectedFolder?.id === folderId &&
 			!$activeChatTabId &&
 			!($pendingChatRequest && $pendingChatRequest.id === $page.params.id);
@@ -951,7 +951,7 @@
 						<FolderMenu
 							onNewChat={async () => {
 								if ($selectedFolder?.id !== folderId) await openFolderHandler();
-								if ($page.params.folderId === folderId || $selectedFolder?.id === folderId)
+								if (/** @type {any} */ ($page.params).folderId === folderId || $selectedFolder?.id === folderId)
 									chatTabRequest.set({ folderId });
 								if ($mobile) showSidebar.set(false);
 							}}

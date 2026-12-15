@@ -343,12 +343,7 @@ export const fileTabId = (machineId: string, path: string) =>
 // Queries selecting an editor resource identify a tab; view queries stay within it.
 export function pageTabKey(url: URL): string | null {
 	if (url.pathname.startsWith('/workspace/functions')) return null;
-	if (
-		!/^\/(?:$|c\/|channels\/|notes(?:\/|$)|automations(?:\/|$)|calendar(?:\/|$)|workspace(?:\/|$)|playground(?:\/|$)|home(?:\/|$))/.test(
-			url.pathname
-		)
-	)
-		return null;
+	if (!/^\/(?:$|c\/|notes(?:\/|$)|workspace(?:\/|$))/.test(url.pathname)) return null;
 	const path = url.pathname.replace(/\/$/, '') || '/';
 	const id = path.endsWith('/edit') ? url.searchParams.get('id') : null;
 	return path + (path === '/' ? url.search : id ? `?id=${encodeURIComponent(id)}` : '');

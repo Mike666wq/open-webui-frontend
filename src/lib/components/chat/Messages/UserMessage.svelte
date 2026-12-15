@@ -166,7 +166,7 @@
 			? 'my-2'
 			: 'mb-2'
 		: ''}"
-	dir={$settings.chatDirection}
+	dir={($settings.chatDirection ?? 'auto').toLowerCase() as 'ltr' | 'rtl' | 'auto'}
 	id="message-{message.id}"
 	style="scroll-margin-top: 3rem;"
 >
@@ -205,7 +205,7 @@
 				{#if message.files}
 					<div
 						class="mb-1 w-full flex flex-col justify-end overflow-x-auto gap-1 flex-wrap"
-						dir={$settings?.chatDirection ?? 'auto'}
+						dir={($settings?.chatDirection ?? 'auto').toLowerCase() as 'ltr' | 'rtl' | 'auto'}
 					>
 						{#each message.files as file}
 							{@const fileUrl =
@@ -428,7 +428,7 @@
 											content_hash: contentHash(message.content ?? ''),
 											enabled: !!chatId
 										}}
-										dir={$settings?.chatDirection ?? 'auto'}
+										dir={($settings?.chatDirection ?? 'auto').toLowerCase() as 'ltr' | 'rtl' | 'auto'}
 									>
 										{message.content}
 									</div>

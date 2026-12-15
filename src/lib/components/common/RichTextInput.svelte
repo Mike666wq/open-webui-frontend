@@ -433,6 +433,9 @@
 	export let largeTextAsFile = false;
 	export let insertPromptAsRichText = false;
 	export let floatingMenuPlacement = 'bottom-start';
+	/** @type {any} */
+	let floatingMenuPlacementValue = floatingMenuPlacement;
+	$: floatingMenuPlacementValue = floatingMenuPlacement;
 
 	// Avoid opening the mobile keyboard or stealing focus from the call overlay.
 	$: suppressAutoFocus = messageInput && ($mobile || $voiceCall);
@@ -1105,7 +1108,8 @@
 								appendTo: formattingMenuContainer,
 								options: {
 									strategy: 'fixed',
-									placement: floatingMenuPlacement,
+									// @ts-ignore legacy string placement from callers
+									placement: floatingMenuPlacementValue,
 									offset: 4
 								},
 								shouldShow: ({ editor, view, state, oldState }) => {

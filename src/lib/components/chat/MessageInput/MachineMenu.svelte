@@ -233,21 +233,6 @@
 							</button>
 						</Tooltip>
 					{/if}
-					{#if $user?.role === 'admin'}
-						<Tooltip content={$i18n.t('Settings')} placement="top">
-							<button
-								type="button"
-								aria-label={$i18n.t('Settings')}
-								class={headerButtonClass}
-								on:click|stopPropagation={() => {
-									closeMenu();
-									showSettings.set('admin:integrations');
-								}}
-							>
-								<Cog6 className="size-3.5" />
-							</button>
-						</Tooltip>
-					{/if}
 				</div>
 			{/if}
 		</div>

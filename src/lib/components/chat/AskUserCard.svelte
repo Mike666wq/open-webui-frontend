@@ -173,7 +173,7 @@
 
 {#if show}
 	<section
-		dir={$settings?.chatDirection ?? 'auto'}
+		dir={($settings?.chatDirection ?? 'auto').toLowerCase() as 'ltr' | 'rtl' | 'auto'}
 		class="my-1 rounded-2xl bg-base-50/70 px-3.5 py-3 dark:bg-base-0/[0.035]"
 	>
 		<div class="space-y-2">
@@ -246,7 +246,7 @@
 									</div>
 									<input
 										aria-label={$i18n.t('Other')}
-										dir={$settings?.chatDirection ?? 'auto'}
+										dir={($settings?.chatDirection ?? 'auto').toLowerCase() as 'ltr' | 'rtl' | 'auto'}
 										class="min-w-0 flex-1 bg-transparent text-xs text-base-800 outline-hidden placeholder:text-base-600 dark:text-base-100 dark:placeholder:text-base-400"
 										placeholder={$i18n.t('Type your answer')}
 										value={otherText(question)}

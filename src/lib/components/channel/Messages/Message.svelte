@@ -471,7 +471,7 @@
 			<div
 				class=" flex w-full message-{message.id} "
 				id="message-{renderedMessageId}"
-				dir={$settings.chatDirection}
+				dir={($settings.chatDirection ?? 'auto').toLowerCase() as 'ltr' | 'rtl' | 'auto'}
 			>
 				{#if !$$slots.header}
 					<div class="w-6 shrink-0">
@@ -589,7 +589,7 @@
 					{:else if (message?.data?.files ?? []).length > 0}
 						<div
 							class="my-2.5 w-full flex overflow-x-auto gap-2 flex-wrap"
-							dir={$settings?.chatDirection ?? 'auto'}
+							dir={($settings?.chatDirection ?? 'auto').toLowerCase() as 'ltr' | 'rtl' | 'auto'}
 						>
 							{#each message?.data?.files as file}
 								{@const fileUrl =

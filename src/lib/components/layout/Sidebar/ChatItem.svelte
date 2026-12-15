@@ -184,7 +184,7 @@
 		multiSelected;
 	// The row clicked shows at once; the chat being left does not stay beside it.
 	$: current =
-		!$navigating?.to?.params?.folderId &&
+		!($navigating?.to?.params as Record<string, string> | null)?.folderId &&
 		($pendingChatRequest && $pendingChatRequest.id === $page.params.id
 			? id === $page.params.id
 			: (id === $chatId && !$selectedFolder) || id === $activeChatTabId);

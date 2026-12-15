@@ -22,7 +22,6 @@
 	import { getTools } from '$lib/apis/tools';
 	import { getSkills } from '$lib/apis/skills';
 	import { getFunctions } from '$lib/apis/functions';
-	import { getFolders } from '$lib/apis/folders';
 	import { getSessionUser } from '$lib/apis/auths';
 	import { getBanners } from '$lib/apis/configs';
 	import { getMachines } from '$lib/apis/machines';
@@ -55,9 +54,6 @@
 		mobile,
 		chatId,
 		chats,
-		folders,
-		refreshRecentChats,
-		refreshActiveFolders
 	} from '$lib/stores';
 
 	import Sidebar from '$lib/components/layout/Sidebar.svelte';
@@ -80,9 +76,7 @@
 	// Settings (including the admin panels) load on first open, then stay mounted.
 	let settingsRequested = false;
 	$: if ($showSettings) settingsRequested = true;
-	$: routeHasTabs = ['/(app)', '/(app)/c/[id]', '/(app)/folders/[folderId]'].includes(
-		$page.route.id ?? ''
-	);
+	$: routeHasTabs = ['/(app)', '/(app)/c/[id]'].includes($page.route.id ?? '');
 	$: usePageTabs = !routeHasTabs && !!pageTabKey($page.url);
 
 	let version;
@@ -162,10 +156,7 @@
 				setModels(),
 				setTools(),
 				refreshMachines(),
-				getSkills(localStorage.token).then((value) => skills.set(value)),
-				getFolders(localStorage.token)
-					.catch(() => [])
-					.then((value) => folders.set(value))
+				getSkills(localStorage.token).then((value) => skills.set(value))
 			]);
 			for (const result of results) {
 				if (result.status === 'rejected') console.error('Unable to refresh access', result.reason);
@@ -273,9 +264,6 @@
 		// Requested beside settings. The page is drawn once settings are in;
 		// each of these shows up when it arrives.
 		void setBanners().catch((e) => console.error('Failed to load banners:', e));
-		// The new-chat page lists these under the composer; started now so they're in before it draws.
-		void refreshRecentChats(localStorage.token);
-		void refreshActiveFolders(localStorage.token);
 		const lists = Promise.all([
 			setTools().catch((e) => console.error('Failed to load tools:', e)),
 			refreshMachines().catch((e) => console.error('Failed to load machines:', e)),
