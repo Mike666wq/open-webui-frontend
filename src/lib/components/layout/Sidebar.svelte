@@ -524,7 +524,7 @@ import Tooltip from '../common/Tooltip.svelte';
 		await Promise.all([
 			(async () => {
 				console.log('Init tags');
-				const _tags = await getAllTags(localStorage.token);
+				const _tags = await getAllTags(localStorage.token).catch(() => []);
 				tags.set(_tags);
 			})(),
 			(async () => {
@@ -556,11 +556,16 @@ import Tooltip from '../common/Tooltip.svelte';
 
 	const refreshChatRows = async () => {
 		markFolderChatsDirty();
-		const result = await refreshChatList(localStorage.token, { refreshPinned: true });
-		if (result.accepted) {
-			await initFolders();
-			await Promise.all(Object.values(folderRegistry).map((folder) => folder?.setFolderItems?.()));
-			chatListReady = true;
+		try {
+			const result = await refreshChatList(localStorage.token, { refreshPinned: true });
+			if (result.accepted) {
+				await initFolders();
+				await Promise.all(Object.values(folderRegistry).map((folder) => folder?.setFolderItems?.()));
+				chatListReady = true;
+			}
+		} catch (error) {
+			// A minimal backend serves no chat history; the sidebar still works without it.
+			console.error('Failed to refresh chats:', error);
 		}
 	};
 

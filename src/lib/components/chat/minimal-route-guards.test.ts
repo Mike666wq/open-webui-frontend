@@ -12,6 +12,7 @@ import { loadChatCollection } from './chatCollectionDefaults';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const chat = readFileSync(join(here, 'Chat.svelte'), 'utf8');
+const sidebar = readFileSync(join(here, '../layout/Sidebar.svelte'), 'utf8');
 const integrations = readFileSync(join(here, 'MessageInput/IntegrationsMenu.svelte'), 'utf8');
 const valves = readFileSync(join(here, 'Controls/Valves.svelte'), 'utf8');
 
@@ -67,6 +68,16 @@ describe('minimal backend route guards', () => {
 		for (const call of awaited) {
 			expect(chat).toContain(`${call}.catch(`);
 		}
+	});
+
+	it('survives a missing chat history route in the sidebar refresh', () => {
+		expect(sidebar).toContain('const _tags = await getAllTags(localStorage.token).catch(() => []);');
+		const start = sidebar.indexOf('const refreshChatRows = async () => {');
+		const end = sidebar.indexOf('const loadMoreChats', start);
+		const block = sidebar.slice(start, end);
+		expect(block).toContain('try {');
+		expect(block).toContain('} catch (error) {');
+		expect(block).toContain('Failed to refresh chats:');
 	});
 
 	it('guards the integration menu and valves lookups', () => {
