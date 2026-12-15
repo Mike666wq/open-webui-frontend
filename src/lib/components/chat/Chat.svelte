@@ -167,6 +167,7 @@
 	} from '$lib/apis';
 	import { getTools } from '$lib/apis/tools';
 	import { getSkills } from '$lib/apis/skills';
+	import { loadChatCollection } from '$lib/components/chat/chatCollectionDefaults';
 	import { uploadFile } from '$lib/apis/files';
 	import { createOpenAITextStream } from '$lib/apis/streaming';
 	import { getFunctions } from '$lib/apis/functions';
@@ -426,7 +427,8 @@
 			const fallbackModels = normalizeSelectedModels(selectedModels);
 			if (!equal(fallbackModels, selectedModels)) {
 				selectedModels = fallbackModels;
-				if (!loading && !modelDefaults) setDefaults();
+				if (!loading && !modelDefaults)
+					setDefaults().catch((error) => console.error('Failed to apply defaults:', error));
 			}
 		}
 	}
@@ -530,7 +532,7 @@
 
 	// Before webSearchActive, so it sees the new defaults in the same update
 	$: if (!loading && modelDefaults && !equal(selectedModelIds, defaultsModelIds)) {
-		setDefaults(true);
+		setDefaults(true).catch((error) => console.error('Failed to apply defaults:', error));
 	}
 
 	$: {
@@ -1259,7 +1261,9 @@
 			selectedMachineId.set(embeddedDraft.machineId ?? null);
 			applyChatInputControls(embeddedDraft.controls);
 		}
-		await setDefaults(!!embeddedDraft?.controls);
+		await setDefaults(!!embeddedDraft?.controls).catch((error) =>
+			console.error('Failed to apply defaults:', error)
+		);
 		loading = false;
 		await tick();
 		if (embeddedDraft) {
@@ -1492,9 +1496,12 @@
 		settingDefaults = new Promise<void>((resolve) => (resolveDefaults = resolve));
 
 		try {
-			if (!$tools) tools.set(await getTools(localStorage.token));
-			if (!$functions) functions.set(await getFunctions(localStorage.token));
-			if (!$skills) skills.set(await getSkills(localStorage.token));
+			// A minimal backend omits tools/functions/skills; treat a failed load as empty so
+			// chat setup still finishes instead of throwing before loading is cleared.
+			if (!$tools) tools.set((await loadChatCollection(getTools, localStorage.token)) ?? []);
+			if (!$functions)
+				functions.set((await loadChatCollection(getFunctions, localStorage.token)) ?? []);
+			if (!$skills) skills.set((await loadChatCollection(getSkills, localStorage.token)) ?? []);
 			if ($tools === null || $functions === null || $skills === null) return;
 			if (
 				signal.aborted ||
@@ -3378,11 +3385,17 @@
 		modelDefaults = getChatInputControls();
 		defaultsModelIds = [];
 		if (input) applyChatInputControls(input.controls);
-		if (selectedModelIds.some((id) => id)) await setDefaults(true);
+		if (selectedModelIds.some((id) => id))
+			await setDefaults(true).catch((error) =>
+				console.error('Failed to apply defaults:', error)
+			);
 		if (signal.aborted) return;
 		// An agent's defaults wait for the machine to list it.
 		void agentModels?.then(() => {
-			if (!signal.aborted && !$chatId && !history.currentId) return setDefaults(true);
+			if (!signal.aborted && !$chatId && !history.currentId)
+				return setDefaults(true).catch((error) =>
+					console.error('Failed to apply defaults:', error)
+				);
 		});
 		// A chat opened or a message sent in the meantime keeps its id and history
 		if ($chatId || history.currentId) {
@@ -3740,7 +3753,9 @@
 					const restored = await restoreDraftOnce(storageChatInput, draftKey, generation);
 					const chatInputPrompt = restored ? prompt : null;
 					if (signal.aborted) return;
-					await setDefaults(restored);
+					await setDefaults(restored).catch((error) =>
+						console.error('Failed to apply defaults:', error)
+					);
 					if (signal.aborted) return;
 					if (agentModels && !modelDefaults) {
 						// An agent's defaults wait for the machine to list it, and add to what is picked.
@@ -3749,7 +3764,10 @@
 							defaultsModelIds = [];
 						}
 						void agentModels.then(() => {
-							if (!signal.aborted) return setDefaults(true);
+							if (!signal.aborted)
+								return setDefaults(true).catch((error) =>
+									console.error('Failed to apply defaults:', error)
+								);
 						});
 					}
 					loading = false;

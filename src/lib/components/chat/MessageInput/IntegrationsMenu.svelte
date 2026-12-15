@@ -270,7 +270,7 @@
 		searchedToolQuery = query;
 
 		if ($_tools === null) {
-			await _tools.set(await getTools(localStorage.token));
+			await _tools.set((await getTools(localStorage.token).catch(() => [])) ?? []);
 		}
 		if (requestId !== toolRequestId) return;
 		setTools($_tools, q);
@@ -282,7 +282,7 @@
 		searchedSkillQuery = query;
 
 		if ($_skills === null) {
-			await _skills.set(await getSkills(localStorage.token));
+			await _skills.set((await getSkills(localStorage.token).catch(() => [])) ?? []);
 		}
 		if (requestId !== skillRequestId) return;
 		const machineItems = await getMachineSkillItems();

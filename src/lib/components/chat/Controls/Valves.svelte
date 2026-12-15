@@ -148,10 +148,10 @@
 		loading = true;
 
 		if ($functions === null) {
-			functions.set(await getFunctions(localStorage.token));
+			functions.set((await getFunctions(localStorage.token).catch(() => [])) ?? []);
 		}
 		if ($tools === null) {
-			tools.set(await getTools(localStorage.token));
+			tools.set((await getTools(localStorage.token).catch(() => [])) ?? []);
 		}
 
 		loading = false;
