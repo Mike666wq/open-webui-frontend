@@ -349,10 +349,10 @@
 							{/each}
 						</div>
 
-						<div class="mt-1 text-[0.6875rem] text-base-400 dark:text-base-600">
+						<div class="mt-1 text-[0.6875rem] text-base-600 dark:text-base-400">
 							{$i18n.t('settings.admin.connections.manageOllamaApiConnections.description')}
 							<a
-								class="font-normal underline hover:text-base-700 dark:hover:text-base-300"
+								class="font-normal text-[color:var(--mist-accent-text)] underline underline-offset-2"
 								href="https://github.com/open-webui/open-webui#troubleshooting"
 								target="_blank"
 							>

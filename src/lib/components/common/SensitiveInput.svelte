@@ -26,7 +26,7 @@
 			: outerClassName;
 	$: inputBaseClass =
 		variant === 'settings'
-			? 'min-w-0 flex-1 bg-transparent text-xs text-base-700 outline-hidden placeholder:text-base-300 disabled:text-base-500 dark:text-base-300 dark:placeholder:text-base-700'
+			? 'min-w-0 flex-1 bg-transparent text-xs text-base-700 outline-hidden placeholder:text-base-600 disabled:text-base-500 dark:text-base-300 dark:placeholder:text-base-400'
 			: 'w-full bg-transparent py-0.5 text-sm outline-hidden';
 	$: resolvedInputClass = `${inputBaseClass} ${variant === 'plain' ? className : ''} ${inputClassName} ${
 		show ? '' : 'password'

@@ -32,7 +32,7 @@
 </script>
 
 <div class="w-full px-1 text-left">
-	<h3 id="recent-chats-heading" class="mb-1 -mx-1 text-xs text-base-400 dark:text-base-500">
+	<h3 id="recent-chats-heading" class="mb-1 -mx-1 text-xs text-[color:var(--mist-muted)]">
 		{$i18n.t('chat.placeholder.recentChats')}
 	</h3>
 
@@ -60,12 +60,12 @@
 						dir="auto"
 						class="flex-1 min-w-0 truncate transition-colors duration-75 group-hover:text-base-900 dark:group-hover:text-base-100 {unread
 							? 'text-base-800 dark:text-base-200'
-							: 'text-base-500 dark:text-base-400'}"
+							: 'text-[color:var(--mist-muted)]'}"
 					>
 						{chat.title}
 					</span>
 					{#if chat.updated_at}
-						<span class="shrink-0 text-xs tabular-nums text-base-400 dark:text-base-600">
+						<span class="shrink-0 text-xs tabular-nums text-base-600 dark:text-base-400">
 							{formatTime(chat.updated_at)}
 						</span>
 					{/if}

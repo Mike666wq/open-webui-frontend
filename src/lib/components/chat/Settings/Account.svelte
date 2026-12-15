@@ -61,11 +61,11 @@
 	let variableFormValue = '';
 
 	const textareaClass =
-		'w-full resize-y rounded-lg border border-base-100/50 bg-base-50/40 px-2 py-1.5 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-300 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-700 dark:focus:border-blue-500';
+		'w-full resize-y rounded-lg border border-base-100/50 bg-base-50/40 px-2 py-1.5 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-600 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-400 dark:focus:border-blue-500';
 	const inputClass =
-		'h-7 w-full rounded-lg border border-base-100/50 bg-base-50/40 px-2 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-300 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-700 dark:focus:border-blue-500';
+		'h-7 w-full rounded-lg border border-base-100/50 bg-base-50/40 px-2 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-600 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-400 dark:focus:border-blue-500';
 	const variableValueClass =
-		'w-full resize-none rounded-lg border border-base-100/50 bg-base-50/40 px-2 py-1.5 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-300 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-700 dark:focus:border-blue-500';
+		'w-full resize-none rounded-lg border border-base-100/50 bg-base-50/40 px-2 py-1.5 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-600 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-400 dark:focus:border-blue-500';
 	const actionButtonClass =
 		'text-xs text-base-500 transition-colors hover:text-base-900 dark:text-base-500 dark:hover:text-base-0';
 	const variableRowClass = 'flex w-full items-center gap-1.5';
@@ -345,7 +345,7 @@
 			>
 				<div class="flex min-w-0 items-center gap-1.5">
 					{$i18n.t('User Variables')}
-					<span class="text-base-400 dark:text-base-600">{variableRows.length}</span>
+					<span class="text-base-600 dark:text-base-400">{variableRows.length}</span>
 				</div>
 				<button class={actionButtonClass} type="button" on:click={() => openVariableModal()}>
 					{$i18n.t('Add')}
@@ -367,13 +367,13 @@
 				{/each}
 
 				{#if variableRows.length === 0}
-					<div class="text-xs text-base-400 dark:text-base-600">
+					<div class="text-xs text-base-600 dark:text-base-400">
 						{$i18n.t('No user variables configured.')}
 					</div>
 				{/if}
 			</div>
 
-			<div class="text-[0.6875rem] text-base-400 dark:text-base-600">
+			<div class="text-[0.6875rem] text-base-600 dark:text-base-400">
 				{$i18n.t('Use these in model system prompts as {{example}}.', {
 					example: '{{user.variables.key_name}}'
 				})}
@@ -623,7 +623,7 @@
 			{variableFormIndex === null ? $i18n.t('Add User Variable') : $i18n.t('Edit User Variable')}
 		</h2>
 
-		<div class="mb-1 text-[0.625rem] text-base-400 dark:text-base-600">
+		<div class="mb-1 text-[0.625rem] text-base-600 dark:text-base-400">
 			{$i18n.t('Key')}
 		</div>
 		<input
@@ -636,7 +636,7 @@
 			spellcheck="false"
 		/>
 
-		<div class="mb-1 mt-3 text-[0.625rem] text-base-400 dark:text-base-600">
+		<div class="mb-1 mt-3 text-[0.625rem] text-base-600 dark:text-base-400">
 			{$i18n.t('Value')}
 		</div>
 		<Textarea

@@ -345,7 +345,7 @@
 			{:else}
 				<Icon name="search" size={13} class="shrink-0 text-base-400" />
 				<input
-					class="min-w-0 flex-1 bg-transparent py-1 text-xs outline-hidden placeholder:text-base-400"
+					class="min-w-0 flex-1 bg-transparent py-1 text-xs outline-hidden placeholder:text-base-600"
 					bind:value={query}
 					disabled={showDeleteConfirmDialog}
 					placeholder={$i18n.t('Search Files')}

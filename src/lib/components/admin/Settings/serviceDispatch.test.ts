@@ -20,6 +20,7 @@ import {
 	formatIdle,
 	initialServiceDispatchView,
 	servicePhase,
+	serviceProvider,
 	toServiceDraft,
 	type ServiceDispatchView
 } from './serviceDispatch';
@@ -57,8 +58,13 @@ const configService: api.ServiceConfig = {
 	mcp_model: 'embedding',
 	idle_seconds: 3600,
 	auto_start: true,
-	api_key_configured: true,
-	api_key_masked: '****1234'
+	provided_by: {
+		mode: 'provider',
+		purpose: 'embedding',
+		connection_id: 'conn-embed',
+		connection_name: 'Windows Embedding',
+		model: 'provider:text-embedding'
+	}
 };
 
 const configResponse: api.ServicesConfigResponse = {
@@ -97,19 +103,49 @@ describe('service dispatch helpers', () => {
 		expect(formatIdle(3661)).toBe('1:01:01');
 	});
 
-	it('builds draft updates without overwriting a blank api key', () => {
+	it('builds draft updates without URL, key or upstream model', () => {
 		const draft = toServiceDraft(configService);
-		expect(draft.api_key).toBe('');
-		expect(buildServiceUpdate(draft)).toEqual({
-			base_url: 'http://192.168.31.200:18082/v1',
-			model: 'text-embedding',
-			idle_seconds: 3600
+		expect(draft).toEqual({
+			mcp_model: 'embedding',
+			idle_seconds: '3600',
+			auto_start: true
 		});
-		expect(buildServiceUpdate({ ...draft, api_key: ' sk-new ', idle_seconds: '180' })).toEqual({
-			base_url: 'http://192.168.31.200:18082/v1',
-			model: 'text-embedding',
+		const update = buildServiceUpdate(draft);
+		expect(update).toEqual({
+			mcp_model: 'embedding',
+			idle_seconds: 3600,
+			auto_start: true
+		});
+		expect(update).not.toHaveProperty('base_url');
+		expect(update).not.toHaveProperty('model');
+		expect(update).not.toHaveProperty('api_key');
+		expect(buildServiceUpdate({ ...draft, mcp_model: ' embedding-2 ', idle_seconds: '180', auto_start: false })).toEqual({
+			mcp_model: 'embedding-2',
 			idle_seconds: 180,
-			api_key: 'sk-new'
+			auto_start: false
+		});
+	});
+
+	it('resolves the read-only provider line from provided_by', () => {
+		expect(serviceProvider(configService)).toEqual({
+			mode: 'provider',
+			connectionName: 'Windows Embedding',
+			model: 'provider:text-embedding',
+			url: 'http://192.168.31.200:18082/v1'
+		});
+		expect(
+			serviceProvider({
+				...configService,
+				provided_by: { mode: 'legacy' }
+			})
+		).toMatchObject({ mode: 'legacy', url: 'http://192.168.31.200:18082/v1' });
+		expect(
+			serviceProvider({ ...configService, provided_by: null, base_url: 'http://host/v1' })
+		).toEqual({
+			mode: 'unassigned',
+			connectionName: '',
+			model: 'text-embedding',
+			url: 'http://host/v1'
 		});
 	});
 });
@@ -127,8 +163,8 @@ describe('service dispatch monitor', () => {
 			status: statusEntry.status
 		});
 		vi.mocked(api.saveServiceConfig).mockResolvedValue({
-			service: { ...configService, model: 'text-embedding-2' },
-			applied: ['rag.embedding_model'],
+			service: { ...configService, mcp_model: 'embedding-2' },
+			applied: [],
 			mcp_sync: null
 		});
 
@@ -148,11 +184,11 @@ describe('service dispatch monitor', () => {
 		expect(api.controlService).toHaveBeenCalledWith('admin-token', 'embedding', 'restart');
 		expect(latest.pendingAction).toBeNull();
 
-		await session.saveService('embedding', { model: 'text-embedding-2' });
+		await session.saveService('embedding', { mcp_model: 'embedding-2' });
 		expect(api.saveServiceConfig).toHaveBeenCalledWith('admin-token', 'embedding', {
-			model: 'text-embedding-2'
+			mcp_model: 'embedding-2'
 		});
-		expect(latest.config?.services[0].model).toBe('text-embedding-2');
+		expect(latest.config?.services[0].mcp_model).toBe('embedding-2');
 
 		await session.saveMcp({ url: 'http://hub/mcp', token: 'new' });
 		expect(api.saveServicesConfig).toHaveBeenCalledWith('admin-token', {

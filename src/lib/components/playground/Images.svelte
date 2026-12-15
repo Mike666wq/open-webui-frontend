@@ -167,7 +167,7 @@
 							</div>
 						{:else}
 							<div
-								class="h-full flex items-center justify-center text-base-400 dark:text-base-600 text-sm"
+								class="h-full flex items-center justify-center text-base-600 dark:text-base-400 text-sm"
 							>
 								{$i18n.t('Generated images will appear here')}
 							</div>

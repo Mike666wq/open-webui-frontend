@@ -223,7 +223,7 @@
 	<div>
 		<div class="dark:text-base-100 px-4 pt-3 pb-1">
 			<input
-				class="w-full text-base bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700"
+				class="w-full text-base bg-transparent outline-hidden placeholder:text-base-600 dark:placeholder:text-base-400"
 				type="text"
 				bind:value={title}
 				placeholder={$i18n.t('Event title')}
@@ -287,7 +287,7 @@
 				</div>
 				<input
 					aria-labelledby="event-location-label"
-					class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700"
+					class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-600 dark:placeholder:text-base-400"
 					placeholder={$i18n.t('Add location')}
 					bind:value={location}
 				/>
@@ -337,7 +337,7 @@
 				</div>
 				<textarea
 					aria-labelledby="event-description-label"
-					class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700 resize-none min-h-[4rem]"
+					class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-600 dark:placeholder:text-base-400 resize-none min-h-[4rem]"
 					placeholder={$i18n.t('Add description')}
 					bind:value={description}
 					rows="3"

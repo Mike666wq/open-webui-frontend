@@ -190,7 +190,7 @@
 
 	$: triggerClass = `flex items-center gap-1.5 translate-y-[1px] text-[0.8125rem] transition rounded-lg ${
 		disabled
-			? 'p-1 cursor-not-allowed opacity-40 text-base-400 dark:text-base-600'
+			? 'p-1 cursor-not-allowed opacity-40 text-base-600 dark:text-base-400'
 			: `text-base-600 hover:text-base-700 dark:text-base-300 dark:hover:text-base-200 cursor-pointer ${
 					$selectedMachineId && selectedLabel ? ' p-1 ' : ' p-1 opacity-50'
 				}`

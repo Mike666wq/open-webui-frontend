@@ -3,6 +3,7 @@
 	import type { Writable } from 'svelte/store';
 	import type { i18n as I18n } from 'i18next';
 	import { toast } from 'svelte-sonner';
+	import { showSettings } from '$lib/stores';
 	import {
 		ServicesRequestError,
 		type ServiceAction,
@@ -15,6 +16,7 @@
 		formatIdle,
 		initialServiceDispatchView,
 		servicePhase,
+		serviceProvider,
 		toServiceDraft,
 		type ServiceDispatchView,
 		type ServiceDraft,
@@ -33,9 +35,9 @@
 	let drafts = $state<Record<string, ServiceDraft>>({});
 
 	const inputClass =
-		'w-full h-7 rounded-lg border border-base-100/50 bg-base-50/40 px-2 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-300 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-700 dark:focus:border-blue-500';
+		'w-full h-7 rounded-lg border border-base-300 bg-base-50 px-2 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-600 focus:border-blue-400 dark:border-base-0/15 dark:bg-base-0/[0.05] dark:text-base-300 dark:placeholder:text-base-400 dark:focus:border-blue-500';
 	const buttonClass =
-		'h-7 shrink-0 rounded-lg border border-base-100/60 px-2.5 text-xs text-base-600 transition hover:text-base-900 disabled:cursor-not-allowed disabled:opacity-50 dark:border-base-0/10 dark:text-base-400 dark:hover:text-base-0';
+		'h-7 shrink-0 rounded-lg border border-base-200 px-2.5 text-xs text-base-600 transition hover:text-base-900 disabled:cursor-not-allowed disabled:opacity-70 dark:border-base-0/15 dark:text-base-400 dark:hover:text-base-0';
 
 	$effect(() => {
 		const config = view.config;
@@ -93,11 +95,27 @@
 			: $i18n.t('settings.admin.services.kind.embedding');
 	}
 
+	function providerLine(service: ServiceConfig) {
+		const info = serviceProvider(service);
+		if (info.mode === 'provider') {
+			return $i18n.t('settings.admin.services.service.providedBy', {
+				connection: info.connectionName || '—',
+				model: info.model || '—'
+			});
+		}
+		if (info.mode === 'legacy') {
+			return $i18n.t('settings.admin.services.service.legacyConnected', {
+				url: info.url || '—'
+			});
+		}
+		return $i18n.t('settings.admin.services.service.notAssigned');
+	}
+
 	function phaseClass(phase: ServicePhase) {
 		if (phase === 'online') return 'bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300';
 		if (phase === 'starting') return 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300';
-		if (phase === 'offline') return 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300';
-		return 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300';
+		// offline and unknown are neutral states, not errors: keep the error red for real failures only.
+		return 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300';
 	}
 
 	function idleLabel(entry: ServiceStatusEntry | null) {
@@ -151,13 +169,13 @@
 
 <div class="flex flex-col gap-3" data-testid="service-dispatch-settings">
 	<section
-		class="rounded-xl border border-gray-200 p-3 dark:border-gray-800"
+		class="rounded-xl border border-base-200 p-3 dark:border-base-0/10"
 		aria-label={$i18n.t('settings.admin.services.mcp.title')}
 	>
 		<div class="flex flex-wrap items-center justify-between gap-2">
 			<div>
 				<h3 class="font-medium">{$i18n.t('settings.admin.services.mcp.title')}</h3>
-				<p class="text-xs text-base-500 dark:text-base-400">
+				<p class="text-xs text-base-600 dark:text-base-400">
 					{$i18n.t('settings.admin.services.mcp.description')}
 				</p>
 			</div>
@@ -210,7 +228,7 @@
 			{errorDetail(view.statusError) ?? $i18n.t('settings.admin.services.status.statusError')}
 		</p>
 	{:else if !view.config}
-		<p class="text-xs text-base-500 dark:text-base-400">
+		<p class="text-xs text-base-600 dark:text-base-400">
 			{$i18n.t('settings.admin.services.status.loading')}
 		</p>
 	{/if}
@@ -220,7 +238,7 @@
 		{@const phase = servicePhase(entry)}
 		{@const draft = drafts[service.id]}
 		<section
-			class="rounded-xl border border-gray-200 p-3 dark:border-gray-800"
+			class="rounded-xl border border-base-200 p-3 dark:border-base-0/10"
 			aria-label={service.name}
 			data-testid={`service-card-${service.id}`}
 		>
@@ -270,6 +288,17 @@
 				</div>
 			</div>
 
+			<div class="mt-2 flex flex-wrap items-center gap-2 text-xs text-base-600 dark:text-base-400" data-testid="service-provider-line">
+				<span>{providerLine(service)}</span>
+				<button
+					type="button"
+					class="underline underline-offset-2"
+					onclick={() => showSettings.set('connections')}
+				>
+					{$i18n.t('settings.admin.services.service.goToModelConnections')}
+				</button>
+			</div>
+
 			<div class="mt-1 space-y-1 text-xs text-base-600 dark:text-base-400" aria-live="polite">
 				{#if !entry}
 					<p>{$i18n.t('settings.admin.services.status.loading')}</p>
@@ -305,26 +334,10 @@
 			</div>
 
 			{#if draft}
-				<div class="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+				<div class="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
 					<label class="flex flex-col gap-1 text-xs text-base-600 dark:text-base-400">
-						<span>{$i18n.t('settings.admin.services.service.url')}</span>
-						<input class={inputClass} type="url" placeholder="http://192.168.31.200:18082/v1" bind:value={draft.base_url} />
-					</label>
-					<label class="flex flex-col gap-1 text-xs text-base-600 dark:text-base-400">
-						<span>{$i18n.t('settings.admin.services.service.apiKey')}</span>
-						<input
-							class={inputClass}
-							type="password"
-							autocomplete="off"
-							placeholder={service.api_key_configured
-								? $i18n.t('settings.admin.services.service.apiKeyPlaceholder')
-								: $i18n.t('settings.admin.services.service.notConfigured')}
-							bind:value={draft.api_key}
-						/>
-					</label>
-					<label class="flex flex-col gap-1 text-xs text-base-600 dark:text-base-400">
-						<span>{$i18n.t('settings.admin.services.service.model')}</span>
-						<input class={inputClass} type="text" placeholder="qwen3-embedding-0.6b" bind:value={draft.model} />
+						<span>{$i18n.t('settings.admin.services.service.mcpModel')}</span>
+						<input class={inputClass} type="text" bind:value={draft.mcp_model} />
 					</label>
 					<label class="flex flex-col gap-1 text-xs text-base-600 dark:text-base-400">
 						<span>{$i18n.t('settings.admin.services.service.idleSeconds')}</span>
@@ -332,14 +345,13 @@
 					</label>
 				</div>
 				<div class="mt-2 flex items-center justify-between gap-2">
-					<span class="text-xs text-base-500 dark:text-base-400">
-						{service.auto_start
-							? $i18n.t('settings.admin.services.service.autoStartOn')
-							: $i18n.t('settings.admin.services.service.autoStartOff')}
-					</span>
+					<label class="flex items-center gap-2 text-xs text-base-600 dark:text-base-400">
+						<input type="checkbox" bind:checked={draft.auto_start} />
+						<span>{$i18n.t('settings.admin.services.service.autoStart')}</span>
+					</label>
 					<button
 						type="button"
-						class="h-7 shrink-0 rounded-lg bg-base-900 px-2.5 text-xs text-base-0 transition hover:bg-base-1000 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-base-100 dark:text-base-900 dark:hover:bg-base-0"
+						class={buttonClass}
 						disabled={view.saving}
 						onclick={() => saveService(service)}
 					>

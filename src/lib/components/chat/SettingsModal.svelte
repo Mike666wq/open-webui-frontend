@@ -199,9 +199,13 @@
 	$: allSettings = [
 		{
 			id: 'connections',
-			titleKey: 'settings.personal.connections.title',
-			title: $i18n.t('Connections'),
-			searchPrefixes: ['settings.personal.connections.', 'settings.admin.connections.']
+			titleKey: 'settings.admin.modelConnections.title',
+			title: $i18n.t('settings.admin.modelConnections.title'),
+			searchPrefixes: [
+				'settings.admin.modelConnections.',
+				'settings.personal.connections.',
+				'settings.admin.connections.'
+			]
 		},
 		{
 			id: 'general',
@@ -578,7 +582,7 @@
 				<input
 					bind:this={searchInput}
 					data-settings-search
-					class="w-full text-xs bg-transparent py-1 outline-hidden placeholder:text-base-600 dark:text-base-300 dark:placeholder:text-base-500"
+					class="w-full text-xs bg-transparent py-1 outline-hidden placeholder:text-base-600 dark:text-base-300 dark:placeholder:text-base-400"
 					bind:value={search}
 					id="search-input-settings-modal"
 					on:keydown={searchKeydown}
@@ -624,7 +628,7 @@
 								}}
 							>
 								<AdjustmentsHorizontal className="size-3.5" strokeWidth="2" />
-								<span>{$i18n.t('Connections')}</span>
+								<span>{$i18n.t('settings.admin.modelConnections.title')}</span>
 							</button>
 						{:else if tabId === 'general'}
 							<button

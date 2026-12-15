@@ -86,7 +86,7 @@
 					<input
 						type="text"
 						class={compact
-							? 'w-full min-w-0 bg-transparent py-1 text-[0.8125rem] font-normal text-base-900 outline-none placeholder:text-base-300 dark:text-base-100 dark:placeholder:text-base-700'
+							? 'w-full min-w-0 bg-transparent py-1 text-[0.8125rem] font-normal text-base-900 outline-none placeholder:text-base-600 dark:text-base-100 dark:placeholder:text-base-400'
 							: 'min-w-0 w-full bg-transparent text-xs font-normal text-base-900 dark:text-base-100 outline-none'}
 						aria-label={$i18n.t('Custom Parameter Name')}
 						list={`${id}-names`}
@@ -115,7 +115,7 @@
 					<input
 						type="text"
 						class={compact
-							? 'w-full min-w-0 bg-transparent py-1 text-[0.8125rem] font-normal text-base-900 outline-none placeholder:text-base-300 dark:text-base-100 dark:placeholder:text-base-700'
+							? 'w-full min-w-0 bg-transparent py-1 text-[0.8125rem] font-normal text-base-900 outline-none placeholder:text-base-600 dark:text-base-100 dark:placeholder:text-base-400'
 							: 'w-full min-w-0 bg-transparent text-[0.8125rem] font-normal text-base-900 dark:text-base-100 outline-none'}
 						aria-label={$i18n.t('Custom Parameter Value')}
 						list={options.length ? `${id}-values-${index}` : undefined}

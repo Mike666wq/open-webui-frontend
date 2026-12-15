@@ -17,7 +17,7 @@
 	export let requiredNote = '';
 
 	const inputClass =
-		'w-full bg-transparent text-sm outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700';
+		'w-full bg-transparent text-sm outline-hidden placeholder:text-base-600 dark:placeholder:text-base-400';
 
 	let showEditor = false;
 	let fileInputElement: HTMLInputElement;
@@ -47,7 +47,7 @@
 		<div>
 			<div class="text-xs text-base-500">{label}</div>
 			{#if description}
-				<div class="text-xs text-base-400 dark:text-base-600">{description}</div>
+				<div class="text-xs text-base-600 dark:text-base-400">{description}</div>
 			{/if}
 		</div>
 

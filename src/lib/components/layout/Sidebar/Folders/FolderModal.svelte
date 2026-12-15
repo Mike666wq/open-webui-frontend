@@ -271,7 +271,7 @@
 							</EmojiPicker>
 							<input
 								id="folder-name"
-								class="min-w-0 flex-1 text-sm bg-transparent placeholder:text-base-300 dark:placeholder:text-base-700 outline-hidden"
+								class="min-w-0 flex-1 text-sm bg-transparent placeholder:text-base-600 dark:placeholder:text-base-400 outline-hidden"
 								type="text"
 								bind:value={name}
 								placeholder={$i18n.t('Enter folder name')}
@@ -287,7 +287,7 @@
 						<Textarea
 							id="folder-description"
 							ariaLabel={$i18n.t('Description')}
-							className="w-full text-sm bg-transparent placeholder:text-base-300 dark:placeholder:text-base-700 outline-hidden"
+							className="w-full text-sm bg-transparent placeholder:text-base-600 dark:placeholder:text-base-400 outline-hidden"
 							placeholder={$i18n.t('Enter description')}
 							maxSize={200}
 							bind:value={data.description}
@@ -405,7 +405,7 @@
 									<div class="flex min-w-0 items-center gap-2">
 										<input
 											id="folder-working-directory"
-											class="min-w-0 flex-1 bg-transparent text-xs font-normal text-base-900 outline-hidden placeholder:text-base-400 dark:text-base-100 dark:placeholder:text-base-600"
+											class="min-w-0 flex-1 bg-transparent text-xs font-normal text-base-900 outline-hidden placeholder:text-base-600 dark:text-base-100 dark:placeholder:text-base-400"
 											bind:value={data.working_directory}
 											placeholder={$i18n.t('Use the machine’s default directory')}
 										/>
@@ -487,7 +487,7 @@
 										<Textarea
 											id="folder-system-prompt"
 											ariaLabel={$i18n.t('System Prompt')}
-											className="w-full resize-none bg-transparent text-xs font-normal text-base-900 outline-hidden placeholder:text-base-400 dark:text-base-100 dark:placeholder:text-base-600"
+											className="w-full resize-none bg-transparent text-xs font-normal text-base-900 outline-hidden placeholder:text-base-600 dark:text-base-100 dark:placeholder:text-base-400"
 											placeholder={$i18n.t(
 												'Write your model system prompt content here\ne.g.) You are Mario from Super Mario Bros, acting as an assistant.'
 											)}

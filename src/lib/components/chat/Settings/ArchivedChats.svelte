@@ -227,11 +227,11 @@
 
 	<div class="flex h-7 shrink-0 items-center w-full gap-2">
 		<div class="flex min-w-0 flex-1 items-center gap-2">
-			<Search className="size-3.5 shrink-0 text-base-400 dark:text-base-600" />
+			<Search className="size-3.5 shrink-0 text-base-600 dark:text-base-400" />
 			<input
 				bind:this={searchInput}
 				data-settings-search
-				class="min-w-0 flex-1 bg-transparent py-0.5 text-xs text-base-700 outline-hidden placeholder:text-base-300 dark:text-base-300 dark:placeholder:text-base-700"
+				class="min-w-0 flex-1 bg-transparent py-0.5 text-xs text-base-700 outline-hidden placeholder:text-base-600 dark:text-base-300 dark:placeholder:text-base-400"
 				bind:value={query}
 				on:input={searchHandler}
 				aria-label={$i18n.t('Search Chats')}
@@ -331,7 +331,7 @@
 			</div>
 		{:else}
 			<div role="table" aria-label={$i18n.t('settings.personal.archivedChats.title')}>
-				<div class="flex items-center px-1 text-xs text-base-400 dark:text-base-600" role="row">
+				<div class="flex items-center px-1 text-xs text-base-600 dark:text-base-400" role="row">
 					<div
 						class="flex flex-1"
 						role="columnheader"

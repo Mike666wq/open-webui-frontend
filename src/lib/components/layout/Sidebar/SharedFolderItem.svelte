@@ -99,14 +99,14 @@
 			</div>
 
 			{#if folder.owner_name}
-				<div class="shrink-0 text-[0.625rem] text-base-400 dark:text-base-600 pr-1">
+				<div class="shrink-0 text-[0.625rem] text-base-600 dark:text-base-400 pr-1">
 					{folder.owner_name}
 				</div>
 			{/if}
 
 			{#if !isWritable}
 				<div
-					class="shrink-0 text-[0.625rem] text-base-400 dark:text-base-600"
+					class="shrink-0 text-[0.625rem] text-base-600 dark:text-base-400"
 					title={$i18n.t('Read only')}
 				>
 					<Eye className="size-3" />
@@ -171,7 +171,7 @@
 				{/if}
 
 				{#if chats.length === 0 && children.length === 0 && !hasMoreChats}
-					<div class="text-[0.6875rem] text-base-400 dark:text-base-600 py-1 px-2">
+					<div class="text-[0.6875rem] text-base-600 dark:text-base-400 py-1 px-2">
 						{$i18n.t('Empty')}
 					</div>
 				{/if}

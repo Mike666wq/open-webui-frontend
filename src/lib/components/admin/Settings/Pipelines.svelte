@@ -52,10 +52,10 @@
 
 	let pipelineDownloadUrl = '';
 	const inputClass =
-		'w-full h-7 rounded-lg border border-base-100/50 bg-base-50/40 px-2 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-300 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-700 dark:focus:border-blue-500';
+		'w-full h-7 rounded-lg border border-base-100/50 bg-base-50/40 px-2 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-600 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-400 dark:focus:border-blue-500';
 	const actionButtonClass =
 		'shrink-0 text-xs text-base-500 transition-colors hover:text-base-900 disabled:opacity-50 dark:text-base-500 dark:hover:text-base-0';
-	const mutedMessageClass = 'text-xs text-base-400 dark:text-base-600';
+	const mutedMessageClass = 'text-xs text-base-600 dark:text-base-400';
 
 	const updateHandler = async () => {
 		if (!pipelines) {
@@ -423,7 +423,7 @@
 													{:else if (valves_spec.properties[property]?.type ?? null) === 'boolean'}
 														<AdminSettingRow
 															label={valves[property] ? $i18n.t('Enabled') : $i18n.t('Disabled')}
-															labelClassName="text-base-400 dark:text-base-600"
+															labelClassName="text-base-600 dark:text-base-400"
 															let:labelId
 														>
 															<Switch bind:state={valves[property]} ariaLabelledbyId={labelId} />

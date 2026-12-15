@@ -113,7 +113,7 @@
 			{#if allowNewKeys && !readOnly}
 				<Tooltip content={$i18n.t('Add translation')}>
 					<button
-						class="flex size-6 items-center justify-center text-base-400 dark:text-base-600"
+						class="flex size-6 items-center justify-center text-base-600 dark:text-base-400"
 						type="button"
 						aria-label={$i18n.t('Add translation')}
 						on:click={() => (adding = !adding)}><Plus className="size-3.5" /></button
@@ -124,7 +124,7 @@
 	</div>
 	{#if adding && !readOnly}<div class="flex items-center gap-2 text-xs">
 			<input
-				class="min-w-0 flex-1 bg-transparent px-2 py-1 text-[0.8125rem] outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700"
+				class="min-w-0 flex-1 bg-transparent px-2 py-1 text-[0.8125rem] outline-hidden placeholder:text-base-600 dark:placeholder:text-base-400"
 				aria-label={$i18n.t('Translation key')}
 				placeholder={$i18n.t('Translation key')}
 				bind:value={newKey}
@@ -144,7 +144,7 @@
 	<div class="flex items-center gap-2 px-2 py-1 text-xs text-base-500 dark:text-base-400">
 		<Search className="size-3.5 shrink-0 text-base-500" />
 		<input
-			class="min-w-0 w-full bg-transparent py-0.5 text-xs placeholder:text-base-500 dark:placeholder:text-base-400 outline-hidden"
+			class="min-w-0 w-full bg-transparent py-0.5 text-xs placeholder:text-base-600 dark:placeholder:text-base-400 outline-hidden"
 			bind:value={query}
 			placeholder={$i18n.t('Search')}
 			aria-label={$i18n.t('Search translations')}
@@ -173,7 +173,7 @@
 						<textarea
 							rows="1"
 							readonly={readOnly}
-							class="block min-h-7 max-h-40 min-w-0 w-full resize-none rounded-lg border border-base-100/50 bg-base-50/40 px-2 py-1.5 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-500 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-400 dark:focus:border-blue-500 [field-sizing:content]"
+							class="block min-h-7 max-h-40 min-w-0 w-full resize-none rounded-lg border border-base-100/50 bg-base-50/40 px-2 py-1.5 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-600 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-400 dark:focus:border-blue-500 [field-sizing:content]"
 							aria-label={key}
 							placeholder={$i18n.t('Translation')}
 							value={value?.[key] ?? ''}

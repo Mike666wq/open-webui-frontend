@@ -303,7 +303,7 @@
 					aria-label={$i18n.t('Choose working directory')}
 					class="flex min-w-0 items-center text-[0.8125rem] transition gap-1.5 translate-y-[1px] rounded-lg p-1 {disabled ||
 					saving
-						? 'cursor-not-allowed opacity-40 text-base-400 dark:text-base-600'
+						? 'cursor-not-allowed opacity-40 text-base-600 dark:text-base-400'
 						: directory
 							? 'cursor-pointer text-base-600 hover:text-base-700 dark:text-base-300 dark:hover:text-base-200'
 							: 'cursor-pointer text-base-300 hover:text-base-500 dark:text-base-600 dark:hover:text-base-400'}"

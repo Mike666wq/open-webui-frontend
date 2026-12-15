@@ -247,7 +247,7 @@
 									<input
 										aria-label={$i18n.t('Other')}
 										dir={$settings?.chatDirection ?? 'auto'}
-										class="min-w-0 flex-1 bg-transparent text-xs text-base-800 outline-hidden placeholder:text-base-400 dark:text-base-100 dark:placeholder:text-base-500"
+										class="min-w-0 flex-1 bg-transparent text-xs text-base-800 outline-hidden placeholder:text-base-600 dark:text-base-100 dark:placeholder:text-base-400"
 										placeholder={$i18n.t('Type your answer')}
 										value={otherText(question)}
 										on:focus={() => selectOther(question)}

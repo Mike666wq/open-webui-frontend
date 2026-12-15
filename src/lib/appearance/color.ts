@@ -82,12 +82,21 @@ export function ensureContrast(foreground: string, background: string, target = 
 	return direction;
 }
 
-function mutedForeground(ink: string, background: string): string {
+// Muted text is used on both the reading surface and the bare theme canvas
+// (sidebar / home lists sit on the mist canvas via translucent glass). Require
+// the token to clear 4.5:1 against every backdrop the theme defines, so the
+// guarantee comes from the theme palette rather than per-component colours.
+function mutedForeground(ink: string, backgrounds: string[]): string {
+	const anchor = backgrounds[0];
+	let best = ink;
 	for (let amount = 0.22; amount <= 0.7; amount += 0.04) {
-		const candidate = mixHex(ink, background, amount);
-		if (contrastRatio(candidate, background) >= 4.5) return candidate;
+		const candidate = mixHex(ink, anchor, amount);
+		if (!backgrounds.every((background) => contrastRatio(candidate, background) >= 4.5)) {
+			break;
+		}
+		best = candidate;
 	}
-	return ink;
+	return best;
 }
 
 const linearToChannel = (linear: number) => {
@@ -151,7 +160,7 @@ export function themeColorTokens(
 ) {
 	const surface = wallpaper ? effectiveSurface(colors, wallpaper) : colors.surface;
 	const ink = readableForeground(surface);
-	const muted = mutedForeground(ink, surface);
+	const muted = mutedForeground(ink, [surface, colors.canvas]);
 	const accentForSurface = ensureContrast(colors.accent, surface, 4.5);
 	const accentContrast = readableForeground(colors.accent);
 	const borderAlpha = Math.min(0.5, Math.max(0.06, colors.borderStrength / 100));

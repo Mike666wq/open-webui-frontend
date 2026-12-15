@@ -118,7 +118,7 @@
 							type="text"
 							bind:value={machineCwd}
 							placeholder="/home/user/project"
-							class="w-full bg-transparent outline-hidden text-[0.8125rem] py-1 placeholder:text-base-400 dark:placeholder:text-base-600"
+							class="w-full bg-transparent outline-hidden text-[0.8125rem] py-1 placeholder:text-base-600 dark:placeholder:text-base-400"
 							on:click={(e) => e.stopPropagation()}
 							on:input={onChange}
 						/>

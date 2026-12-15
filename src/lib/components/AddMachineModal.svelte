@@ -90,7 +90,7 @@
 	let showForceDelete = false;
 	let stopListening: (() => void) | null = null;
 	const input =
-		'w-full min-w-0 bg-transparent py-0.5 text-sm text-base-900 outline-hidden placeholder:text-base-300 dark:text-base-100 dark:placeholder:text-base-700';
+		'w-full min-w-0 bg-transparent py-0.5 text-sm text-base-900 outline-hidden placeholder:text-base-600 dark:text-base-100 dark:placeholder:text-base-400';
 	const select =
 		'min-w-0 bg-transparent pr-5 text-sm text-base-900 outline-hidden dark:text-base-100';
 	// Quiet text actions, matching the Delete and Back links.
@@ -784,7 +784,7 @@
 				</Tooltip>
 				<input
 					id="open-terminal-flags"
-					class="w-full min-w-0 bg-transparent py-0.5 font-mono text-xs text-base-900 outline-hidden placeholder:text-base-300 dark:text-base-100 dark:placeholder:text-base-700"
+					class="w-full min-w-0 bg-transparent py-0.5 font-mono text-xs text-base-900 outline-hidden placeholder:text-base-600 dark:text-base-100 dark:placeholder:text-base-400"
 					bind:value={flags}
 					placeholder="--desktop-mode host"
 					autocomplete="off"
@@ -809,7 +809,7 @@
 					</Tooltip>
 					<input
 						id="machine-packages"
-						class="w-full min-w-0 bg-transparent py-0.5 font-mono text-xs text-base-900 outline-hidden placeholder:text-base-300 dark:text-base-100 dark:placeholder:text-base-700"
+						class="w-full min-w-0 bg-transparent py-0.5 font-mono text-xs text-base-900 outline-hidden placeholder:text-base-600 dark:text-base-100 dark:placeholder:text-base-400"
 						bind:value={toInstall}
 						placeholder="desktop browser ffmpeg"
 						pattern="\s*([a-z0-9][a-z0-9+.\-]*\s*)*"
@@ -855,7 +855,7 @@
 				</Tooltip>
 				<input
 					id="open-terminal-version"
-					class="w-full min-w-0 bg-transparent py-0.5 font-mono text-xs text-base-900 outline-hidden placeholder:text-base-300 dark:text-base-100 dark:placeholder:text-base-700"
+					class="w-full min-w-0 bg-transparent py-0.5 font-mono text-xs text-base-900 outline-hidden placeholder:text-base-600 dark:text-base-100 dark:placeholder:text-base-400"
 					bind:value={openTerminalVersion}
 					placeholder="latest"
 					pattern="latest|\d+\.\d+\.\d+"
@@ -898,7 +898,7 @@
 					{@const current = running && index === steps.length - 1}
 					<li
 						class="flex items-center gap-1.5 {index < 0
-							? 'text-base-400 dark:text-base-600'
+							? 'text-base-600 dark:text-base-400'
 							: 'text-base-700 dark:text-base-300'}"
 					>
 						<span class="flex size-3.5 items-center justify-center">

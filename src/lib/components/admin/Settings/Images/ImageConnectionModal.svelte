@@ -82,9 +82,9 @@
 	let showAdvanced = false;
 
 	const inputClass =
-		'bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700';
+		'bg-transparent outline-hidden placeholder:text-base-600 dark:placeholder:text-base-400';
 	const selectClass =
-		'bg-transparent pr-5 outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700';
+		'bg-transparent pr-5 outline-hidden placeholder:text-base-600 dark:placeholder:text-base-400';
 
 	$: typeLabel = {
 		openai: $i18n.t('OpenAI compatible'),
@@ -392,7 +392,7 @@
 												option.value
 											] && capabilities[option.value]
 												? 'text-base-700 dark:text-base-300'
-												: 'text-base-400 dark:text-base-600'}"
+												: 'text-base-600 dark:text-base-400'}"
 											on:click={() => {
 												capabilities = {
 													...capabilities,

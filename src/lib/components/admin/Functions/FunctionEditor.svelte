@@ -709,7 +709,7 @@ class Pipe:
 						</button>
 					{:else}
 						<input
-							class="w-32 min-w-0 flex-1 border-0 bg-transparent text-xs outline-hidden placeholder:text-base-400"
+							class="w-32 min-w-0 flex-1 border-0 bg-transparent text-xs outline-hidden placeholder:text-base-600"
 							aria-label={$i18n.t('Describe this change')}
 							placeholder={$i18n.t('Describe this change')}
 							bind:value={commitMessage}

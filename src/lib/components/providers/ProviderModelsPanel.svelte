@@ -39,6 +39,7 @@
 		PROVIDER_PURPOSES,
 		candidatePool,
 		formatVerificationSummary,
+		purposeHasModelTest,
 		purposesOf,
 		purposesOfCandidate,
 		supportsPurpose,
@@ -642,7 +643,7 @@
 									{$i18n.t('Save')}
 								</button>
 							{/if}
-							{#each purposesOf(model) as purpose}
+							{#each purposesOf(model).filter(purposeHasModelTest) as purpose}
 								<button
 									type="button"
 									class="rounded-lg border px-2 py-1 dark:border-gray-700 {model.verification?.[purpose]?.status === 'passed' ? 'text-green-700 border-green-300 dark:text-green-400 dark:border-green-800' : model.verification?.[purpose]?.status === 'failed' ? 'text-red-600 border-red-300 dark:text-red-400 dark:border-red-800' : ''}"

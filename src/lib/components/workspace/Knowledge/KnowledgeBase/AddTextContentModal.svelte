@@ -75,7 +75,7 @@
 					<div class=" flex-1 w-full h-full">
 						<textarea
 							aria-label={$i18n.t('Content')}
-							class="w-full h-full min-h-[12.5rem] bg-transparent outline-none resize-none text-base leading-relaxed placeholder:text-base-300 dark:placeholder:text-base-600"
+							class="w-full h-full min-h-[12.5rem] bg-transparent outline-none resize-none text-base leading-relaxed placeholder:text-base-600 dark:placeholder:text-base-400"
 							bind:value={content}
 							placeholder={$i18n.t('Write something...')}
 						/>

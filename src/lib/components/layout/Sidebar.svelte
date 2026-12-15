@@ -1991,7 +1991,7 @@
 											<div role="listitem">
 												{#if idx === 0 || (idx > 0 && chat.time_range !== $chats[idx - 1].time_range)}
 													<h3
-														class="w-full pl-2.5 text-xs text-base-500 dark:text-base-500 font-normal {idx ===
+														class="w-full pl-2.5 text-xs text-[color:var(--mist-muted)] font-normal {idx ===
 														0
 															? ''
 															: 'pt-4'} pb-1"

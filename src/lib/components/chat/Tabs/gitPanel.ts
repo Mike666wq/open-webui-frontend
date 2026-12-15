@@ -3,7 +3,7 @@
 export const primaryButton =
 	'bg-base-900 dark:bg-base-0 text-base-0 dark:text-base-1000 hover:bg-base-800 dark:hover:bg-base-0/90';
 export const disabledButton =
-	'bg-base-100 dark:bg-base-0/6 text-base-400 dark:text-base-600 cursor-default';
+	'bg-base-100 dark:bg-base-0/6 text-base-600 dark:text-base-400 cursor-default';
 export const secondaryButton =
 	'bg-base-100 dark:bg-base-0/6 text-base-600 dark:text-base-300 hover:bg-base-200/60 dark:hover:bg-base-0/10 disabled:text-base-400 dark:disabled:text-base-600 disabled:hover:bg-base-100 dark:disabled:hover:bg-base-0/6';
 

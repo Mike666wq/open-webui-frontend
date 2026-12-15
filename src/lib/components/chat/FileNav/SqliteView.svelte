@@ -189,7 +189,7 @@
 							>{queryError}</span
 						>
 					{:else}
-						<span class="text-[0.6rem] text-base-400 dark:text-base-600 select-none">⌘+Enter</span>
+						<span class="text-[0.6rem] text-base-600 dark:text-base-400 select-none">⌘+Enter</span>
 					{/if}
 					<button
 						class="shrink-0 px-2.5 py-0.5 text-[0.65rem] font-normal rounded hover:bg-base-200 dark:hover:bg-base-800 transition text-base-500 dark:text-base-400 hover:text-base-700 dark:hover:text-base-300"

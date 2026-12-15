@@ -56,7 +56,7 @@
 			.includes(scopeQuery.trim().toLowerCase())
 	);
 	const inputClass =
-		'w-full min-w-0 bg-transparent text-sm outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700 disabled:text-base-400 dark:disabled:text-base-600';
+		'w-full min-w-0 bg-transparent text-sm outline-hidden placeholder:text-base-600 dark:placeholder:text-base-400 disabled:text-base-400 dark:disabled:text-base-600';
 	const buttonClass =
 		'flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-base-900 px-2.5 text-xs font-normal text-base-0 transition hover:bg-base-1000 disabled:opacity-60 dark:bg-base-100 dark:text-base-900 dark:hover:bg-base-0';
 	// Keep the dynamic scope label visible to i18next-parser.
@@ -273,7 +273,7 @@
 							<div slot="label" class="break-words">
 								{$i18n.t(scopeLabels[scope] ?? scope)}
 								{#if scopeLabels[scope]}<div
-										class="mt-0.5 break-all font-mono text-[0.6875rem] text-base-400 dark:text-base-600"
+										class="mt-0.5 break-all font-mono text-[0.6875rem] text-base-600 dark:text-base-400"
 									>
 										{scope}
 									</div>{/if}
@@ -296,7 +296,7 @@
 							/>
 						</AdminSettingRow>
 					{:else}
-						<p class="py-3 text-xs text-base-400 dark:text-base-600">
+						<p class="py-3 text-xs text-base-600 dark:text-base-400">
 							{scopeQuery ? $i18n.t('No matching scopes.') : $i18n.t('No scopes requested.')}
 						</p>
 					{/each}
@@ -471,7 +471,7 @@
 					<AdminSettingSection>
 						<AdminSettingRow let:labelId label={$i18n.t('Scopes')}>
 							<div class="flex items-center gap-3 text-xs">
-								<span class="text-base-400 dark:text-base-600"
+								<span class="text-base-600 dark:text-base-400"
 									>{$i18n.t('{{COUNT}} selected', {
 										COUNT: scopes.length
 									})}</span

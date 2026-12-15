@@ -17,7 +17,7 @@
 	</div>
 
 	{#if description}
-		<p class="mt-0.5 text-[0.6875rem] text-base-400 dark:text-base-600">
+		<p class="mt-0.5 text-[0.6875rem] text-base-600 dark:text-base-400">
 			{description}
 		</p>
 	{/if}

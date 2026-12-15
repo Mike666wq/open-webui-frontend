@@ -567,7 +567,7 @@
 					</div>
 				{/if}
 				<input
-					class="min-w-0 flex-1 bg-transparent text-[0.9375rem] font-normal text-base-800 outline-hidden placeholder:text-base-400 dark:text-base-200 dark:placeholder:text-base-500"
+					class="min-w-0 flex-1 bg-transparent text-[0.9375rem] font-normal text-base-800 outline-hidden placeholder:text-base-600 dark:text-base-200 dark:placeholder:text-base-400"
 					bind:value={name}
 					readonly={!canManage}
 					aria-label={$i18n.t('Name')}
@@ -604,7 +604,7 @@
 			</div>
 			{#if showPrompt || !promptClamped}
 				<Textarea
-					className="mt-1 w-full resize-none overflow-hidden bg-transparent text-xs font-normal leading-relaxed text-base-500 outline-hidden placeholder:text-base-400 dark:text-base-400 dark:placeholder:text-base-500"
+					className="mt-1 w-full resize-none overflow-hidden bg-transparent text-xs font-normal leading-relaxed text-base-500 outline-hidden placeholder:text-base-600 dark:text-base-400 dark:placeholder:text-base-400"
 					bind:value={prompt}
 					readonly={!canEdit}
 					rows={1}

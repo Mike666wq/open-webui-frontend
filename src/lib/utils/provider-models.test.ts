@@ -3,6 +3,7 @@ import {
 	candidatePool,
 	formatVerificationSummary,
 	isAnyPurposeTested,
+	purposeHasModelTest,
 	purposesOf,
 	purposesOfCandidate,
 	supportsPurpose,
@@ -10,6 +11,14 @@ import {
 } from './provider-models';
 
 describe('provider model helpers', () => {
+	it('includes embedding as a connection purpose', () => {
+		expect(purposesOf({ upstream_id: 'e', uses: { embedding: 'openai-embedding' } })).toEqual([
+			'embedding'
+		]);
+		expect(purposeHasModelTest('embedding')).toBe(false);
+		expect(purposeHasModelTest('chat')).toBe(true);
+	});
+
 	it('lists the purposes of a curated model without exposing adapters', () => {
 		expect(
 			purposesOf({ upstream_id: 'a', uses: { chat: 'openai-chat', image: 'openai-image' } })

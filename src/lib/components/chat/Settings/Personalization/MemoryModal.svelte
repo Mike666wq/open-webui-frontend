@@ -90,7 +90,7 @@
 
 						<textarea
 							bind:value={content}
-							class="bg-transparent w-full text-sm outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700"
+							class="bg-transparent w-full text-sm outline-hidden placeholder:text-base-600 dark:placeholder:text-base-400"
 							rows="6"
 							style="resize: vertical;"
 							aria-label={$i18n.t('Memory')}
@@ -108,7 +108,7 @@
 							<input
 								id="memory-path"
 								bind:value={path}
-								class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700"
+								class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-600 dark:placeholder:text-base-400"
 								placeholder={$i18n.t('Path')}
 								autocomplete="off"
 							/>

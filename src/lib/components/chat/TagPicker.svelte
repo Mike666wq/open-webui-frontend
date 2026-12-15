@@ -105,7 +105,7 @@
 >
 	<input
 		bind:this={input}
-		class="h-7 w-full bg-transparent px-2 text-xs outline-none placeholder:text-base-400 dark:placeholder:text-base-500"
+		class="h-7 w-full bg-transparent px-2 text-xs outline-none placeholder:text-base-600 dark:placeholder:text-base-400"
 		aria-label={$i18n.t('Find or create a tag')}
 		placeholder={$i18n.t('Add tags…')}
 		maxlength="64"

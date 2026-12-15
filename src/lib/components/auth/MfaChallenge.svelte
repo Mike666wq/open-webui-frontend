@@ -128,7 +128,7 @@
 					? $i18n.t('Recovery code')
 					: $i18n.t('Authenticator code')}
 			<input
-				class="my-0.5 w-full text-[0.8125rem] leading-5 outline-hidden bg-transparent placeholder:text-base-300 dark:placeholder:text-base-600"
+				class="my-0.5 w-full text-[0.8125rem] leading-5 outline-hidden bg-transparent placeholder:text-base-600 dark:placeholder:text-base-400"
 				bind:value={code}
 				readonly={busy}
 				placeholder={challenge.next_step === 'recover'

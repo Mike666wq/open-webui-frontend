@@ -341,7 +341,7 @@
 			<input
 				bind:this={input}
 				bind:value={query}
-				class="h-8 min-w-0 flex-1 bg-transparent text-[0.8125rem] font-normal outline-hidden placeholder:text-base-400 dark:placeholder:text-base-500"
+				class="h-8 min-w-0 flex-1 bg-transparent text-[0.8125rem] font-normal outline-hidden placeholder:text-base-600 dark:placeholder:text-base-400"
 				placeholder={$i18n.t('Search workspace…')}
 				aria-label={$i18n.t('Search your workspace')}
 				role="combobox"

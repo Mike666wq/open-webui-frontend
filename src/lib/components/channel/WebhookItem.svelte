@@ -151,7 +151,7 @@
 					<input
 						id="webhook-name-{webhook.id}"
 						type="text"
-						class="w-full text-sm bg-transparent outline-none placeholder:text-base-300 dark:placeholder:text-base-700"
+						class="w-full text-sm bg-transparent outline-none placeholder:text-base-600 dark:placeholder:text-base-400"
 						bind:value={name}
 						placeholder={$i18n.t('Webhook Name')}
 					/>

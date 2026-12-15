@@ -25,7 +25,7 @@
 	const actionClass =
 		'flex size-7 shrink-0 items-center justify-center rounded-lg text-base-500 transition hover:bg-base-1000/5 hover:text-base-700 dark:text-base-400 dark:hover:bg-base-0/5 dark:hover:text-base-200';
 	const inputClass =
-		'w-full min-w-0 bg-transparent py-1 text-[0.8125rem] outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700 font-normal text-base-900 dark:text-base-100';
+		'w-full min-w-0 bg-transparent py-1 text-[0.8125rem] outline-hidden placeholder:text-base-600 dark:placeholder:text-base-400 font-normal text-base-900 dark:text-base-100';
 
 	const keyFor = (label: string, items: object) => {
 		let base = label
@@ -177,7 +177,7 @@
 				>
 					<span class="truncate">{control.label}</span>
 					<span class="flex min-w-0 items-center gap-3 text-xs">
-						<span class="truncate text-base-400 dark:text-base-600"
+						<span class="truncate text-base-600 dark:text-base-400"
 							>{$i18n.t('Default option')}: {control.options[control.default ?? '']?.label ??
 								$i18n.t('None')}</span
 						>

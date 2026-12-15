@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { connectionAccess, groupConnectionModels, purposesForModel } from './model-uses';
 
 describe('provider models by purpose', () => {
-	it('groups all four purposes, counts each connection and leaves unassigned models uncategorized', () => {
+	it('groups all five purposes, counts each connection and leaves unassigned models uncategorized', () => {
 		const groups = groupConnectionModels([
 			{
 				id: 'one', name: 'One', models: [
@@ -15,7 +15,7 @@ describe('provider models by purpose', () => {
 			{ id: 'two', name: 'Two', models: [{ upstream_id: 'chat', uses: { chat: 'chat' } }] }
 		]);
 		expect(groups.map(({ purpose, connections }) => [purpose, connections.map(({ models }) => models.length)])).toEqual([
-			['chat', [1, 1]], ['transcription', [1]], ['speech', [1]], ['image', [1]], ['uncategorized', [1]]
+			['chat', [1, 1]], ['embedding', []], ['transcription', [1]], ['speech', [1]], ['image', [1]], ['uncategorized', [1]]
 		]);
 		expect(purposesForModel({ upstream_id: 'unknown' })).toEqual(['uncategorized']);
 	});

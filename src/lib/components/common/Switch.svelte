@@ -29,7 +29,7 @@
 >
 	<div class="flex items-center gap-1.5">
 		{#if inherited}
-			<span class="text-[0.6875rem] text-base-400 dark:text-base-600">{$i18n.t('Default')}</span>
+			<span class="text-[0.6875rem] text-base-600 dark:text-base-400">{$i18n.t('Default')}</span>
 		{/if}
 
 		<Switch.Root

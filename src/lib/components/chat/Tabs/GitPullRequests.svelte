@@ -324,7 +324,7 @@
 			class="flex min-w-0 items-center gap-1.5 h-7 pl-2.5 pr-1 shrink-0 border-b border-base-100/50 dark:border-base-0/2"
 		>
 			<Icon name="search" size={12} class="shrink-0 text-base-300 dark:text-base-600" /><input
-				class="min-w-0 flex-1 bg-transparent text-[0.6875rem] text-base-700 dark:text-base-300 placeholder:text-base-400 dark:placeholder:text-base-600 outline-none"
+				class="min-w-0 flex-1 bg-transparent text-[0.6875rem] text-base-700 dark:text-base-300 placeholder:text-base-600 dark:placeholder:text-base-400 outline-none"
 				aria-label={$i18n.t('Search pull requests')}
 				placeholder={$i18n.t('Search pull requests')}
 				bind:value={search}
@@ -381,12 +381,12 @@
 								class="w-1.5 h-1.5 rounded-full shrink-0 {outcomeTone[checks.outcome]}"
 								title={checksTitle(checks)}
 							></span>{/if}</span
-					><span class="w-full truncate text-[0.625rem] font-mono text-base-400 dark:text-base-600"
+					><span class="w-full truncate text-[0.625rem] font-mono text-base-600 dark:text-base-400"
 						>{rowDetails(pr)}</span
 					></button
 				>{/each}
 			{#if !filtered.length}<div
-					class="flex h-full items-center justify-center p-3 text-center text-[0.6875rem] text-base-400 dark:text-base-600"
+					class="flex h-full items-center justify-center p-3 text-center text-[0.6875rem] text-base-600 dark:text-base-400"
 				>
 					{$i18n.t(
 						listLoading ? 'Loading...' : search.trim() ? 'No results found' : 'No pull requests'
@@ -402,7 +402,7 @@
 	>
 		{#if showingDetail}
 			<div
-				class="flex items-center gap-2 px-2 h-6 shrink-0 border-b border-base-100/50 dark:border-base-0/2 text-[0.625rem] font-mono text-base-400 dark:text-base-600"
+				class="flex items-center gap-2 px-2 h-6 shrink-0 border-b border-base-100/50 dark:border-base-0/2 text-[0.625rem] font-mono text-base-600 dark:text-base-400"
 			>
 				<button
 					class="@min-[560px]:hidden"
@@ -478,30 +478,30 @@
 			>
 				<div class="min-h-0 flex-1 overflow-y-auto scrollbar-hidden px-2">
 					<input
-						class="w-full h-7 px-1 bg-transparent text-[0.6875rem] text-base-900 dark:text-base-0 placeholder:text-base-400 dark:placeholder:text-base-600 outline-none"
+						class="w-full h-7 px-1 bg-transparent text-[0.6875rem] text-base-900 dark:text-base-0 placeholder:text-base-600 dark:placeholder:text-base-400 outline-none"
 						aria-label={$i18n.t('Pull request title')}
 						placeholder={$i18n.t('Title')}
 						bind:value={title}
 						required
 					/>
 					<textarea
-						class="block w-full px-1 py-1 bg-transparent text-[0.6875rem] text-base-900 dark:text-base-0 placeholder:text-base-400 dark:placeholder:text-base-600 outline-none resize-none border-t border-base-100/50 dark:border-base-0/2"
+						class="block w-full px-1 py-1 bg-transparent text-[0.6875rem] text-base-900 dark:text-base-0 placeholder:text-base-600 dark:placeholder:text-base-400 outline-none resize-none border-t border-base-100/50 dark:border-base-0/2"
 						aria-label={$i18n.t('Pull request description')}
 						placeholder={$i18n.t('Description')}
 						rows="6"
 						bind:value={body}
 					></textarea>
 					{#if creating}<div
-							class="flex min-w-0 items-center gap-1.5 h-7 px-1 border-t border-base-100/50 dark:border-base-0/2 text-base-400 dark:text-base-600"
+							class="flex min-w-0 items-center gap-1.5 h-7 px-1 border-t border-base-100/50 dark:border-base-0/2 text-base-600 dark:text-base-400"
 						>
 							<Icon name="git-branch" size={12} class="shrink-0" /><input
-								class="min-w-0 flex-1 bg-transparent font-mono text-[0.625rem] text-base-700 dark:text-base-300 placeholder:text-base-400 dark:placeholder:text-base-600 outline-none"
+								class="min-w-0 flex-1 bg-transparent font-mono text-[0.625rem] text-base-700 dark:text-base-300 placeholder:text-base-600 dark:placeholder:text-base-400 outline-none"
 								aria-label={$i18n.t('Base branch')}
 								placeholder={$i18n.t('Base branch')}
 								bind:value={base}
 								required
 							/><span class="shrink-0 font-mono text-[0.625rem]">←</span><input
-								class="min-w-0 flex-1 bg-transparent font-mono text-[0.625rem] text-base-700 dark:text-base-300 placeholder:text-base-400 dark:placeholder:text-base-600 outline-none"
+								class="min-w-0 flex-1 bg-transparent font-mono text-[0.625rem] text-base-700 dark:text-base-300 placeholder:text-base-600 dark:placeholder:text-base-400 outline-none"
 								aria-label={$i18n.t('Head branch')}
 								placeholder={$i18n.t('Head branch')}
 								bind:value={head}
@@ -558,13 +558,13 @@
 					>{/each}
 			</div>
 			{#if loading}<div
-					class="flex flex-1 items-center justify-center p-3 text-center text-[0.6875rem] text-base-400 dark:text-base-600"
+					class="flex flex-1 items-center justify-center p-3 text-center text-[0.6875rem] text-base-600 dark:text-base-400"
 				>
 					{$i18n.t('Loading...')}
 				</div>
 			{:else if view === 'code'}<div class="min-h-0 flex-1 overflow-auto scrollbar-hidden">
 					{#if diff}<GitDiff code={diff} {mode} {hideWhitespace} />{:else}<div
-							class="flex h-full items-center justify-center p-3 text-center text-base-400 dark:text-base-600"
+							class="flex h-full items-center justify-center p-3 text-center text-base-600 dark:text-base-400"
 						>
 							{$i18n.t('No text changes')}
 						</div>{/if}
@@ -572,31 +572,31 @@
 			{:else if view === 'summary'}
 				<div class="min-h-0 flex-1 overflow-y-auto scrollbar-hidden px-2.5 py-2">
 					<dl class="grid grid-cols-[5rem_minmax(0,1fr)] gap-x-3 gap-y-1">
-						<dt class="text-base-400 dark:text-base-600">{$i18n.t('Author')}</dt>
+						<dt class="text-base-600 dark:text-base-400">{$i18n.t('Author')}</dt>
 						<dd class="truncate text-base-700 dark:text-base-300">
 							{selected.author?.login ?? $i18n.t('Unknown')}
 						</dd>
-						<dt class="text-base-400 dark:text-base-600">{$i18n.t('Branch')}</dt>
+						<dt class="text-base-600 dark:text-base-400">{$i18n.t('Branch')}</dt>
 						<dd class="truncate font-mono text-[0.625rem] text-base-700 dark:text-base-300">
 							{selected.baseRefName} ← {selected.headRefName}
 						</dd>
-						<dt class="text-base-400 dark:text-base-600">{$i18n.t('Status')}</dt>
+						<dt class="text-base-600 dark:text-base-400">{$i18n.t('Status')}</dt>
 						<dd class="truncate text-base-700 dark:text-base-300">
 							{selected.isDraft ? $i18n.t('Draft') : label(selected.state)}{selected.reviewDecision
 								? ` · ${label(selected.reviewDecision)}`
 								: ''}
 						</dd>
-						<dt class="text-base-400 dark:text-base-600">{$i18n.t('Reviewers')}</dt>
+						<dt class="text-base-600 dark:text-base-400">{$i18n.t('Reviewers')}</dt>
 						<dd class="truncate text-base-700 dark:text-base-300">
 							{people(selected.reviewRequests)}
 						</dd>
-						<dt class="text-base-400 dark:text-base-600">{$i18n.t('Assignees')}</dt>
+						<dt class="text-base-600 dark:text-base-400">{$i18n.t('Assignees')}</dt>
 						<dd class="truncate text-base-700 dark:text-base-300">{people(selected.assignees)}</dd>
-						<dt class="text-base-400 dark:text-base-600">{$i18n.t('Labels')}</dt>
+						<dt class="text-base-600 dark:text-base-400">{$i18n.t('Labels')}</dt>
 						<dd class="truncate text-base-700 dark:text-base-300">
 							{selected.labels?.map((item) => item.name).join(', ') || $i18n.t('None')}
 						</dd>
-						{#if selected.state === 'OPEN'}<dt class="text-base-400 dark:text-base-600">
+						{#if selected.state === 'OPEN'}<dt class="text-base-600 dark:text-base-400">
 								{$i18n.t('Merge')}
 							</dt>
 							<dd class="truncate text-base-700 dark:text-base-300">
@@ -604,7 +604,7 @@
 							</dd>{/if}
 					</dl>
 					<div
-						class="mt-3 pb-1 text-[0.625rem] leading-none uppercase text-base-400 dark:text-base-600"
+						class="mt-3 pb-1 text-[0.625rem] leading-none uppercase text-base-600 dark:text-base-400"
 					>
 						{$i18n.t('Description')}
 					</div>
@@ -618,7 +618,7 @@
 								allowEmbeds={false}
 								editCodeBlock={false}
 							/>
-						</div>{:else}<div class="text-xs text-base-400 dark:text-base-600">
+						</div>{:else}<div class="text-xs text-base-600 dark:text-base-400">
 							{$i18n.t('No description')}
 						</div>{/if}
 				</div>
@@ -696,13 +696,13 @@
 									on:click={() => selected && sendToChat(checkPrompt($i18n.t, selected, check))}
 									><Icon name="chat-plus" size={11} />{$i18n.t('Fix')}</button
 								>{/if}<span
-								class="shrink-0 font-mono text-[0.625rem] text-base-400 dark:text-base-600"
+								class="shrink-0 font-mono text-[0.625rem] text-base-600 dark:text-base-400"
 								>{checkResult(check)}</span
 							>
 						</div>
 					{/each}
 					{#if !selected.statusCheckRollup?.length}<div
-							class="flex h-full items-center justify-center p-3 text-center text-[0.6875rem] text-base-400 dark:text-base-600"
+							class="flex h-full items-center justify-center p-3 text-center text-[0.6875rem] text-base-600 dark:text-base-400"
 						>
 							{$i18n.t('No checks')}
 						</div>{/if}
@@ -719,7 +719,7 @@
 						>
 							<div class="flex min-w-0 items-center gap-1.5 h-5">
 								<span
-									class="min-w-0 flex-1 truncate font-mono text-[0.625rem] text-base-400 dark:text-base-600"
+									class="min-w-0 flex-1 truncate font-mono text-[0.625rem] text-base-600 dark:text-base-400"
 									>{item.author?.login ?? $i18n.t('Unknown')}{item.state
 										? ` · ${label(item.state)}`
 										: ''}{item.path ? ` · ${noteLocation(item)}` : ''}</span
@@ -742,7 +742,7 @@
 								</div>{/if}
 						</div>{/each}
 					{#if !activity.length}<div
-							class="flex h-full items-center justify-center p-3 text-center text-[0.6875rem] text-base-400 dark:text-base-600"
+							class="flex h-full items-center justify-center p-3 text-center text-[0.6875rem] text-base-600 dark:text-base-400"
 						>
 							{$i18n.t('No activity')}
 						</div>{/if}
@@ -752,7 +752,7 @@
 					on:submit|preventDefault={() => mutate('comment')}
 				>
 					<textarea
-						class="block w-full px-1 py-1.5 bg-transparent text-[0.6875rem] text-base-900 dark:text-base-0 placeholder:text-base-400 dark:placeholder:text-base-600 outline-none resize-none"
+						class="block w-full px-1 py-1.5 bg-transparent text-[0.6875rem] text-base-900 dark:text-base-0 placeholder:text-base-600 dark:placeholder:text-base-400 outline-none resize-none"
 						aria-label={$i18n.t('Comment')}
 						placeholder={$i18n.t('Leave a comment')}
 						rows="2"
@@ -781,7 +781,7 @@
 				</form>
 			{/if}
 		{:else}<div
-				class="flex h-full items-center justify-center p-3 text-center text-[0.6875rem] text-base-400 dark:text-base-600"
+				class="flex h-full items-center justify-center p-3 text-center text-[0.6875rem] text-base-600 dark:text-base-400"
 			>
 				{$i18n.t('Select a pull request')}
 			</div>{/if}

@@ -77,9 +77,9 @@
 	let showDeleteConfirmDialog = false;
 
 	const inputClass =
-		'bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700';
+		'bg-transparent outline-hidden placeholder:text-base-600 dark:placeholder:text-base-400';
 	const selectClass =
-		'bg-transparent pr-5 outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700';
+		'bg-transparent pr-5 outline-hidden placeholder:text-base-600 dark:placeholder:text-base-400';
 	const oauthAuthTypes = ['oauth_2.1', 'oauth_2.1_static'];
 	$: verifyLabel = oauthAuthTypes.includes(auth_type)
 		? $i18n.t('Check OAuth Discovery')

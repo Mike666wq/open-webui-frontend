@@ -1384,7 +1384,7 @@
 						<Icon name="search" size={13} />
 						<input
 							bind:this={searchInput}
-							class="min-w-0 flex-1 bg-transparent text-[0.8125rem] text-base-800 outline-none placeholder:text-base-400 dark:text-base-100 dark:placeholder:text-base-500"
+							class="min-w-0 flex-1 bg-transparent text-[0.8125rem] text-base-800 outline-none placeholder:text-base-600 dark:text-base-100 dark:placeholder:text-base-400"
 							aria-label={$i18n.t('Search this folder')}
 							title={$i18n.t('Search conversation titles and messages')}
 							placeholder={$i18n.t('Search…')}
@@ -1475,7 +1475,7 @@
 											class="shrink-0 text-base-400 dark:text-base-500"
 										/>
 										<input
-											class="min-w-0 flex-1 bg-transparent text-[0.8125rem] outline-none placeholder:text-base-400 dark:placeholder:text-base-500"
+											class="min-w-0 flex-1 bg-transparent text-[0.8125rem] outline-none placeholder:text-base-600 dark:placeholder:text-base-400"
 											aria-label={item.id === 'users'
 												? $i18n.t('Find users')
 												: $i18n.t('Find tags')}

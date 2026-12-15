@@ -397,12 +397,12 @@
 										{locale}
 										field="name"
 										placeholder={$i18n.t('Model Name')}
-										className="w-full bg-transparent text-sm text-base-900 outline-hidden placeholder:text-base-300 dark:text-base-0 dark:placeholder:text-base-700"
+										className="w-full bg-transparent text-sm text-base-900 outline-hidden placeholder:text-base-600 dark:text-base-0 dark:placeholder:text-base-400"
 										required
 									/>
 								</div>
 								<input
-									class="block w-full bg-transparent py-0.5 text-xs text-base-500 outline-hidden placeholder:text-base-300 dark:text-base-500 dark:placeholder:text-base-700"
+									class="block w-full bg-transparent py-0.5 text-xs text-base-500 outline-hidden placeholder:text-base-600 dark:text-base-500 dark:placeholder:text-base-400"
 									type="text"
 									bind:value={id}
 									placeholder={$i18n.t('Model ID')}
@@ -460,7 +460,7 @@
 												</select>
 											</div>
 											<input
-												class="w-full min-w-0 text-xs bg-transparent placeholder:text-base-300 dark:placeholder:text-base-700 outline-hidden font-mono"
+												class="w-full min-w-0 text-xs bg-transparent placeholder:text-base-600 dark:placeholder:text-base-400 outline-hidden font-mono"
 												type="text"
 												bind:value={route.pattern}
 												placeholder={$i18n.t('Regular expression')}
@@ -535,7 +535,7 @@
 												</select>
 											</div>
 											<input
-												class="w-full min-w-0 text-xs bg-transparent placeholder:text-base-300 dark:placeholder:text-base-700 outline-hidden"
+												class="w-full min-w-0 text-xs bg-transparent placeholder:text-base-600 dark:placeholder:text-base-400 outline-hidden"
 												type="text"
 												bind:value={route.condition}
 												placeholder={$i18n.t(
@@ -666,7 +666,7 @@
 								>
 									<div class="flex flex-col w-full gap-1.5">
 										<input
-											class="w-full min-w-0 text-xs bg-transparent placeholder:text-base-300 dark:placeholder:text-base-700 outline-hidden"
+											class="w-full min-w-0 text-xs bg-transparent placeholder:text-base-600 dark:placeholder:text-base-400 outline-hidden"
 											type="text"
 											bind:value={decisions.api_base_url}
 											placeholder={$i18n.t('settings.admin.models.routerModels.decisionsUrl.label')}
@@ -681,7 +681,7 @@
 										/>
 										<div class="flex gap-2">
 											<input
-												class="w-full min-w-0 text-xs bg-transparent placeholder:text-base-300 dark:placeholder:text-base-700 outline-hidden"
+												class="w-full min-w-0 text-xs bg-transparent placeholder:text-base-600 dark:placeholder:text-base-400 outline-hidden"
 												type="text"
 												bind:value={decisions.model}
 												placeholder={$i18n.t(
@@ -706,7 +706,7 @@
 										</div>
 										<Textarea
 											bind:value={decisions.prompt}
-											className="w-full bg-transparent text-xs outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700"
+											className="w-full bg-transparent text-xs outline-hidden placeholder:text-base-600 dark:placeholder:text-base-400"
 											placeholder={$i18n.t(
 												'Leave empty to use the default prompt, or enter a custom prompt'
 											)}
@@ -718,7 +718,7 @@
 							{/if}
 						</div>
 
-						<div class="mt-3 text-[0.6875rem] text-base-400 dark:text-base-600">
+						<div class="mt-3 text-[0.6875rem] text-base-600 dark:text-base-400">
 							{$i18n.t('People also need access to the models this router model uses.')}
 						</div>
 					</div>

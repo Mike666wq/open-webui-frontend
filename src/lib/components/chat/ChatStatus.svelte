@@ -101,7 +101,7 @@
 			{/if}
 			<span dir="auto" class="truncate">{child.title}</span>
 		</button>
-		<span class="shrink-0 tabular-nums text-base-400 dark:text-base-600">
+		<span class="shrink-0 tabular-nums text-base-600 dark:text-base-400">
 			{child.due_at
 				? new Date(child.due_at * 1000).toLocaleTimeString([], { timeStyle: 'short' })
 				: formatElapsedShort(child.created_at)}

@@ -219,7 +219,7 @@
 			class="flex min-w-0 items-center gap-1.5 h-7 pl-2.5 pr-1 shrink-0 border-b border-base-100/50 dark:border-base-0/2"
 		>
 			<Icon name="search" size={12} class="shrink-0 text-base-300 dark:text-base-600" /><input
-				class="min-w-0 flex-1 bg-transparent text-[0.6875rem] text-base-700 dark:text-base-300 placeholder:text-base-400 dark:placeholder:text-base-600 outline-none"
+				class="min-w-0 flex-1 bg-transparent text-[0.6875rem] text-base-700 dark:text-base-300 placeholder:text-base-600 dark:placeholder:text-base-400 outline-none"
 				aria-label={$i18n.t('Search issues')}
 				placeholder={$i18n.t('Search issues')}
 				bind:value={search}
@@ -270,14 +270,14 @@
 					on:click={() => select(issue)}
 					><span class="w-full truncate text-xs text-base-800 dark:text-base-200"
 						>{issue.title}</span
-					><span class="w-full truncate text-[0.625rem] font-mono text-base-400 dark:text-base-600"
+					><span class="w-full truncate text-[0.625rem] font-mono text-base-600 dark:text-base-400"
 						>#{issue.number}{issue.author?.login ? ` · ${issue.author.login}` : ''}{issue.updatedAt
 							? ` · ${relativeTime(issue.updatedAt)}`
 							: ''}{issue.state !== 'OPEN' ? ` · ${status(issue)}` : ''}</span
 					></button
 				>{/each}
 			{#if !filtered.length}<div
-					class="flex h-full items-center justify-center p-3 text-center text-[0.6875rem] text-base-400 dark:text-base-600"
+					class="flex h-full items-center justify-center p-3 text-center text-[0.6875rem] text-base-600 dark:text-base-400"
 				>
 					{$i18n.t(listLoading ? 'Loading...' : search.trim() ? 'No results found' : 'No issues')}
 				</div>{/if}
@@ -291,7 +291,7 @@
 	>
 		{#if showingDetail}
 			<div
-				class="flex items-center gap-2 px-2 h-6 shrink-0 border-b border-base-100/50 dark:border-base-0/2 text-[0.625rem] font-mono text-base-400 dark:text-base-600"
+				class="flex items-center gap-2 px-2 h-6 shrink-0 border-b border-base-100/50 dark:border-base-0/2 text-[0.625rem] font-mono text-base-600 dark:text-base-400"
 			>
 				<button class="@min-[560px]:hidden" aria-label={$i18n.t('Back to issues')} on:click={back}
 					><Icon name="chevron-left" size={12} /></button
@@ -353,14 +353,14 @@
 			>
 				<div class="min-h-0 flex-1 overflow-y-auto scrollbar-hidden px-2">
 					<input
-						class="w-full h-7 px-1 bg-transparent text-[0.6875rem] text-base-900 dark:text-base-0 placeholder:text-base-400 dark:placeholder:text-base-600 outline-none"
+						class="w-full h-7 px-1 bg-transparent text-[0.6875rem] text-base-900 dark:text-base-0 placeholder:text-base-600 dark:placeholder:text-base-400 outline-none"
 						aria-label={$i18n.t('Issue title')}
 						placeholder={$i18n.t('Title')}
 						bind:value={title}
 						required
 					/>
 					<textarea
-						class="block w-full px-1 py-1 bg-transparent text-[0.6875rem] text-base-900 dark:text-base-0 placeholder:text-base-400 dark:placeholder:text-base-600 outline-none resize-none border-t border-base-100/50 dark:border-base-0/2"
+						class="block w-full px-1 py-1 bg-transparent text-[0.6875rem] text-base-900 dark:text-base-0 placeholder:text-base-600 dark:placeholder:text-base-400 outline-none resize-none border-t border-base-100/50 dark:border-base-0/2"
 						aria-label={$i18n.t('Issue description')}
 						placeholder={$i18n.t('Description')}
 						rows="8"
@@ -386,7 +386,7 @@
 			</form>
 		{:else if selected}
 			{#if loading}<div
-					class="flex flex-1 items-center justify-center p-3 text-center text-[0.6875rem] text-base-400 dark:text-base-600"
+					class="flex flex-1 items-center justify-center p-3 text-center text-[0.6875rem] text-base-600 dark:text-base-400"
 				>
 					{$i18n.t('Loading...')}
 				</div>
@@ -394,21 +394,21 @@
 				<div class="min-h-0 flex-1 overflow-y-auto scrollbar-hidden">
 					<div class="px-2.5 py-2">
 						<dl class="grid grid-cols-[5rem_minmax(0,1fr)] gap-x-3 gap-y-1">
-							<dt class="text-base-400 dark:text-base-600">{$i18n.t('Author')}</dt>
+							<dt class="text-base-600 dark:text-base-400">{$i18n.t('Author')}</dt>
 							<dd class="truncate text-base-700 dark:text-base-300">
 								{selected.author?.login ?? $i18n.t('Unknown')}
 							</dd>
-							<dt class="text-base-400 dark:text-base-600">{$i18n.t('Status')}</dt>
+							<dt class="text-base-600 dark:text-base-400">{$i18n.t('Status')}</dt>
 							<dd class="truncate text-base-700 dark:text-base-300">{status(selected)}</dd>
-							<dt class="text-base-400 dark:text-base-600">{$i18n.t('Assignees')}</dt>
+							<dt class="text-base-600 dark:text-base-400">{$i18n.t('Assignees')}</dt>
 							<dd class="truncate text-base-700 dark:text-base-300">
 								{people(selected.assignees)}
 							</dd>
-							<dt class="text-base-400 dark:text-base-600">{$i18n.t('Labels')}</dt>
+							<dt class="text-base-600 dark:text-base-400">{$i18n.t('Labels')}</dt>
 							<dd class="truncate text-base-700 dark:text-base-300">
 								{selected.labels?.map((item) => item.name).join(', ') || $i18n.t('None')}
 							</dd>
-							{#if selected.createdAt}<dt class="text-base-400 dark:text-base-600">
+							{#if selected.createdAt}<dt class="text-base-600 dark:text-base-400">
 									{$i18n.t('Opened')}
 								</dt>
 								<dd class="truncate font-mono text-[0.625rem] text-base-700 dark:text-base-300">
@@ -416,7 +416,7 @@
 								</dd>{/if}
 						</dl>
 						<div
-							class="mt-3 pb-1 text-[0.625rem] leading-none uppercase text-base-400 dark:text-base-600"
+							class="mt-3 pb-1 text-[0.625rem] leading-none uppercase text-base-600 dark:text-base-400"
 						>
 							{$i18n.t('Description')}
 						</div>
@@ -430,12 +430,12 @@
 									allowEmbeds={false}
 									editCodeBlock={false}
 								/>
-							</div>{:else}<div class="text-xs text-base-400 dark:text-base-600">
+							</div>{:else}<div class="text-xs text-base-600 dark:text-base-400">
 								{$i18n.t('No description')}
 							</div>{/if}
 					</div>
 					{#if selected.comments?.length}<div
-							class="px-2.5 pt-2 pb-1 border-t border-base-100/50 dark:border-base-0/2 text-[0.625rem] leading-none uppercase text-base-400 dark:text-base-600"
+							class="px-2.5 pt-2 pb-1 border-t border-base-100/50 dark:border-base-0/2 text-[0.625rem] leading-none uppercase text-base-600 dark:text-base-400"
 						>
 							{$i18n.t('Comments')}
 						</div>
@@ -444,7 +444,7 @@
 							>
 								<div class="flex min-w-0 items-center gap-1.5 h-5">
 									<span
-										class="min-w-0 flex-1 truncate font-mono text-[0.625rem] text-base-400 dark:text-base-600"
+										class="min-w-0 flex-1 truncate font-mono text-[0.625rem] text-base-600 dark:text-base-400"
 										>{item.author?.login ?? $i18n.t('Unknown')}{item.createdAt
 											? ` · ${relativeTime(item.createdAt)}`
 											: ''}</span
@@ -472,7 +472,7 @@
 					on:submit|preventDefault={() => mutate('comment')}
 				>
 					<textarea
-						class="block w-full px-1 py-1.5 bg-transparent text-[0.6875rem] text-base-900 dark:text-base-0 placeholder:text-base-400 dark:placeholder:text-base-600 outline-none resize-none"
+						class="block w-full px-1 py-1.5 bg-transparent text-[0.6875rem] text-base-900 dark:text-base-0 placeholder:text-base-600 dark:placeholder:text-base-400 outline-none resize-none"
 						aria-label={$i18n.t('Comment')}
 						placeholder={$i18n.t('Leave a comment')}
 						rows="2"
@@ -506,7 +506,7 @@
 				</form>
 			{/if}
 		{:else}<div
-				class="flex h-full items-center justify-center p-3 text-center text-[0.6875rem] text-base-400 dark:text-base-600"
+				class="flex h-full items-center justify-center p-3 text-center text-[0.6875rem] text-base-600 dark:text-base-400"
 			>
 				{$i18n.t('Select an issue')}
 			</div>{/if}

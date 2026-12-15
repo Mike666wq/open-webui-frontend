@@ -296,9 +296,9 @@
 		return model.id;
 	};
 	const inputClass =
-		'w-full h-7 rounded-lg border border-base-100/50 bg-base-50/40 px-2 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-300 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-700 dark:focus:border-blue-500';
+		'w-full h-7 rounded-lg border border-base-100/50 bg-base-50/40 px-2 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-600 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-400 dark:focus:border-blue-500';
 	const textareaClass =
-		'w-full rounded-lg border border-base-100/50 bg-base-50/40 px-2 py-1.5 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-300 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-700 dark:focus:border-blue-500';
+		'w-full rounded-lg border border-base-100/50 bg-base-50/40 px-2 py-1.5 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-600 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-400 dark:focus:border-blue-500';
 
 	const init = async () => {
 		try {
@@ -368,7 +368,7 @@
 						<div class="text-xs text-base-600 dark:text-base-400">
 							{$i18n.t('settings.admin.interface.taskModel.label')}
 						</div>
-						<div class="mt-1.5 text-[0.6875rem] text-base-400 dark:text-base-600">
+						<div class="mt-1.5 text-[0.6875rem] text-base-600 dark:text-base-400">
 							{$i18n.t('settings.admin.interface.taskModel.description')}
 						</div>
 					</div>
@@ -434,7 +434,7 @@
 							<span class="text-xs text-base-600 dark:text-base-400">
 								{$i18n.t('settings.admin.interface.taskModelParameters.label')}
 							</span>
-							<span class="text-[0.6875rem] text-base-400 dark:text-base-600">
+							<span class="text-[0.6875rem] text-base-600 dark:text-base-400">
 								{showTaskParameters ? $i18n.t('Close') : $i18n.t('Configure')}
 							</span>
 						</button>
@@ -546,7 +546,7 @@
 								'Leave empty to use the default prompt, or enter a custom prompt'
 							)}
 						/>
-						<div class="mt-1 text-[0.6875rem] text-base-400 dark:text-base-600">
+						<div class="mt-1 text-[0.6875rem] text-base-600 dark:text-base-400">
 							{$i18n.t('settings.admin.interface.availableVariables.label')}:
 							<code>{'{{PREVIOUS_SUMMARY}}'}</code>,
 							<code>{'{{COMPACTED_MESSAGES}}'}</code>,

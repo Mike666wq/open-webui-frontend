@@ -84,7 +84,7 @@
 		<div class="flex-1">
 			<input
 				id="group-name"
-				class="w-full text-sm bg-transparent placeholder:text-base-300 dark:placeholder:text-base-700 outline-hidden"
+				class="w-full text-sm bg-transparent placeholder:text-base-600 dark:placeholder:text-base-400 outline-hidden"
 				type="text"
 				bind:value={name}
 				placeholder={$i18n.t('Group Name')}
@@ -233,7 +233,7 @@
 				<div class="text-base-500">#</div>
 
 				<input
-					class="w-full text-sm bg-transparent placeholder:text-base-300 dark:placeholder:text-base-700 outline-hidden"
+					class="w-full text-sm bg-transparent placeholder:text-base-600 dark:placeholder:text-base-400 outline-hidden"
 					type="text"
 					bind:value={color}
 					placeholder={$i18n.t('Hex Color')}
@@ -249,7 +249,7 @@
 
 	<div class="flex-1">
 		<Textarea
-			className="w-full text-sm bg-transparent placeholder:text-base-300 dark:placeholder:text-base-700 outline-hidden resize-none"
+			className="w-full text-sm bg-transparent placeholder:text-base-600 dark:placeholder:text-base-400 outline-hidden resize-none"
 			rows={4}
 			bind:value={description}
 			placeholder={$i18n.t('Group Description')}

@@ -224,7 +224,7 @@
 				on:click={() => select(activeId)}
 				class="flex h-full min-w-0 flex-1 items-center gap-1.5 pl-3 pr-2 text-left hover:text-base-900 dark:hover:text-base-100"
 			>
-				<Icon name="terminal" size={12} class="text-base-400 dark:text-base-600" />
+				<Icon name="terminal" size={12} class="text-base-600 dark:text-base-400" />
 				<span>{$i18n.t('Sessions')}</span>
 				{#if running}<span class="tabular-nums text-base-400">{running}</span>{/if}
 			</button>

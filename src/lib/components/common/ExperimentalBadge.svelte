@@ -16,7 +16,7 @@
 </script>
 
 <Tooltip {content} className="inline-flex">
-	<span class="text-[0.625rem] font-normal uppercase leading-none text-base-400 dark:text-base-600">
+	<span class="text-[0.625rem] font-normal uppercase leading-none text-base-600 dark:text-base-400">
 		{label}
 	</span>
 </Tooltip>

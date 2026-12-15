@@ -18,10 +18,16 @@ import {
 export type ServicePhase = 'online' | 'starting' | 'offline' | 'unknown';
 
 export type ServiceDraft = {
-	base_url: string;
-	api_key: string;
-	model: string;
+	mcp_model: string;
 	idle_seconds: string;
+	auto_start: boolean;
+};
+
+export type ServiceProviderInfo = {
+	mode: 'provider' | 'legacy' | 'unassigned';
+	connectionName: string;
+	model: string;
+	url: string;
 };
 
 export type ServiceDispatchView = {
@@ -67,23 +73,64 @@ export function formatIdle(seconds: number | null | undefined): string | null {
 
 export function toServiceDraft(service: ServiceConfig): ServiceDraft {
 	return {
-		base_url: service.base_url,
-		api_key: '',
-		model: service.model,
-		idle_seconds: String(service.idle_seconds ?? 0)
+		mcp_model: service.mcp_model ?? '',
+		idle_seconds: String(service.idle_seconds ?? 0),
+		auto_start: service.auto_start !== false
 	};
 }
 
 export function buildServiceUpdate(draft: ServiceDraft): ServiceConfigUpdate {
 	const update: ServiceConfigUpdate = {
-		base_url: draft.base_url.trim(),
-		model: draft.model.trim()
+		mcp_model: draft.mcp_model.trim(),
+		auto_start: Boolean(draft.auto_start)
 	};
-	const key = draft.api_key.trim();
-	if (key) update.api_key = key;
 	const idle = Number(draft.idle_seconds);
 	if (draft.idle_seconds.trim() !== '' && Number.isFinite(idle)) update.idle_seconds = Math.trunc(idle);
 	return update;
+}
+
+/**
+ * Resolve the read-only provider line of a service card.
+ *
+ * The backend contract is `provided_by: { mode, connection_name, model }`.
+ * Older responses are normalised too so a stale backend still shows its
+ * legacy endpoint instead of nothing.
+ */
+export function serviceProvider(service: ServiceConfig): ServiceProviderInfo {
+	const raw = (service.provided_by ?? service.provider) as any;
+	let mode = '';
+	let connectionName = '';
+	let model = '';
+	if (typeof raw === 'string') {
+		connectionName = raw;
+		model = service.model ?? '';
+		mode = connectionName ? 'provider' : '';
+	} else if (raw && typeof raw === 'object') {
+		mode = typeof raw.mode === 'string' ? raw.mode : '';
+		connectionName =
+			raw.connection_name ?? raw.name ?? raw.connection_label ?? raw.connection ?? raw.connection?.name ?? '';
+		model = raw.upstream_model ?? raw.model ?? raw.model_id ?? raw.model_name ?? '';
+		if (!mode && connectionName) mode = 'provider';
+	}
+	if (!mode && typeof service.mode === 'string') mode = service.mode;
+	if (!mode && service.provider_connection_name) {
+		mode = 'provider';
+		connectionName = service.provider_connection_name;
+		model = service.provider_model ?? model;
+	}
+	const url = service.base_url ?? '';
+	if (mode === 'legacy') {
+		return { mode: 'legacy', connectionName: '', model: model || service.model || '', url };
+	}
+	if (connectionName || mode === 'provider') {
+		return {
+			mode: 'provider',
+			connectionName,
+			model: model || service.model || '',
+			url
+		};
+	}
+	return { mode: 'unassigned', connectionName: '', model: service.model ?? '', url };
 }
 
 export function createServiceDispatchMonitor() {

@@ -162,17 +162,17 @@
 				/>
 			</div>
 		</UserSettingRow>
-		<p class="mt-1.5 text-[0.6875rem] text-base-400 dark:text-base-600">
+		<p class="mt-1.5 text-[0.6875rem] text-base-600 dark:text-base-400">
 			{$i18n.t('settings.personal.shortcuts.enableKeyboardShortcuts.description')}
 		</p>
 	</div>
 
 	<div class="flex-1 min-h-24 overflow-y-auto scrollbar-hover pr-1.5">
 		<div class="flex items-center gap-2 px-1 pb-1">
-			<span class="flex-1 text-[0.625rem] text-base-400 dark:text-base-600">
+			<span class="flex-1 text-[0.625rem] text-base-600 dark:text-base-400">
 				{$i18n.t('settings.personal.shortcuts.command.label')}
 			</span>
-			<span class="w-[9.5rem] shrink-0 text-right text-[0.625rem] text-base-400 dark:text-base-600">
+			<span class="w-[9.5rem] shrink-0 text-right text-[0.625rem] text-base-600 dark:text-base-400">
 				{$i18n.t('Key')}
 			</span>
 		</div>
@@ -181,7 +181,7 @@
 			<div class={categoryIndex > 0 ? 'mt-3' : ''}>
 				<h3
 					id="shortcut-category-{categoryIndex}"
-					class="px-1 pb-0.5 pt-1 text-xs text-base-400 dark:text-base-600"
+					class="px-1 pb-0.5 pt-1 text-xs text-base-600 dark:text-base-400"
 				>
 					{$i18n.t(category)}
 				</h3>
@@ -277,7 +277,7 @@
 									{:else}
 										<button
 											id="shortcut-binding-{id}"
-											class="text-[0.625rem] text-base-500 transition hover:text-base-400 dark:text-base-600"
+											class="text-[0.625rem] text-base-500 transition hover:text-base-600 dark:text-base-400"
 											on:click={() => startRecording(id)}
 										>
 											{$i18n.t('Unassigned')}

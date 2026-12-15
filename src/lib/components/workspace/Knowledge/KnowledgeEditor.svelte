@@ -139,7 +139,7 @@
 						<input
 							id="knowledge-name"
 							class={modal
-								? 'w-full text-sm bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700'
+								? 'w-full text-sm bg-transparent outline-hidden placeholder:text-base-600 dark:placeholder:text-base-400'
 								: 'w-full rounded-lg py-2 px-4 text-sm bg-base-50 dark:text-base-300 dark:bg-base-850 outline-hidden'}
 							type="text"
 							bind:value={name}
@@ -161,7 +161,7 @@
 						<textarea
 							id="knowledge-description"
 							class={modal
-								? 'w-full resize-none text-sm bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700'
+								? 'w-full resize-none text-sm bg-transparent outline-hidden placeholder:text-base-600 dark:placeholder:text-base-400'
 								: 'w-full resize-none rounded-lg py-2 px-4 text-sm bg-base-50 dark:text-base-300 dark:bg-base-850 outline-hidden'}
 							rows={modal ? 6 : 4}
 							bind:value={description}
@@ -211,7 +211,7 @@
 							type="number"
 							min="1"
 							step="1"
-							class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700"
+							class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-600 dark:placeholder:text-base-400"
 							placeholder={$i18n.t('Use global setting')}
 							bind:value={maxFileCount}
 						/>
@@ -226,7 +226,7 @@
 							type="number"
 							min="1"
 							step="1"
-							class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700"
+							class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-600 dark:placeholder:text-base-400"
 							placeholder={$i18n.t('Use global setting')}
 							bind:value={maxFileSize}
 						/>

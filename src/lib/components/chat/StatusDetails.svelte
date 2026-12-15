@@ -75,7 +75,7 @@
 	{#if queuedCount}
 		<div class="flex min-h-5 items-center gap-3 text-base-600 dark:text-base-400">
 			<span class="min-w-0 flex-1 truncate">{$i18n.t('Queued messages')}</span>
-			<span class="font-mono text-[0.625rem] text-base-400 dark:text-base-600">
+			<span class="font-mono text-[0.625rem] text-base-600 dark:text-base-400">
 				{queuedCount}
 			</span>
 		</div>
@@ -92,14 +92,14 @@
 				{copied ? $i18n.t('Copied') : chatId}
 			</button>
 		{:else}
-			<span class="font-mono text-[0.625rem] text-base-400 dark:text-base-600"> none </span>
+			<span class="font-mono text-[0.625rem] text-base-600 dark:text-base-400"> none </span>
 		{/if}
 	</div>
 
 	{#if taskCount}
 		<div class="flex min-h-5 items-center gap-3 text-base-600 dark:text-base-400">
 			<span class="min-w-0 flex-1 truncate">{$i18n.t('Tasks')}</span>
-			<span class="font-mono text-[0.625rem] text-base-400 dark:text-base-600">
+			<span class="font-mono text-[0.625rem] text-base-600 dark:text-base-400">
 				{taskCount}
 			</span>
 		</div>

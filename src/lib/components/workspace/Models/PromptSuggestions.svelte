@@ -113,7 +113,7 @@
 				<!-- Previous labels retained for i18n extraction: {$i18n.t('e.g. Tell me a fun fact about the Roman Empire')} -->
 				<textarea
 					bind:this={promptInputs[promptIdx]}
-					class="min-h-5 min-w-0 flex-1 resize-none overflow-hidden bg-transparent text-[0.8125rem] font-normal leading-5 text-base-900 outline-hidden placeholder:text-base-500 dark:text-base-100 dark:placeholder:text-base-400"
+					class="min-h-5 min-w-0 flex-1 resize-none overflow-hidden bg-transparent text-[0.8125rem] font-normal leading-5 text-base-900 outline-hidden placeholder:text-base-600 dark:text-base-100 dark:placeholder:text-base-400"
 					placeholder={$i18n.t('Write a prompt…')}
 					aria-label={$i18n.t('Prompt')}
 					rows="1"
@@ -162,7 +162,7 @@
 							<span>{$i18n.t(label)}</span>
 							<input
 								{disabled}
-								class="min-w-0 w-full bg-transparent text-[0.8125rem] font-normal leading-5 text-base-900 outline-hidden placeholder:text-base-400 dark:text-base-100 dark:placeholder:text-base-500"
+								class="min-w-0 w-full bg-transparent text-[0.8125rem] font-normal leading-5 text-base-900 outline-hidden placeholder:text-base-600 dark:text-base-100 dark:placeholder:text-base-400"
 								aria-label={$i18n.t(label)}
 								placeholder={index === 0
 									? $i18n.t('e.g. Tell me a fun fact')

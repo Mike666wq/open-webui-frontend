@@ -53,7 +53,7 @@
 	};
 
 	const inputClass =
-		'rounded-lg border border-base-100/50 bg-base-50/40 px-2 py-1.5 text-base-700 outline-hidden transition-colors placeholder:text-base-300 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-700 dark:focus:border-blue-500';
+		'rounded-lg border border-base-100/50 bg-base-50/40 px-2 py-1.5 text-base-700 outline-hidden transition-colors placeholder:text-base-600 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-400 dark:focus:border-blue-500';
 
 	$: events = eventItems.map((item) => item.event);
 	$: eventDetails = Object.fromEntries(eventItems.map((item) => [item.event, item]));
@@ -695,7 +695,7 @@
 />
 
 <div class="mt-5">
-	<div class="mb-2 text-xs text-base-400 dark:text-base-600">
+	<div class="mb-2 text-xs text-base-600 dark:text-base-400">
 		{$i18n.t('settings.admin.general.events.events.label')}
 	</div>
 
@@ -705,7 +705,7 @@
 				<div class="text-xs text-base-600 dark:text-base-400">
 					{$i18n.t('settings.admin.general.events.webhooks.label')}
 				</div>
-				<div class="mt-1.5 text-[0.6875rem] text-base-400 dark:text-base-600">
+				<div class="mt-1.5 text-[0.6875rem] text-base-600 dark:text-base-400">
 					{$i18n.t('settings.admin.general.events.webhooks.description')}
 				</div>
 			</div>

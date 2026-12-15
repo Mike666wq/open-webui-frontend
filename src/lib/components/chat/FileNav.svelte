@@ -2741,7 +2741,7 @@
 				<input
 					bind:this={searchInput}
 					type="text"
-					class="min-w-0 flex-1 border-none bg-transparent text-xs text-base-800 outline-none placeholder:text-base-400 dark:text-base-200 dark:placeholder:text-base-600"
+					class="min-w-0 flex-1 border-none bg-transparent text-xs text-base-800 outline-none placeholder:text-base-600 dark:text-base-200 dark:placeholder:text-base-400"
 					placeholder={$i18n.t('Search files and contents')}
 					aria-label={$i18n.t('Search files and contents')}
 					bind:value={searchQuery}
@@ -2914,7 +2914,7 @@
 					{:else}
 						{#if filenameMatches.length > 0}
 							<div
-								class="px-2 pt-1 pb-0.5 text-[0.625rem] font-medium uppercase tracking-wide text-base-400 dark:text-base-600"
+								class="px-2 pt-1 pb-0.5 text-[0.625rem] font-medium uppercase tracking-wide text-base-600 dark:text-base-400"
 							>
 								{$i18n.t('Filename matches')}
 							</div>
@@ -2927,7 +2927,7 @@
 									<span class="min-w-0 flex-1 truncate text-xs text-base-800 dark:text-base-200">
 										{match.name}
 										{#if relativeParentPath(match.relative_path)}
-											<span class="ml-1.5 text-[0.6875rem] text-base-400 dark:text-base-600">
+											<span class="ml-1.5 text-[0.6875rem] text-base-600 dark:text-base-400">
 												{relativeParentPath(match.relative_path)}
 											</span>
 										{/if}
@@ -2940,7 +2940,7 @@
 										on:click={() => openContentMatch(match, preview)}
 									>
 										<span
-											class="w-6 shrink-0 text-right font-mono text-[0.625rem] text-base-400 dark:text-base-600"
+											class="w-6 shrink-0 text-right font-mono text-[0.625rem] text-base-600 dark:text-base-400"
 											>{preview.line}</span
 										>
 										<span
@@ -2948,7 +2948,7 @@
 											>{preview.text}</span
 										>
 										{#if match.content_matches.length > 1}
-											<span class="shrink-0 text-[0.625rem] text-base-400 dark:text-base-600">
+											<span class="shrink-0 text-[0.625rem] text-base-600 dark:text-base-400">
 												+{match.content_matches.length - 1}
 											</span>
 										{/if}
@@ -2959,7 +2959,7 @@
 
 						{#if contentOnlyMatches.length > 0}
 							<div
-								class="px-2 pt-2 pb-0.5 text-[0.625rem] font-medium uppercase tracking-wide text-base-400 dark:text-base-600"
+								class="px-2 pt-2 pb-0.5 text-[0.625rem] font-medium uppercase tracking-wide text-base-600 dark:text-base-400"
 							>
 								{$i18n.t('Content matches')}
 							</div>
@@ -2972,7 +2972,7 @@
 									<span class="min-w-0 flex-1 truncate text-xs text-base-800 dark:text-base-200">
 										{match.name}
 										{#if relativeParentPath(match.relative_path)}
-											<span class="ml-1.5 text-[0.6875rem] text-base-400 dark:text-base-600">
+											<span class="ml-1.5 text-[0.6875rem] text-base-600 dark:text-base-400">
 												{relativeParentPath(match.relative_path)}
 											</span>
 										{/if}
@@ -2985,7 +2985,7 @@
 										on:click={() => openContentMatch(match, preview)}
 									>
 										<span
-											class="w-6 shrink-0 text-right font-mono text-[0.625rem] text-base-400 dark:text-base-600"
+											class="w-6 shrink-0 text-right font-mono text-[0.625rem] text-base-600 dark:text-base-400"
 											>{preview.line}</span
 										>
 										<span
@@ -2993,7 +2993,7 @@
 											>{preview.text}</span
 										>
 										{#if match.content_matches.length > 1}
-											<span class="shrink-0 text-[0.625rem] text-base-400 dark:text-base-600">
+											<span class="shrink-0 text-[0.625rem] text-base-600 dark:text-base-400">
 												+{match.content_matches.length - 1}
 											</span>
 										{/if}
@@ -3399,7 +3399,7 @@
 				<textarea
 					id="file-ask-input"
 					rows="1"
-					class="min-w-0 flex-1 resize-none border-0 bg-transparent p-0 text-sm leading-5 text-base-700 outline-none placeholder:text-base-400 focus:ring-0 dark:text-base-300 dark:placeholder:text-base-500"
+					class="min-w-0 flex-1 resize-none border-0 bg-transparent p-0 text-sm leading-5 text-base-700 outline-none placeholder:text-base-600 focus:ring-0 dark:text-base-300 dark:placeholder:text-base-400"
 					placeholder={$i18n.t('Ask or edit…')}
 					aria-label={$i18n.t('Ask or edit…')}
 					bind:value={fileAskInput}

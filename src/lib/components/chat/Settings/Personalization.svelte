@@ -147,7 +147,7 @@
 						<div class="text-xs text-base-600 dark:text-base-400">
 							{$i18n.t('settings.personal.personalization.savedMemories.label')}
 							{#if !loadingMemories}
-								<span class="ml-1 text-base-400 dark:text-base-600">{memories.length}</span>
+								<span class="ml-1 text-base-600 dark:text-base-400">{memories.length}</span>
 							{/if}
 						</div>
 					</div>
@@ -160,10 +160,10 @@
 						<div class="mb-2 flex min-w-0 items-center justify-between gap-3">
 							{#if memories.length > 0}
 								<div class="flex min-w-0 flex-1 items-center gap-2">
-									<Search className="size-3.5 shrink-0 text-base-400 dark:text-base-600" />
+									<Search className="size-3.5 shrink-0 text-base-600 dark:text-base-400" />
 									<input
 										data-settings-search
-										class="min-w-0 flex-1 bg-transparent py-0.5 text-xs text-base-700 outline-hidden placeholder:text-base-300 dark:text-base-300 dark:placeholder:text-base-700"
+										class="min-w-0 flex-1 bg-transparent py-0.5 text-xs text-base-700 outline-hidden placeholder:text-base-600 dark:text-base-300 dark:placeholder:text-base-400"
 										bind:value={query}
 										aria-label={$i18n.t('Search Memories')}
 										placeholder={$i18n.t('Search Memories')}
@@ -232,7 +232,7 @@
 						</div>
 
 						{#if sortedMemories.length === 0}
-							<div class="min-h-16 text-[0.6875rem] text-base-400 dark:text-base-600">
+							<div class="min-h-16 text-[0.6875rem] text-base-600 dark:text-base-400">
 								{#if memories.length === 0}
 									{$i18n.t('settings.personal.personalization.noResultsFound.description')}
 								{:else}

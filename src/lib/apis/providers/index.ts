@@ -265,7 +265,7 @@ export interface MediaAssignmentReason {
 }
 
 export interface MediaAssignmentPurpose {
-	purpose: 'transcription' | 'speech' | 'image' | 'realtime';
+	purpose: 'chat' | 'embedding' | 'transcription' | 'speech' | 'image' | 'realtime';
 	label: string;
 	mode: 'provider' | 'legacy' | 'unconfigured';
 	connection_id: string;

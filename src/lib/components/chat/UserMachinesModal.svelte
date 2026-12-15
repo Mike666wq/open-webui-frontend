@@ -60,9 +60,9 @@
 	);
 
 	const inputClass =
-		'h-7 w-full rounded-lg border border-base-100/50 bg-base-50/40 px-2 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-300 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-700 dark:focus:border-blue-500';
+		'h-7 w-full rounded-lg border border-base-100/50 bg-base-50/40 px-2 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-600 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-400 dark:focus:border-blue-500';
 	const textareaClass =
-		'w-full resize-y rounded-lg border border-base-100/50 bg-base-50/40 px-2 py-1.5 font-mono text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-300 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-700 dark:focus:border-blue-500';
+		'w-full resize-y rounded-lg border border-base-100/50 bg-base-50/40 px-2 py-1.5 font-mono text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-600 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-400 dark:focus:border-blue-500';
 	const actionButtonClass =
 		'text-xs text-base-500 transition-colors hover:text-base-900 dark:text-base-500 dark:hover:text-base-0';
 	const item =
@@ -652,7 +652,7 @@
 										>
 									</div>
 								{/each}
-								<p class="mt-0.5 text-[0.6875rem] text-base-400 dark:text-base-600">
+								<p class="mt-0.5 text-[0.6875rem] text-base-600 dark:text-base-400">
 									{$i18n.t('Set when the instance starts.')}
 								</p>
 							</div>
@@ -664,14 +664,14 @@
 					<section class="mt-4 w-full">
 						<div class="mb-0.5 flex items-center gap-1.5 text-xs text-base-600 dark:text-base-400">
 							{$i18n.t('Instances')}
-							<span class="text-base-400 dark:text-base-600">{instances.length}</span>
+							<span class="text-base-600 dark:text-base-400">{instances.length}</span>
 						</div>
 						<div class="flex flex-col gap-1 py-1">
 							{#each instances as instance (instance.id)}
 								{@const title = instanceName(instance)}
 								<div class="flex w-full items-center gap-1.5">
 									<div class="min-w-0 flex-1 truncate text-xs text-base-700 dark:text-base-300">
-										{title}{#if instance.user_name}<span class="text-base-400 dark:text-base-600">
+										{title}{#if instance.user_name}<span class="text-base-600 dark:text-base-400">
 												· {instance.user_name}</span
 											>{/if}
 									</div>
@@ -741,7 +741,7 @@
 									</Dropdown>
 								</div>
 							{:else}
-								<div class="text-xs text-base-400 dark:text-base-600">
+								<div class="text-xs text-base-600 dark:text-base-400">
 									{$i18n.t('No instances yet. One starts the first time the machine is used.')}
 								</div>
 							{/each}

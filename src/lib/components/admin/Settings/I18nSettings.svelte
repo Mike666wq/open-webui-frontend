@@ -15,7 +15,7 @@
 		'en-US';
 	let list: HTMLDivElement;
 	const fieldClass =
-		'block min-h-5 max-h-40 min-w-0 w-full resize-none bg-transparent text-[0.8125rem] leading-5 outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700 [field-sizing:content]';
+		'block min-h-5 max-h-40 min-w-0 w-full resize-none bg-transparent text-[0.8125rem] leading-5 outline-hidden placeholder:text-base-600 dark:placeholder:text-base-400 [field-sizing:content]';
 	const add = async () => {
 		if (!entries.length || entries.at(-1)?.content.trim()) {
 			entries = [...entries, { content: '', i18n: {} }];
@@ -41,7 +41,7 @@
 					type="button"
 					aria-label={$i18n.t('settings.admin.general.translations.addTranslation.label')}
 					on:click={add}
-					class="flex size-6 items-center justify-center text-base-400 dark:text-base-600"
+					class="flex size-6 items-center justify-center text-base-600 dark:text-base-400"
 				>
 					<Plus className="size-3.5" />
 				</button>

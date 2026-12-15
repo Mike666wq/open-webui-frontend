@@ -232,7 +232,7 @@
 					type="text"
 					bind:value={customRrule}
 					placeholder="RRULE:FREQ=DAILY;BYHOUR=9;BYMINUTE=0"
-					class="w-full bg-transparent outline-hidden text-[0.8125rem] placeholder:text-base-400 dark:placeholder:text-base-600"
+					class="w-full bg-transparent outline-hidden text-[0.8125rem] placeholder:text-base-600 dark:placeholder:text-base-400"
 					on:click={(e) => e.stopPropagation()}
 					on:input={onChange}
 				/>

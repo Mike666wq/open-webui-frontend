@@ -1041,7 +1041,7 @@
 					{/if}
 
 					{#if chats !== null && chats.length === 0 && !chatsLoading}
-						<div class="px-2 py-0.5 text-[0.6875rem] text-base-400 dark:text-base-600">
+						<div class="px-2 py-0.5 text-[0.6875rem] text-base-600 dark:text-base-400">
 							{$i18n.t('No chats')}
 						</div>
 					{/if}

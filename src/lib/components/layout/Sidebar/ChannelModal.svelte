@@ -187,7 +187,7 @@
 								>
 									<select
 										id="channel-type"
-										class="w-full text-sm bg-transparent placeholder:text-base-300 dark:placeholder:text-base-700 outline-hidden"
+										class="w-full text-sm bg-transparent placeholder:text-base-600 dark:placeholder:text-base-400 outline-hidden"
 										bind:value={type}
 									>
 										{#each channelTypes as channelType, channelTypeIdx (channelType)}
@@ -228,7 +228,7 @@
 						<div class="flex-1">
 							<input
 								id="channel-name"
-								class="w-full text-sm bg-transparent placeholder:text-base-300 dark:placeholder:text-base-700 outline-hidden"
+								class="w-full text-sm bg-transparent placeholder:text-base-600 dark:placeholder:text-base-400 outline-hidden"
 								type="text"
 								bind:value={name}
 								placeholder={`${$i18n.t('new-channel')}`}
@@ -287,7 +287,7 @@
 							<div class="text-xs text-base-500">{$i18n.t('Webhooks')}</div>
 
 							<button
-								class="text-xs bg-transparent placeholder:text-base-300 dark:placeholder:text-base-700 outline-hidden text-left"
+								class="text-xs bg-transparent placeholder:text-base-600 dark:placeholder:text-base-400 outline-hidden text-left"
 								type="button"
 								on:click={() => {
 									showWebhooksModal = true;

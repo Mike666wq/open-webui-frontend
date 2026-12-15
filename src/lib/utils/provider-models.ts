@@ -6,7 +6,7 @@
  * and how a purpose is presented without leaking the internal adapter names.
  */
 
-export const PROVIDER_PURPOSES = ['chat', 'transcription', 'speech', 'image'] as const;
+export const PROVIDER_PURPOSES = ['chat', 'embedding', 'transcription', 'speech', 'image'] as const;
 
 export type ProviderPurpose = (typeof PROVIDER_PURPOSES)[number];
 
@@ -16,6 +16,7 @@ export type ProviderPurpose = (typeof PROVIDER_PURPOSES)[number];
  */
 export const PURPOSE_LABEL_KEYS: Record<ProviderPurpose, string> = {
 	chat: 'Chat',
+	embedding: 'Embedding',
 	transcription: 'Transcription',
 	speech: 'Speech',
 	image: 'Image'
@@ -24,10 +25,14 @@ export const PURPOSE_LABEL_KEYS: Record<ProviderPurpose, string> = {
 /** The internal adapters stay hidden; the interface only shows the purpose. */
 export const PURPOSE_ADAPTERS: Record<ProviderPurpose, string[]> = {
 	chat: ['openai-chat', 'responses'],
+	embedding: ['openai-embedding'],
 	transcription: ['openai-transcription', 'minimax-transcription'],
 	speech: ['openai-speech', 'minimax-speech'],
 	image: ['openai-image', 'siliconflow-image', 'minimax-image']
 };
+
+/** Embeddings have no model test yet; offering the button would send nothing useful. */
+export const purposeHasModelTest = (purpose: string): boolean => purpose !== 'embedding';
 
 export interface ProviderModelEntry {
 	upstream_id: string;

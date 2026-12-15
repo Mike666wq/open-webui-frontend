@@ -11,13 +11,13 @@
  * transcription API, and an account sign-in never covers the media services.
  */
 
-/** The four purposes a connection can serve. */
-export const SERVICE_PURPOSES = ['chat', 'transcription', 'speech', 'image'] as const;
+/** The purposes a connection can serve. */
+export const SERVICE_PURPOSES = ['chat', 'embedding', 'transcription', 'speech', 'image'] as const;
 
 export type ServicePurpose = (typeof SERVICE_PURPOSES)[number];
 
 /** The purposes that are configured one by one, apart from the chat service. */
-export const MEDIA_PURPOSES = ['transcription', 'speech', 'image'] as const;
+export const MEDIA_PURPOSES = ['embedding', 'transcription', 'speech', 'image'] as const;
 
 export type MediaPurpose = (typeof MEDIA_PURPOSES)[number];
 

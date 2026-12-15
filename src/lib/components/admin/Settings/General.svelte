@@ -85,9 +85,9 @@
 		BANNERS: $i18n.t('settings.admin.general.banners.label')
 	};
 	const inputClass =
-		'w-full h-7 rounded-lg border border-base-100/50 bg-base-50/40 px-2 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-300 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-700 dark:focus:border-blue-500';
+		'w-full h-7 rounded-lg border border-base-100/50 bg-base-50/40 px-2 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-600 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-400 dark:focus:border-blue-500';
 	const textareaClass =
-		'w-full rounded-lg border border-base-100/50 bg-base-50/40 px-2 py-1.5 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-300 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-700 dark:focus:border-blue-500';
+		'w-full rounded-lg border border-base-100/50 bg-base-50/40 px-2 py-1.5 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-600 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-400 dark:focus:border-blue-500';
 	const checkForVersionUpdates = async () => {
 		updateAvailable = null;
 		version = await getVersionUpdates(localStorage.token).catch((error) => {
@@ -242,7 +242,7 @@
 							<div class="text-base-600 dark:text-base-400">
 								{$i18n.t('settings.admin.general.help.label')}
 							</div>
-							<div class="mt-0.5 text-base-400 dark:text-base-600">
+							<div class="mt-0.5 text-base-600 dark:text-base-400">
 								<!-- LICENSE covers this Open WebUI wordmark.
 								Do not alter, remove, obscure, or replace it except as LICENSE permits:
 								https://docs.openwebui.com/license. -->
@@ -259,7 +259,7 @@
 						</a>
 					</div>
 
-					<div class="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-base-400 dark:text-base-600">
+					<div class="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-base-600 dark:text-base-400">
 						<a
 							class="hover:text-base-700 dark:hover:text-base-300"
 							href="https://discord.gg/5rJgQTnV4s"
@@ -596,7 +596,7 @@
 							}}
 						>
 							<div>{$i18n.t('Default Interface Settings')}</div>
-							<div class="mt-1.5 text-[0.6875rem] text-base-400 dark:text-base-600">
+							<div class="mt-1.5 text-[0.6875rem] text-base-600 dark:text-base-400">
 								{$i18n.t(
 									'Set system-wide interface defaults for every account. Personal settings override these defaults.'
 								)}
@@ -617,7 +617,7 @@
 					{#if showUserUiDefaults}
 						<div class="mt-0.5 space-y-2">
 							<div class="flex items-center justify-between gap-4 py-0.5">
-								<div class="text-[0.6875rem] text-base-400 dark:text-base-600">
+								<div class="text-[0.6875rem] text-base-600 dark:text-base-400">
 									{Object.keys(defaultInterfaceSettings).length}
 									{$i18n.t('settings configured')}
 								</div>
@@ -655,7 +655,7 @@
 								<LanguageModeSelect bind:value={bannerLocale} className="w-fit" />
 							{/if}
 							<button
-								class="flex size-6 items-center justify-center text-base-400 dark:text-base-600"
+								class="flex size-6 items-center justify-center text-base-600 dark:text-base-400"
 								type="button"
 								aria-label={$i18n.t('settings.admin.general.addBanner.label')}
 								on:click={() => {
@@ -678,7 +678,7 @@
 							</button>
 						</div>
 					</div>
-					<div class="mb-2 text-[0.6875rem] text-base-400 dark:text-base-600">
+					<div class="mb-2 text-[0.6875rem] text-base-600 dark:text-base-400">
 						{$i18n.t('Create announcements shown to users in the app.')}
 					</div>
 					<Banners bind:banners locale={bannerLocale} />

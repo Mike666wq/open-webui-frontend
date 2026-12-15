@@ -68,7 +68,7 @@
 			autocomplete="off"
 			spellcheck="false"
 			placeholder={$i18n.t('Select a machine')}
-			class="h-8 min-w-0 flex-1 bg-transparent text-[0.8125rem] font-normal outline-none placeholder:text-base-400 dark:placeholder:text-base-500"
+			class="h-8 min-w-0 flex-1 bg-transparent text-[0.8125rem] font-normal outline-none placeholder:text-base-600 dark:placeholder:text-base-400"
 			on:keydown={handleKeydown}
 		/>
 		<button type="button" aria-label={$i18n.t('Close')} on:click={onclose}>

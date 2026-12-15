@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -23,7 +23,7 @@ describe('service dispatch settings surface', () => {
 		expect(modal).toContain("$user?.role === 'admin' ? [...personalSettings, ...administratorTabs]");
 	});
 
-	it('renders status, controls and configuration fields', () => {
+	it('renders status, controls and the slim lifecycle fields', () => {
 		expect(component).toContain("data-testid=\"service-dispatch-settings\"");
 		expect(component).toContain('createServiceDispatchMonitor');
 		expect(component).toContain("runAction(service.id, 'start')");
@@ -31,7 +31,19 @@ describe('service dispatch settings surface', () => {
 		expect(component).toContain("runAction(service.id, 'restart')");
 		expect(component).toContain('saveService(service)');
 		expect(component).toContain('saveMcp');
+		expect(component).toContain('service-provider-line');
+		expect(component).toContain('providerLine(service)');
+		expect(component).toContain('bind:value={draft.mcp_model}');
+		expect(component).toContain('bind:checked={draft.auto_start}');
 	});
+
+	it('removes URL, API key and upstream model inputs from the card', () => {
+		expect(component).not.toContain('bind:value={draft.base_url}');
+		expect(component).not.toContain('bind:value={draft.api_key}');
+		expect(component).not.toContain('bind:value={draft.model}');
+		expect(component).not.toContain('service.api_key_configured');
+	});
+
 
 	it('polls status and exposes the API endpoints', () => {
 		expect(monitor).toContain('getServicesStatus');
@@ -43,9 +55,12 @@ describe('service dispatch settings surface', () => {
 		expect(api).toContain('${serviceId}/${action}');
 	});
 
-	it('keeps the legacy macmini ASR card mounted untouched', () => {
-		expect(audio.match(/import\('\.\/AsrStatusCard\.svelte'\)/g)).toHaveLength(1);
-		expect(audio.match(/<AsrStatusCard \/>/g)).toHaveLength(1);
+	it('keeps the removed macmini ASR card out of the audio page', () => {
+		expect(audio).not.toContain('AsrStatusCard');
+		expect(audio).not.toContain('asr_gateway');
+		expect(existsSync(join(here, 'AsrStatusCard.svelte'))).toBe(false);
+		expect(existsSync(join(here, 'asrStatus.ts'))).toBe(false);
+		expect(existsSync(join(here, '../../../apis/asr'))).toBe(false);
 	});
 
 	it('keeps the services locale keys the page renders', () => {

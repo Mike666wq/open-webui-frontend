@@ -827,7 +827,7 @@
 						</div>
 						<input
 							data-settings-search
-							class=" w-full text-sm py-1 rounded-r-xl outline-hidden bg-transparent"
+							class=" w-full text-sm py-1 rounded-r-xl outline-hidden bg-transparent placeholder:text-base-600 dark:placeholder:text-base-400"
 							bind:value={searchValue}
 							placeholder={$i18n.t('Search Models')}
 							aria-label={$i18n.t('Search Models')}
@@ -1022,7 +1022,7 @@
 									: ''}"
 								id="model-item-{model.id}"
 							>
-								<div class="self-center pr-1 -ml-1 text-base-400 dark:text-base-600">
+								<div class="self-center pr-1 -ml-1 text-base-600 dark:text-base-400">
 									<Tooltip content={$i18n.t('Drag to reorder')}>
 										<EllipsisVertical className="size-4 cursor-move model-item-handle" />
 									</Tooltip>

@@ -526,7 +526,7 @@
 		{:else if viewMode === 'list' && entry.type === 'directory'}
 			<button
 				type="button"
-				class="mr-1.5 flex w-3 shrink-0 items-center self-stretch justify-center text-base-400 dark:text-base-600 hover:text-base-600 dark:hover:text-base-400"
+				class="mr-1.5 flex w-3 shrink-0 items-center self-stretch justify-center text-base-600 dark:text-base-400 hover:text-base-600 dark:hover:text-base-400"
 				style="margin-left: {rowIndent};"
 				on:click|stopPropagation={() => onToggleExpand(directoryPath)}
 				aria-label={expanded ? $i18n.t('Collapse') : $i18n.t('Expand')}

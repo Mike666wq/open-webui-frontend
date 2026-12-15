@@ -1268,7 +1268,7 @@
 													<input
 														class="min-w-0 flex-1 {($settings?.highContrastMode ?? false)
 															? 'min-h-6'
-															: ''} bg-transparent text-base leading-tight text-base-900 outline-hidden placeholder:text-base-300 dark:text-base-0 dark:placeholder:text-base-700 md:text-lg"
+															: ''} bg-transparent text-base leading-tight text-base-900 outline-hidden placeholder:text-base-600 dark:text-base-0 dark:placeholder:text-base-400 md:text-lg"
 														placeholder={name || $i18n.t('Model Name')}
 														aria-label={$i18n.t('Model Name')}
 														value={localizedField('name')}
@@ -1282,7 +1282,7 @@
 													<input
 														class="min-w-0 flex-1 {($settings?.highContrastMode ?? false)
 															? 'min-h-6'
-															: ''} bg-transparent text-base leading-tight text-base-900 outline-hidden placeholder:text-base-300 dark:text-base-0 dark:placeholder:text-base-700 md:text-lg"
+															: ''} bg-transparent text-base leading-tight text-base-900 outline-hidden placeholder:text-base-600 dark:text-base-0 dark:placeholder:text-base-400 md:text-lg"
 														placeholder={$i18n.t('Model Name')}
 														aria-label={$i18n.t('Model Name')}
 														bind:value={name}
@@ -1353,7 +1353,7 @@
 											<input
 												class="block w-full {($settings?.highContrastMode ?? false)
 													? 'min-h-6'
-													: ''} bg-transparent py-0.5 text-xs text-base-500 outline-hidden placeholder:text-base-300 dark:text-base-500 dark:placeholder:text-base-700"
+													: ''} bg-transparent py-0.5 text-xs text-base-500 outline-hidden placeholder:text-base-600 dark:text-base-500 dark:placeholder:text-base-400"
 												placeholder={$i18n.t('Model ID')}
 												aria-label={$i18n.t('Model ID')}
 												bind:value={id}
@@ -1413,7 +1413,7 @@
 
 									{#if editingLocale}
 										<Textarea
-											className="w-full resize-none overflow-y-hidden bg-transparent py-1 text-[0.8125rem] outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700 font-normal text-base-900 dark:text-base-100"
+											className="w-full resize-none overflow-y-hidden bg-transparent py-1 text-[0.8125rem] outline-hidden placeholder:text-base-600 dark:placeholder:text-base-400 font-normal text-base-900 dark:text-base-100"
 											placeholder={info.meta.description ||
 												$i18n.t('Add a short description about what this model does')}
 											minSize={32}
@@ -1426,7 +1426,7 @@
 										/>
 									{:else if enableDescription}
 										<Textarea
-											className="w-full resize-none overflow-y-hidden bg-transparent py-1 text-[0.8125rem] outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700 font-normal text-base-900 dark:text-base-100"
+											className="w-full resize-none overflow-y-hidden bg-transparent py-1 text-[0.8125rem] outline-hidden placeholder:text-base-600 dark:placeholder:text-base-400 font-normal text-base-900 dark:text-base-100"
 											placeholder={$i18n.t('Add a short description about what this model does')}
 											minSize={32}
 											bind:value={info.meta.description}
@@ -1529,7 +1529,7 @@
 											<div>
 												<Textarea
 													ariaLabel={$i18n.t('System Prompt')}
-													className="min-h-12 w-full resize-none overflow-y-hidden bg-transparent py-1 text-[0.8125rem] outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700 font-normal text-base-900 dark:text-base-100"
+													className="min-h-12 w-full resize-none overflow-y-hidden bg-transparent py-1 text-[0.8125rem] outline-hidden placeholder:text-base-600 dark:placeholder:text-base-400 font-normal text-base-900 dark:text-base-100"
 													placeholder={$i18n.t(
 														'Write your model system prompt content here\ne.g.) You are Mario from Super Mario Bros, acting as an assistant.'
 													)}
@@ -1545,7 +1545,7 @@
 															{$i18n.t('Detected Variables')}
 														</div>
 														{#if chatVariablesPreview.fields.length + chatVariablesPreview.userFields.length > 0}
-															<div class="text-[0.6875rem] text-base-400 dark:text-base-600">
+															<div class="text-[0.6875rem] text-base-600 dark:text-base-400">
 																{chatVariablesPreview.fields.length +
 																	chatVariablesPreview.userFields.length}
 															</div>
@@ -1564,7 +1564,7 @@
 																	class="flex items-center gap-1 font-normal text-base-900 dark:text-base-100"
 																>
 																	<span class="font-medium">{field.key}</span>
-																	<span class="text-base-400 dark:text-base-600">{field.type}</span>
+																	<span class="text-base-600 dark:text-base-400">{field.type}</span>
 																	{#if field.required}
 																		<span class="text-amber-600 dark:text-amber-400">required</span>
 																	{/if}
@@ -1684,7 +1684,7 @@
 															: 'opacity-60 focus-within:opacity-100'}"
 													>
 														<Textarea
-															className="min-h-5 w-full min-w-0 resize-none overflow-hidden bg-transparent text-[0.8125rem] font-normal leading-5 text-base-900 outline-hidden placeholder:text-base-500 dark:text-base-100 dark:placeholder:text-base-400"
+															className="min-h-5 w-full min-w-0 resize-none overflow-hidden bg-transparent text-[0.8125rem] font-normal leading-5 text-base-900 outline-hidden placeholder:text-base-600 dark:text-base-100 dark:placeholder:text-base-400"
 															placeholder={original}
 															value={info.meta.i18n?.[editingLocale]?.[key] ?? ''}
 															onInput={(event) =>

@@ -666,7 +666,7 @@
 	<!-- Time ago indicator -->
 	{#if (updatedAt ?? createdAt) && !showInlineActions && !($mobile && (!readonly || canRename))}
 		<div
-			class="shrink-0 self-center text-[0.625rem] text-base-400 dark:text-base-500 pl-2"
+			class="shrink-0 self-center text-[0.625rem] text-[color:var(--mist-muted)] pl-2"
 			aria-hidden="true"
 		>
 			{formatTimeAgo((updatedAt ?? createdAt) as number)}

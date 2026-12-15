@@ -194,7 +194,7 @@
 				maxlength="200"
 				aria-label={$i18n.t('Search sessions')}
 				placeholder={$i18n.t('Search sessions, users or folders')}
-				class="min-w-0 h-7 w-full sm:w-56 bg-transparent p-0 text-xs text-base-500 dark:text-base-400 placeholder:text-base-400 outline-none focus:text-base-900 dark:focus:text-base-100"
+				class="min-w-0 h-7 w-full sm:w-56 bg-transparent p-0 text-xs text-base-500 dark:text-base-400 placeholder:text-base-600 outline-none focus:text-base-900 dark:focus:text-base-100"
 			/>
 			<div class="flex w-full sm:w-auto items-center gap-x-4">
 				<select

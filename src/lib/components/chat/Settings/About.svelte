@@ -142,7 +142,7 @@
 					<span class="capitalize">{$config?.license_metadata?.organization_name}</span>
 				</div>
 			{:else}
-				<div class="flex flex-wrap gap-x-1.5 gap-y-1 text-xs text-base-400 dark:text-base-600">
+				<div class="flex flex-wrap gap-x-1.5 gap-y-1 text-xs text-base-600 dark:text-base-400">
 					{#each communityLinks as [label, href], idx}
 						{#if idx > 0}<span aria-hidden="true">·</span>{/if}
 						<a class="hover:text-base-700 dark:hover:text-base-400" {href} target="_blank"

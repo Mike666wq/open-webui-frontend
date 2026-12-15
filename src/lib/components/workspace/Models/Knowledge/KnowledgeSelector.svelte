@@ -141,7 +141,7 @@
 				bind:this={inputElement}
 				bind:value={query}
 				on:input={handleSearchInput}
-				class="min-w-0 w-full bg-transparent py-0.5 text-xs placeholder:text-base-500 dark:placeholder:text-base-400 outline-hidden"
+				class="min-w-0 w-full bg-transparent py-0.5 text-xs placeholder:text-base-600 dark:placeholder:text-base-400 outline-hidden"
 				aria-label={$i18n.t('Search knowledge')}
 				placeholder={$i18n.t('Search knowledge')}
 			/>

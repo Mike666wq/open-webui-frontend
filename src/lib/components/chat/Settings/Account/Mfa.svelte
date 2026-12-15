@@ -72,7 +72,7 @@
 							}}>{show ? $i18n.t('Hide') : $i18n.t('Manage')}</button
 						>{/if}
 				</UserSettingRow>
-				<p class="text-[0.6875rem] text-base-400 dark:text-base-600">
+				<p class="text-[0.6875rem] text-base-600 dark:text-base-400">
 					{status.enabled
 						? $i18n.t('{{COUNT}} recovery codes remaining', {
 								COUNT: status.recovery_codes_remaining

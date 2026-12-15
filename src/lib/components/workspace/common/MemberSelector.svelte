@@ -234,7 +234,7 @@
 		<div class="mb-1 flex items-center gap-1.5 px-1 py-1 text-base-400">
 			<Search className="size-3.5 shrink-0" />
 			<input
-				class="min-w-0 flex-1 border-0 bg-transparent p-0 text-xs text-base-900 shadow-none outline-none placeholder:text-base-400 focus:ring-0 dark:text-base-100"
+				class="min-w-0 flex-1 border-0 bg-transparent p-0 text-xs text-base-900 shadow-none outline-none placeholder:text-base-600 focus:ring-0 dark:text-base-100"
 				bind:value={query}
 				on:input={handleSearchInput}
 				placeholder={$i18n.t('Search')}

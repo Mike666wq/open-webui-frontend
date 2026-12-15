@@ -245,7 +245,7 @@
 		<!-- Header -->
 		<div class="flex justify-between dark:text-base-100 px-4 pt-3 pb-1">
 			<input
-				class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700"
+				class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-600 dark:placeholder:text-base-400"
 				type="text"
 				bind:value={name}
 				aria-label={$i18n.t('Automation title')}
@@ -267,7 +267,7 @@
 			>
 			<textarea
 				id="automation-instructions"
-				class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700 resize-none min-h-[min(28rem,55vh)]"
+				class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-600 dark:placeholder:text-base-400 resize-none min-h-[min(28rem,55vh)]"
 				bind:value={prompt}
 				rows={8}
 				placeholder={$i18n.t('Enter prompt here.')}

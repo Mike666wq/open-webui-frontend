@@ -3,6 +3,7 @@
 	import { toast } from 'svelte-sonner';
 	import ProviderCallHistory from '$lib/components/ProviderCallHistory.svelte';
 	import ProviderLegacyMigration from '$lib/components/ProviderLegacyMigration.svelte';
+	import MediaAssignment from '$lib/components/admin/Settings/MediaAssignment.svelte';
 	import AddProviderDialog from '$lib/components/providers/AddProviderDialog.svelte';
 	import ProviderModelsPanel from '$lib/components/providers/ProviderModelsPanel.svelte';
 	import ProviderResultsPanel from '$lib/components/providers/ProviderResultsPanel.svelte';
@@ -780,6 +781,19 @@
 	{/if}
 
 	{#if isAdmin}
+		<section
+			class="mt-6 space-y-3 rounded-2xl border border-gray-200 p-4 dark:border-gray-800"
+			aria-label={$i18n.t('settings.admin.media.embeddedTitle')}
+			data-testid="provider-purpose-defaults"
+		>
+			<div>
+				<h3 class="font-medium">{$i18n.t('settings.admin.media.embeddedTitle')}</h3>
+				<p class="mt-1 text-xs text-gray-600 dark:text-gray-300">
+					{$i18n.t('settings.admin.media.subtitle')}
+				</p>
+			</div>
+			<MediaAssignment embedded />
+		</section>
 		<ProviderLegacyMigration />
 	{/if}
 </section>

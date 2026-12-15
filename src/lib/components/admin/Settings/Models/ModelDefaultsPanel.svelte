@@ -191,7 +191,7 @@
 
 	{#if expanded}
 		{#if loading}
-			<div class="py-1 text-xs text-base-400 dark:text-base-600">{$i18n.t('Loading...')}</div>
+			<div class="py-1 text-xs text-base-600 dark:text-base-400">{$i18n.t('Loading...')}</div>
 		{:else}
 			<div class="space-y-0 pl-3">
 				<div>

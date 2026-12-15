@@ -32,6 +32,9 @@
 
 	const i18n: any = getContext('i18n');
 
+	/** Folded into the model connections page instead of owning a separate tab. */
+	export let embedded = false;
+
 	let loading = true;
 	let busyPurpose = '';
 	let view: MediaAssignmentView | null = null;
@@ -112,7 +115,7 @@
 					row.purpose === purpose.purpose ? updated : row
 				)
 			} as MediaAssignmentView;
-			toast.success(`${purpose.label}已指派`);
+			toast.success($i18n.t('settings.admin.media.assigned', { purpose: purpose.label }));
 		} catch (error) {
 			toast.error((error as Error).message);
 		}
@@ -133,7 +136,7 @@
 				...drafts,
 				[purpose.purpose]: { connectionId: '', modelId: '' }
 			};
-			toast.success(`${purpose.label}已回退到旧配置`);
+			toast.success($i18n.t('settings.admin.media.reverted', { purpose: purpose.label }));
 		} catch (error) {
 			toast.error((error as Error).message);
 		}
@@ -148,9 +151,14 @@
 		<Spinner />
 	</div>
 {:else}
-	<div class="flex flex-col gap-4 text-sm">
-		<p class="text-xs text-gray-500 dark:text-gray-400">
-			{$i18n.t('settings.admin.media.subtitle')}
+	<div class="flex flex-col gap-4 text-sm" data-testid="media-assignment" data-embedded={embedded}>
+		{#if !embedded}
+			<p class="text-xs text-gray-500 dark:text-gray-400">
+				{$i18n.t('settings.admin.media.subtitle')}
+			</p>
+		{/if}
+		<p class="text-xs text-gray-500 dark:text-gray-400" data-testid="media-chat-hint">
+			{$i18n.t('settings.admin.media.chatHint')}
 		</p>
 
 		{#each purposes as purpose (purpose.purpose)}
@@ -208,7 +216,7 @@
 									};
 								}}
 							>
-								<option value="">未选择</option>
+								<option value="">{$i18n.t('settings.admin.media.unselected')}</option>
 								{#each candidatesFor(purpose.purpose) as option (option.connection_id)}
 									<option value={option.connection_id} disabled={connectionBlockedReason(option) !== null}>
 										{option.name}
@@ -240,11 +248,11 @@
 									};
 								}}
 							>
-								<option value="">未选择</option>
+								<option value="">{$i18n.t('settings.admin.media.unselected')}</option>
 								{#each modelOptions[purpose.purpose] ?? [] as model (model.id)}
 									<option value={model.id}>
 										{model.display_name}
-										{model.verification === 'untested' ? '（未测试）' : ''}
+										{model.verification === 'untested' ? $i18n.t('settings.admin.media.untested') : ''}
 									</option>
 								{/each}
 							</select>
@@ -268,7 +276,7 @@
 					{/if}
 				{/if}
 
-				{#if purpose.legacy.configured || purpose.legacy.has_api_key}
+				{#if legacyFooterVisible(purpose)}
 					<div class="mt-2 text-[11px] text-gray-400 dark:text-gray-500">
 						{$i18n.t('settings.admin.media.legacyPrefix')}{purpose.legacy.engine || '—'}
 						{#if purpose.legacy.normalized_base_url}

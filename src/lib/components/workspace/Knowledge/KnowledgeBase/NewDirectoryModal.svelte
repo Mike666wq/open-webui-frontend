@@ -47,7 +47,7 @@
 			<div>
 				<div class="mb-1 text-xs text-base-500">{$i18n.t('Name')}</div>
 				<input
-					class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700"
+					class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-600 dark:placeholder:text-base-400"
 					type="text"
 					bind:value={name}
 					placeholder={$i18n.t('Directory name')}

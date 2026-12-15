@@ -61,13 +61,13 @@ describe('services API', () => {
 			.mockImplementation(async () => json({ service: {}, applied: [], mcp_sync: null }));
 		vi.stubGlobal('fetch', fetch);
 
-		await saveServiceConfig('admin-token', 'embedding', { base_url: 'http://host/v1' });
+		await saveServiceConfig('admin-token', 'embedding', { idle_seconds: 3600 });
 		expect(fetch).toHaveBeenLastCalledWith('/api/v1/services/embedding/config', {
 			method: 'PUT',
 			credentials: 'include',
 			headers: { Authorization: 'Bearer admin-token', 'Content-Type': 'application/json' },
 			signal: undefined,
-			body: JSON.stringify({ base_url: 'http://host/v1' })
+			body: JSON.stringify({ idle_seconds: 3600 })
 		});
 
 		await controlService('admin-token', 'asr', 'restart');
@@ -89,7 +89,7 @@ describe('services API', () => {
 
 	it('retains the numeric HTTP status if the response has no JSON', async () => {
 		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('Bad Gateway', { status: 502 })));
-		await expect(saveServiceConfig('admin-token', 'asr', { model: 'x' })).rejects.toMatchObject({
+		await expect(saveServiceConfig('admin-token', 'asr', { mcp_model: 'x' })).rejects.toMatchObject({
 			status: 502
 		});
 	});

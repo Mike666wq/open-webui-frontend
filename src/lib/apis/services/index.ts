@@ -39,17 +39,37 @@ export type ServicesStatusResponse = {
 	services: ServiceStatusEntry[];
 };
 
+/**
+ * Where a managed service gets its endpoint and model from.
+ *
+ * The backend resolves the model assignment and exposes it read-only. The
+ * registry no longer stores URL/key/model, so the card only renders this.
+ */
+export type ServiceProvidedBy = {
+	mode?: 'provider' | 'legacy' | 'unassigned' | string;
+	purpose?: string;
+	connection_id?: string;
+	connection_name?: string;
+	model?: string;
+	upstream_model?: string;
+};
+
 export type ServiceConfig = {
 	id: string;
 	name: string;
 	kind: ServiceKind;
-	base_url: string;
-	model: string;
+	base_url?: string;
+	model?: string;
 	mcp_model: string;
 	idle_seconds: number;
 	auto_start: boolean;
-	api_key_configured: boolean;
-	api_key_masked: string;
+	api_key_configured?: boolean;
+	api_key_masked?: string;
+	provided_by?: ServiceProvidedBy | string | null;
+	provider?: ServiceProvidedBy | string | null;
+	mode?: string;
+	provider_connection_name?: string;
+	provider_model?: string;
 };
 
 export type ServicesConfigResponse = {
@@ -66,9 +86,6 @@ export type ServicesConfigResponse = {
 
 export type ServiceConfigUpdate = {
 	name?: string;
-	base_url?: string;
-	api_key?: string;
-	model?: string;
 	mcp_model?: string;
 	idle_seconds?: number;
 	auto_start?: boolean;

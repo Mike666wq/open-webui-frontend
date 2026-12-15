@@ -627,7 +627,7 @@
 								<div class="flex flex-1 items-center">
 									<input
 										id="external-source-name"
-										class="w-full flex-1 text-sm bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700"
+										class="w-full flex-1 text-sm bg-transparent outline-hidden placeholder:text-base-600 dark:placeholder:text-base-400"
 										bind:value={sourceForm.name}
 										on:input={markUntested}
 										placeholder={$i18n.t('Research Knowledge')}
@@ -666,7 +666,7 @@
 								>
 								<textarea
 									id="external-source-description"
-									class="w-full text-sm bg-transparent outline-hidden resize-none placeholder:text-base-300 dark:placeholder:text-base-700"
+									class="w-full text-sm bg-transparent outline-hidden resize-none placeholder:text-base-600 dark:placeholder:text-base-400"
 									rows="2"
 									bind:value={sourceForm.description}
 								></textarea>
@@ -683,7 +683,7 @@
 								<div class="flex flex-1 items-center">
 									<input
 										id="external-source-endpoint"
-										class="w-full flex-1 text-sm bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700"
+										class="w-full flex-1 text-sm bg-transparent outline-hidden placeholder:text-base-600 dark:placeholder:text-base-400"
 										bind:value={sourceForm.endpoint}
 										on:input={markUntested}
 										placeholder={endpointPlaceholder()}
@@ -754,7 +754,7 @@
 									<div class="flex flex-1 items-center">
 										<input
 											id="external-source-api-key"
-											class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700"
+											class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-600 dark:placeholder:text-base-400"
 											type="password"
 											bind:value={sourceForm.apiKey}
 											on:input={markUntested}
@@ -836,7 +836,7 @@
 									{/if}
 									<input
 										id="external-source-collection"
-										class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700"
+										class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-600 dark:placeholder:text-base-400"
 										bind:value={storeIdInput}
 										on:change={() => addStoreIds(storeIdInput)}
 										on:keydown={(e) => {
@@ -860,7 +860,7 @@
 									<div class="flex flex-1 items-center">
 										<input
 											id="external-source-collection"
-											class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700"
+											class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-600 dark:placeholder:text-base-400"
 											bind:value={sourceForm.sourceName}
 											on:input={markUntested}
 											placeholder="research-docs"
@@ -882,7 +882,7 @@
 									<div class="flex flex-1 items-center">
 										<input
 											id="external-source-table"
-											class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700"
+											class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-600 dark:placeholder:text-base-400"
 											bind:value={sourceForm.tableName}
 											on:input={markUntested}
 											placeholder="document_chunk"
@@ -900,7 +900,7 @@
 									<div class="flex flex-1 items-center">
 										<input
 											id="external-source-collection-field"
-											class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700"
+											class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-600 dark:placeholder:text-base-400"
 											bind:value={sourceForm.collectionField}
 											on:input={markUntested}
 											placeholder="collection_name"
@@ -922,7 +922,7 @@
 									<div class="flex flex-1 items-center">
 										<input
 											id="external-source-content-field"
-											class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700"
+											class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-600 dark:placeholder:text-base-400"
 											bind:value={sourceForm.contentField}
 											on:input={markUntested}
 											placeholder={sourceForm.provider === 'pgvector' ? 'text' : 'payload.text'}
@@ -940,7 +940,7 @@
 									<div class="flex flex-1 items-center">
 										<input
 											id="external-source-vector-field"
-											class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700"
+											class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-600 dark:placeholder:text-base-400"
 											bind:value={sourceForm.vectorField}
 											on:input={markUntested}
 											placeholder={sourceForm.provider === 'qdrant' ? $i18n.t('Default') : 'vector'}
@@ -960,7 +960,7 @@
 									<div class="flex flex-1 items-center">
 										<input
 											id="external-source-metadata-field"
-											class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700"
+											class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-600 dark:placeholder:text-base-400"
 											bind:value={sourceForm.metadataField}
 											on:input={markUntested}
 											placeholder={sourceForm.provider === 'pgvector'
@@ -979,7 +979,7 @@
 									<div class="flex flex-1 items-center">
 										<input
 											id="external-source-document-id-field"
-											class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700"
+											class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-600 dark:placeholder:text-base-400"
 											bind:value={sourceForm.documentIdField}
 											on:input={markUntested}
 											placeholder="id"
@@ -1006,7 +1006,7 @@
 									<div class="flex flex-1 items-center">
 										<input
 											id="external-source-test-query"
-											class="w-full flex-1 text-sm bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700"
+											class="w-full flex-1 text-sm bg-transparent outline-hidden placeholder:text-base-600 dark:placeholder:text-base-400"
 											bind:value={sourceForm.testQuery}
 											on:input={markUntested}
 											placeholder={$i18n.t('Ask a test question')}
@@ -1270,7 +1270,7 @@
 	</div>
 
 	{#if items.length === 0 && !connections.some(hasStoreIds)}
-		<div class="text-[0.6875rem] text-base-400 dark:text-base-600">
+		<div class="text-[0.6875rem] text-base-600 dark:text-base-400">
 			{$i18n.t('No external knowledge sources configured.')}
 		</div>
 	{/if}

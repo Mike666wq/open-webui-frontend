@@ -300,7 +300,7 @@
 						</div>
 
 						{#if (servers ?? []).length === 0}
-							<div class="text-[0.6875rem] text-base-400 dark:text-base-600">
+							<div class="text-[0.6875rem] text-base-600 dark:text-base-400">
 								{servers === null
 									? $i18n.t('Failed to load connections')
 									: $i18n.t('No tool server connections configured.')}
@@ -465,7 +465,7 @@
 						</div>
 
 						{#if (machineConnections ?? []).length === 0}
-							<div class="text-[0.6875rem] text-base-400 dark:text-base-600">
+							<div class="text-[0.6875rem] text-base-600 dark:text-base-400">
 								{machineConnections === null
 									? $i18n.t('Failed to load machines')
 									: $i18n.t('No machines configured.')}

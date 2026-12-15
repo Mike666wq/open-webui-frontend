@@ -102,7 +102,7 @@
 							class="line-clamp-2 {task.status === 'completed'
 								? 'line-through text-base-400 dark:text-base-500'
 								: task.status === 'cancelled'
-									? 'line-through text-base-400 dark:text-base-600'
+									? 'line-through text-base-600 dark:text-base-400'
 									: 'text-base-700 dark:text-base-300'}"
 						>
 							{idx + 1}. {task.content}

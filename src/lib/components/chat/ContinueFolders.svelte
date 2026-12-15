@@ -23,7 +23,7 @@
 
 {#if $activeFolders.length}
 	<div class="w-full px-1 mb-3 text-left">
-		<h3 id="continue-folders-heading" class="mb-1 -mx-1 text-xs text-base-400 dark:text-base-500">
+		<h3 id="continue-folders-heading" class="mb-1 -mx-1 text-xs text-[color:var(--mist-muted)]">
 			{$i18n.t('Continue')}
 		</h3>
 
@@ -56,7 +56,7 @@
 						<span class="flex flex-1 min-w-0 items-center gap-2">
 							<span
 								dir="auto"
-								class="min-w-0 truncate text-base-500 dark:text-base-400 transition-colors duration-75 group-hover:text-base-900 dark:group-hover:text-base-100"
+								class="min-w-0 truncate text-[color:var(--mist-muted)] transition-colors duration-75 group-hover:text-base-900 dark:group-hover:text-base-100"
 							>
 								{folder.name}
 							</span>
@@ -69,14 +69,14 @@
 								</span>
 							{/if}
 							<span
-								class="flex-1 min-w-0 translate-y-[0.03125rem] truncate font-mono text-[0.6875rem] text-base-400 dark:text-base-600"
+								class="flex-1 min-w-0 translate-y-[0.03125rem] truncate font-mono text-[0.6875rem] text-[color:var(--mist-muted)]"
 							>
 								{[machine?.name, shortenHome(folder.directory ?? '')].filter(Boolean).join(' ')}
 							</span>
 						</span>
 						{#if folder.terminals}
 							<span
-								class="flex shrink-0 items-center gap-0.5 text-xs tabular-nums text-base-400 dark:text-base-600"
+								class="flex shrink-0 items-center gap-0.5 text-xs tabular-nums text-[color:var(--mist-muted)]"
 								role="img"
 								aria-label="{$i18n.t('Terminal')}: {folder.terminals}"
 							>
@@ -96,17 +96,17 @@
 						{#if !folder.terminals && !folder.ports.length && folder.tabs.length}
 							<span
 								dir="auto"
-								class="max-w-[40%] shrink-0 truncate text-xs text-base-400 dark:text-base-600"
+								class="max-w-[40%] shrink-0 truncate text-xs text-[color:var(--mist-muted)]"
 							>
 								{folder.tabs.join(' · ')}
 							</span>
 						{/if}
 						{#if folder.ports.length}
-							<span class="shrink-0 text-xs tabular-nums text-base-400 dark:text-base-600">
+							<span class="shrink-0 text-xs tabular-nums text-[color:var(--mist-muted)]">
 								{folder.ports.map((port) => `:${port}`).join(' ')}
 							</span>
 						{/if}
-						<span class="shrink-0 text-xs tabular-nums text-base-400 dark:text-base-600">
+						<span class="shrink-0 text-xs tabular-nums text-[color:var(--mist-muted)]">
 							{formatTime(folder.updated_at)}
 						</span>
 					</a>

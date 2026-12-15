@@ -40,7 +40,7 @@
 	// Audio speed control
 	let playbackRate = 1;
 	const inputClass =
-		'h-7 w-full rounded-lg border border-base-100/50 bg-base-50/40 px-2 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-300 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-700 dark:focus:border-blue-500';
+		'h-7 w-full rounded-lg border border-base-100/50 bg-base-50/40 px-2 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-600 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-400 dark:focus:border-blue-500';
 
 	const getVoices = async () => {
 		if (TTSEngine === 'browser-kokoro') {
@@ -215,7 +215,7 @@
 							bind:value={STTLanguage}
 							aria-label={$i18n.t('Speech-to-Text Language')}
 							placeholder={$i18n.t('e.g. en')}
-							class="h-7 w-24 rounded-lg border border-base-100/50 bg-base-50/40 px-2 text-right text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-300 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-700 dark:focus:border-blue-500"
+							class="h-7 w-24 rounded-lg border border-base-100/50 bg-base-50/40 px-2 text-right text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-600 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-400 dark:focus:border-blue-500"
 						/>
 					</Tooltip>
 				</UserSettingRow>
@@ -296,7 +296,7 @@
 				label={$i18n.t('settings.personal.audio.speechPlaybackSpeed.label')}
 				description={$i18n.t('settings.personal.audio.speechPlaybackSpeed.description')}
 			>
-				<div class="relative flex items-center gap-1.5 text-xs text-base-400 dark:text-base-600">
+				<div class="relative flex items-center gap-1.5 text-xs text-base-600 dark:text-base-400">
 					<input
 						type="number"
 						min="0"
@@ -345,7 +345,7 @@
 						</div>
 					</div>
 
-					<div class="text-[0.6875rem] text-base-400 dark:text-base-600">
+					<div class="text-[0.6875rem] text-base-600 dark:text-base-400">
 						{$i18n.t('Please do not close the settings page while loading the model.')}
 					</div>
 				</UserSettingSection>

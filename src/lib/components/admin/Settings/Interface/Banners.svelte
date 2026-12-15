@@ -42,7 +42,7 @@
 		>
 			<Tooltip content={$i18n.t('Reorder')}>
 				<div
-					class="item-handle flex h-6 w-3 shrink-0 cursor-move items-center justify-center text-base-400 dark:text-base-600"
+					class="item-handle flex h-6 w-3 shrink-0 cursor-move items-center justify-center text-base-600 dark:text-base-400"
 				>
 					<EllipsisVertical className="size-3.5" />
 				</div>
@@ -63,7 +63,7 @@
 				</SettingsSelect>
 				<div class="w-full min-w-0 flex-1 sm:pt-0.5">
 					<LocalizedField
-						className="block min-h-5 max-h-40 w-full resize-none bg-transparent text-[0.8125rem] leading-5 text-base-700 outline-hidden placeholder:text-base-300 dark:text-base-200 dark:placeholder:text-base-700 [field-sizing:content]"
+						className="block min-h-5 max-h-40 w-full resize-none bg-transparent text-[0.8125rem] leading-5 text-base-700 outline-hidden placeholder:text-base-600 dark:text-base-200 dark:placeholder:text-base-400 [field-sizing:content]"
 						placeholder={$i18n.t('Content')}
 						bind:value={banner.content}
 						bind:translations={banner.i18n}

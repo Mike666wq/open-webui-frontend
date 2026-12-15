@@ -67,14 +67,21 @@
 	  #171717/white) the mixes reproduce the greys.
 	*/
 	html:not(.dark) {
+		/* Defaults keep the base scale computable without user theme colours;
+		 * an inline --app-bg/--app-fg from the theme picker still wins. */
+		--app-bg: #ffffff;
+		--app-fg: #000000;
 		--app-base-0: color-mix(in oklab, var(--app-fg) 0%, var(--app-bg));
 		--app-base-50: color-mix(in oklab, var(--app-fg) 2%, var(--app-bg));
 		--app-base-100: color-mix(in oklab, var(--app-fg) 6%, var(--app-bg));
 		--app-base-200: color-mix(in oklab, var(--app-fg) 8%, var(--app-bg));
 		--app-base-300: color-mix(in oklab, var(--app-fg) 15%, var(--app-bg));
 		--app-base-400: color-mix(in oklab, var(--app-fg) 23%, var(--app-bg));
-		--app-base-500: color-mix(in oklab, var(--app-fg) 31%, var(--app-bg));
-		--app-base-600: color-mix(in oklab, var(--app-fg) 49%, var(--app-bg));
+		/* 49% keeps light muted text at >= 4.5:1 on white, glass and the mist
+		 * canvas (was 31% = #9b9b9b: 2.78:1 on white, 2.23:1 on the canvas).
+		 * 600/700 move up a step so the scale stays monotonic. */
+		--app-base-500: color-mix(in oklab, var(--app-fg) 49%, var(--app-bg));
+		--app-base-600: color-mix(in oklab, var(--app-fg) 53%, var(--app-bg));
 		--app-base-700: color-mix(in oklab, var(--app-fg) 58%, var(--app-bg));
 		--app-base-800: color-mix(in oklab, var(--app-fg) 68%, var(--app-bg));
 		--app-base-850: color-mix(in oklab, var(--app-fg) 73%, var(--app-bg));
@@ -84,6 +91,8 @@
 	}
 
 	html.dark {
+		--app-bg: #171717;
+		--app-fg: #ffffff;
 		--app-base-0: color-mix(in oklab, var(--app-fg) 100%, var(--app-bg));
 		--app-base-50: color-mix(in oklab, var(--app-fg) 97.5%, var(--app-bg));
 		--app-base-100: color-mix(in oklab, var(--app-fg) 92.5%, var(--app-bg));

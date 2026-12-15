@@ -11,7 +11,7 @@
 		getVoices as _getVoices,
 		type RealtimeConfig
 	} from '$lib/apis/audio';
-	import { config, user } from '$lib/stores';
+	import { config, showSettings } from '$lib/stores';
 
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import SensitiveInput from '$lib/components/common/SensitiveInput.svelte';
@@ -207,11 +207,11 @@
 	let providerVoices: Voice[] = [];
 	let models: Awaited<ReturnType<typeof _getModels>>['models'] = [];
 	const inputClass =
-		'w-full h-7 rounded-lg border border-base-100/50 bg-base-50/40 px-2 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-300 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-700 dark:focus:border-blue-500';
+		'w-full h-7 rounded-lg border border-base-100/50 bg-base-50/40 px-2 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-600 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-400 dark:focus:border-blue-500';
 	const textareaClass =
-		'w-full rounded-lg border border-base-100/50 bg-base-50/40 px-2 py-1.5 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-300 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-700 dark:focus:border-blue-500';
+		'w-full rounded-lg border border-base-100/50 bg-base-50/40 px-2 py-1.5 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-600 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-400 dark:focus:border-blue-500';
 	const linkedHelpClass =
-		'text-[0.6875rem] text-base-400 dark:text-base-600 [&_a]:text-base-900 [&_a]:hover:underline dark:[&_a]:text-base-300';
+		'text-[0.6875rem] text-base-600 dark:text-base-400 [&_a]:text-[color:var(--mist-accent-text)] [&_a]:underline [&_a]:underline-offset-2';
 
 	const getModels = async () => {
 		if (TTS_ENGINE === '') {
@@ -415,11 +415,6 @@
 	{/if}
 
 	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
-		{#if $user?.role === 'admin'}
-			{#await import('./AsrStatusCard.svelte') then { default: AsrStatusCard }}
-				<AsrStatusCard />
-			{/await}
-		{/if}
 		<AdminSettingSection title={$i18n.t('Voice calls')} first>
 			<AdminSettingRow label={$i18n.t('Call mode')}>
 				<SettingsSelect bind:value={realtime.ENABLED} ariaLabel={$i18n.t('Call mode')}>
@@ -541,27 +536,19 @@
 
 		<AdminSettingSection title={$i18n.t('settings.admin.audio.sections.speechToText.title')}>
 			<AdminSettingRow
-				label={$i18n.t('settings.admin.audio.speechToTextEngine.label')}
-				description={$i18n.t('settings.admin.audio.speechToTextEngine.description')}
-				let:labelId
+				label={$i18n.t('settings.admin.media.transcriptionManagedTitle')}
+				description={$i18n.t('settings.admin.media.transcriptionManaged')}
 			>
-				<SettingsSelect
-					id={`${labelId}-control`}
-					bind:value={STT_ENGINE}
-					placeholder={$i18n.t('Select an engine')}
+				<button
+					type="button"
+					class="rounded-lg border border-base-100/60 px-2.5 py-1 text-xs text-base-600 transition hover:text-base-900 dark:border-base-0/10 dark:text-base-400 dark:hover:text-base-0"
+					data-testid="audio-open-model-connections"
+					on:click={() => showSettings.set('connections')}
 				>
-					<option value="" disabled={$config?.features?.slim === true}
-						>{$i18n.t('Whisper (Local)')}</option
-					>
-					<option value="openai">{$i18n.t('OpenAI')}</option>
-					<option value="web">{$i18n.t('Web API')}</option>
-					<option value="deepgram">{$i18n.t('Deepgram')}</option>
-					<option value="azure">{$i18n.t('Azure AI Speech')}</option>
-					<option value="mistral">{$i18n.t('MistralAI')}</option>
-				</SettingsSelect>
+					{$i18n.t('settings.admin.media.openModelConnections')}
+				</button>
 			</AdminSettingRow>
 
-			{#if STT_ENGINE !== 'web'}
 				<AdminSettingField
 					label={$i18n.t('settings.admin.audio.supportedMimeTypes.label')}
 					description={$i18n.t('settings.admin.audio.supportedMimeTypes.description')}
@@ -574,30 +561,6 @@
 						placeholder={$i18n.t('e.g., audio/wav,audio/mpeg,video/* (leave blank for defaults)')}
 					/>
 				</AdminSettingField>
-			{/if}
-
-			{#if STT_ENGINE === 'openai'}
-				<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-					<AdminSettingField
-						label={$i18n.t('settings.admin.audio.sttOpenaiApiBaseUrl.label')}
-						forId="stt-openai-api-base-url"
-					>
-						<input
-							id="stt-openai-api-base-url"
-							class={inputClass}
-							placeholder={$i18n.t('settings.admin.audio.sttOpenaiApiBaseUrl.label')}
-							bind:value={STT_OPENAI_API_BASE_URL}
-							required
-						/>
-					</AdminSettingField>
-					<AdminSettingField label={$i18n.t('settings.admin.audio.sttOpenaiApiKey.label')}>
-						<SensitiveInput
-							variant="settings"
-							placeholder={$i18n.t('settings.admin.audio.sttOpenaiApiKey.label')}
-							bind:value={STT_OPENAI_API_KEY}
-						/>
-					</AdminSettingField>
-				</div>
 
 				<AdminSettingRow
 					label={$i18n.t('settings.admin.audio.requestFormat.label')}
@@ -610,155 +573,8 @@
 					</SettingsSelect>
 				</AdminSettingRow>
 
-				<AdminSettingField
-					label={$i18n.t('settings.admin.audio.sttModel.label')}
-					forId="stt-openai-model"
-				>
-					<input
-						id="stt-openai-model"
-						list="stt-openai-model-list"
-						class={inputClass}
-						bind:value={STT_MODEL}
-						placeholder={$i18n.t('Select a model')}
-					/>
-					<datalist id="stt-openai-model-list">
-						<option value="whisper-1"></option>
-					</datalist>
-				</AdminSettingField>
-			{:else if STT_ENGINE === 'deepgram'}
-				<AdminSettingField label={$i18n.t('settings.admin.audio.sttDeepgramApiKey.label')}>
-					<SensitiveInput
-						variant="settings"
-						placeholder={$i18n.t('settings.admin.audio.sttDeepgramApiKey.label')}
-						bind:value={STT_DEEPGRAM_API_KEY}
-						required
-					/>
-				</AdminSettingField>
-
-				<AdminSettingField
-					label={$i18n.t('settings.admin.audio.sttModel.label')}
-					description={$i18n.t('settings.admin.audio.sttModel.description')}
-					forId="stt-deepgram-model"
-				>
-					<input
-						id="stt-deepgram-model"
-						class={inputClass}
-						bind:value={STT_MODEL}
-						placeholder={$i18n.t('Select a model (optional)')}
-					/>
-					<div class="mt-1 {linkedHelpClass}">
-						<a href="https://developers.deepgram.com/docs/models" target="_blank">
-							{$i18n.t('Click here to see available models.')}
-						</a>
-					</div>
-				</AdminSettingField>
-			{:else if STT_ENGINE === 'azure'}
-				<AdminSettingField label={$i18n.t('settings.admin.audio.sttAzureApiKey.label')}>
-					<SensitiveInput
-						variant="settings"
-						placeholder={$i18n.t('settings.admin.audio.sttAzureApiKey.label')}
-						bind:value={STT_AZURE_API_KEY}
-						required
-					/>
-				</AdminSettingField>
-
-				<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-					<AdminSettingField
-						label={$i18n.t('settings.admin.audio.sttAzureRegion.label')}
-						forId="stt-azure-region"
-					>
-						<input
-							id="stt-azure-region"
-							class={inputClass}
-							bind:value={STT_AZURE_REGION}
-							placeholder={$i18n.t('e.g., westus (leave blank for eastus)')}
-						/>
-					</AdminSettingField>
-					<AdminSettingField
-						label={$i18n.t('settings.admin.audio.languageLocales.label')}
-						forId="stt-azure-locales"
-					>
-						<input
-							id="stt-azure-locales"
-							class={inputClass}
-							bind:value={STT_AZURE_LOCALES}
-							placeholder={$i18n.t('e.g., en-US,ja-JP (leave blank for auto-detect)')}
-						/>
-					</AdminSettingField>
-					<AdminSettingField
-						label={$i18n.t('settings.admin.audio.sttAzureBaseUrl.label')}
-						forId="stt-azure-base-url"
-					>
-						<input
-							id="stt-azure-base-url"
-							class={inputClass}
-							bind:value={STT_AZURE_BASE_URL}
-							placeholder={$i18n.t('(leave blank for to use commercial endpoint)')}
-						/>
-					</AdminSettingField>
-					<AdminSettingField
-						label={$i18n.t('settings.admin.audio.maxSpeakers.label')}
-						forId="stt-azure-max-speakers"
-					>
-						<input
-							id="stt-azure-max-speakers"
-							class={inputClass}
-							bind:value={STT_AZURE_MAX_SPEAKERS}
-							placeholder={$i18n.t('e.g., 3, 4, 5 (leave blank for default)')}
-						/>
-					</AdminSettingField>
-				</div>
-			{:else if STT_ENGINE === 'mistral'}
-				<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-					<AdminSettingField
-						label={$i18n.t('settings.admin.audio.sttMistralApiBaseUrl.label')}
-						forId="stt-mistral-api-base-url"
-					>
-						<input
-							id="stt-mistral-api-base-url"
-							class={inputClass}
-							placeholder={$i18n.t('settings.admin.audio.sttMistralApiBaseUrl.label')}
-							bind:value={STT_MISTRAL_API_BASE_URL}
-							required
-						/>
-					</AdminSettingField>
-					<AdminSettingField label={$i18n.t('settings.admin.audio.sttMistralApiKey.label')}>
-						<SensitiveInput
-							variant="settings"
-							placeholder={$i18n.t('settings.admin.audio.sttMistralApiKey.label')}
-							bind:value={STT_MISTRAL_API_KEY}
-							required
-						/>
-					</AdminSettingField>
-				</div>
-
-				<AdminSettingField
-					label={$i18n.t('settings.admin.audio.mistralSttModel.label')}
-					description={$i18n.t('settings.admin.audio.mistralSttModel.description')}
-					forId="stt-mistral-model"
-				>
-					<input
-						id="stt-mistral-model"
-						class={inputClass}
-						bind:value={STT_MODEL}
-						placeholder="voxtral-mini-latest"
-					/>
-					<div class="mt-1 {linkedHelpClass}">
-						<a href="https://docs.mistral.ai/capabilities/audio_transcription" target="_blank">
-							{$i18n.t('Learn more about Voxtral transcription.')}
-						</a>
-					</div>
-				</AdminSettingField>
-
-				<AdminSettingRow
-					label={$i18n.t('settings.admin.audio.useChatCompletionsApi.label')}
-					description={$i18n.t('settings.admin.audio.useChatCompletionsApi.description')}
-					let:labelId
-				>
-					<Switch bind:state={STT_MISTRAL_USE_CHAT_COMPLETIONS} ariaLabelledbyId={labelId} />
-				</AdminSettingRow>
-			{:else if STT_ENGINE === ''}
-				<!-- LICENSE covers this Open WebUI wordmark.
+			{#if STT_ENGINE === ''}
+<!-- LICENSE covers this Open WebUI wordmark.
 					Do not alter, remove, obscure, or replace it except as LICENSE permits:
 					https://docs.openwebui.com/license. -->
 				<AdminSettingField

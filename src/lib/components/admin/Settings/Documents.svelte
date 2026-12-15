@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { config } from '$lib/stores';
+	import { config, showSettings } from '$lib/stores';
 	import { getBackendConfig } from '$lib/apis';
 	import { toast } from 'svelte-sonner';
 
@@ -218,11 +218,11 @@
 		'RAG_EXTERNAL_RERANKER_API_KEY'
 	];
 	const inputClass =
-		'w-full h-7 rounded-lg border border-base-100/50 bg-base-50/40 px-2 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-300 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-700 dark:focus:border-blue-500';
+		'w-full h-7 rounded-lg border border-base-100/50 bg-base-50/40 px-2 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-600 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-400 dark:focus:border-blue-500';
 	const actionButtonClass =
 		'shrink-0 text-xs text-base-500 transition-colors hover:text-base-900 dark:text-base-500 dark:hover:text-base-0';
 	const textareaClass =
-		'w-full rounded-lg border border-base-100/50 bg-base-50/40 px-2 py-1.5 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-300 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-700 dark:focus:border-blue-500';
+		'w-full rounded-lg border border-base-100/50 bg-base-50/40 px-2 py-1.5 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-600 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-400 dark:focus:border-blue-500';
 
 	const embeddingModelUpdateHandler = async () => {
 		if (updateEmbeddingModelLoading) return;
@@ -1251,184 +1251,18 @@
 			{#if !RAGConfig.BYPASS_EMBEDDING_AND_RETRIEVAL}
 				<AdminSettingSection title={$i18n.t('settings.admin.documents.sections.embedding.title')}>
 					<AdminSettingRow
-						label={$i18n.t('settings.admin.documents.embeddingModelEngine.label')}
-						description={$i18n.t('settings.admin.documents.embeddingModelEngine.description')}
-						let:labelId
+						label={$i18n.t('settings.admin.media.embeddingManagedTitle')}
+						description={$i18n.t('settings.admin.media.embeddingManaged')}
 					>
-						<SettingsSelect
-							id={`${labelId}-control`}
-							bind:value={RAG_EMBEDDING_ENGINE}
-							placeholder={$i18n.t('Select an embedding model engine')}
-							on:change={(e) => {
-								if (e.target.value === 'ollama') {
-									RAG_EMBEDDING_MODEL = '';
-								} else if (e.target.value === 'openai') {
-									RAG_EMBEDDING_MODEL = 'text-embedding-3-small';
-								} else if (e.target.value === 'azure_openai') {
-									RAG_EMBEDDING_MODEL = 'text-embedding-3-small';
-								} else if (e.target.value === '') {
-									RAG_EMBEDDING_MODEL = 'sentence-transformers/all-MiniLM-L6-v2';
-								}
-							}}
+						<button
+							type="button"
+							class="rounded-lg border border-base-100/60 px-2.5 py-1 text-xs text-base-600 transition hover:text-base-900 dark:border-base-0/10 dark:text-base-400 dark:hover:text-base-0"
+							data-testid="documents-open-model-connections"
+							on:click={() => showSettings.set('connections')}
 						>
-							<option value="" disabled={$config?.features?.slim === true}
-								>{$i18n.t('Default (SentenceTransformers)')}</option
-							>
-							<option value="ollama">{$i18n.t('Ollama')}</option>
-							<option value="openai">{$i18n.t('OpenAI')}</option>
-							<option value="azure_openai">{$i18n.t('Azure OpenAI')}</option>
-						</SettingsSelect>
+							{$i18n.t('settings.admin.media.openModelConnections')}
+						</button>
 					</AdminSettingRow>
-
-					{#if RAG_EMBEDDING_ENGINE === 'openai'}
-						<div class="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2">
-							<AdminSettingField
-								label={$i18n.t('settings.admin.documents.openaiurl.label')}
-								description={$i18n.t('settings.admin.documents.openaiurl.description')}
-								forId="embedding-openai-url"
-							>
-								<input
-									id="embedding-openai-url"
-									class={inputClass}
-									placeholder={$i18n.t('settings.admin.documents.openaiurl.label')}
-									bind:value={OpenAIUrl}
-									required
-								/>
-							</AdminSettingField>
-							<AdminSettingField
-								label={$i18n.t('settings.admin.documents.openaikey.label')}
-								description={$i18n.t('settings.admin.documents.openaikey.description')}
-							>
-								<SensitiveInput
-									variant="settings"
-									placeholder={$i18n.t('settings.admin.documents.openaikey.label')}
-									bind:value={OpenAIKey}
-									required={false}
-								/>
-							</AdminSettingField>
-						</div>
-					{:else if RAG_EMBEDDING_ENGINE === 'ollama'}
-						<div class="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2">
-							<AdminSettingField
-								label={$i18n.t('settings.admin.documents.ollamaurl.label')}
-								description={$i18n.t('settings.admin.documents.ollamaurl.description')}
-								forId="embedding-ollama-url"
-							>
-								<input
-									id="embedding-ollama-url"
-									class={inputClass}
-									placeholder={$i18n.t('settings.admin.documents.ollamaurl.label')}
-									bind:value={OllamaUrl}
-									required
-								/>
-							</AdminSettingField>
-							<AdminSettingField
-								label={$i18n.t('settings.admin.documents.ollamakey.label')}
-								description={$i18n.t('settings.admin.documents.ollamakey.description')}
-							>
-								<SensitiveInput
-									variant="settings"
-									placeholder={$i18n.t('settings.admin.documents.ollamakey.label')}
-									bind:value={OllamaKey}
-									required={false}
-								/>
-							</AdminSettingField>
-						</div>
-					{:else if RAG_EMBEDDING_ENGINE === 'azure_openai'}
-						<div class="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2">
-							<AdminSettingField
-								label={$i18n.t('settings.admin.documents.azureopenaiurl.label')}
-								description={$i18n.t('settings.admin.documents.azureopenaiurl.description')}
-								forId="embedding-azure-openai-url"
-							>
-								<input
-									id="embedding-azure-openai-url"
-									class={inputClass}
-									placeholder={$i18n.t('settings.admin.documents.azureopenaiurl.label')}
-									bind:value={AzureOpenAIUrl}
-									required
-								/>
-							</AdminSettingField>
-							<AdminSettingField
-								label={$i18n.t('settings.admin.documents.azureopenaikey.label')}
-								description={$i18n.t('settings.admin.documents.azureopenaikey.description')}
-							>
-								<SensitiveInput
-									variant="settings"
-									placeholder={$i18n.t('settings.admin.documents.azureopenaikey.label')}
-									bind:value={AzureOpenAIKey}
-								/>
-							</AdminSettingField>
-							<AdminSettingField
-								label={$i18n.t('settings.admin.documents.version.label')}
-								description={$i18n.t('settings.admin.documents.version.description')}
-								forId="embedding-azure-openai-version"
-							>
-								<input
-									id="embedding-azure-openai-version"
-									class={inputClass}
-									placeholder={$i18n.t('settings.admin.documents.version.label')}
-									bind:value={AzureOpenAIVersion}
-									required
-								/>
-							</AdminSettingField>
-						</div>
-					{/if}
-
-					<AdminSettingField
-						label={$i18n.t('settings.admin.documents.embeddingModel.label')}
-						description={$i18n.t('settings.admin.documents.embeddingModel.description')}
-						forId="embedding-model"
-					>
-						<div class="flex w-full gap-2">
-							<input
-								id="embedding-model"
-								class={inputClass}
-								placeholder={RAG_EMBEDDING_ENGINE === 'ollama'
-									? $i18n.t('Set embedding model')
-									: $i18n.t('Set embedding model (e.g. {{model}})', {
-											model: RAG_EMBEDDING_MODEL.slice(-40)
-										})}
-								bind:value={RAG_EMBEDDING_MODEL}
-								required={RAG_EMBEDDING_ENGINE === 'ollama'}
-							/>
-
-							{#if RAG_EMBEDDING_ENGINE === ''}
-								<button
-									class="flex size-7 shrink-0 items-center justify-center rounded-lg text-base-500 transition-colors hover:bg-base-1000/5 hover:text-base-900 dark:text-base-500 dark:hover:bg-base-0/5 dark:hover:text-base-0"
-									type="button"
-									on:click={() => {
-										embeddingModelUpdateHandler();
-									}}
-									aria-disabled={updateEmbeddingModelLoading}
-									aria-label={$i18n.t('settings.admin.documents.updateEmbeddingModel.label')}
-								>
-									{#if updateEmbeddingModelLoading}
-										<Spinner />
-									{:else}
-										<svg
-											xmlns="http://www.w3.org/2000/svg"
-											viewBox="0 0 16 16"
-											fill="currentColor"
-											class="size-4"
-										>
-											<path
-												d="M8.75 2.75a.75.75 0 0 0-1.5 0v5.69L5.03 6.22a.75.75 0 0 0-1.06 1.06l3.5 3.5a.75.75 0 0 0 1.06 0l3.5-3.5a.75.75 0 0 0-1.06-1.06L8.75 8.44V2.75Z"
-											/>
-											<path
-												d="M3.5 9.75a.75.75 0 0 0-1.5 0v1.5A2.75 2.75 0 0 0 4.75 14h6.5A2.75 2.75 0 0 0 14 11.25v-1.5a.75.75 0 0 0-1.5 0v1.5c0 .69-.56 1.25-1.25 1.25h-6.5c-.69 0-1.25-.56-1.25-1.25v-1.5Z"
-											/>
-										</svg>
-									{/if}
-								</button>
-							{/if}
-						</div>
-						<div class="mt-1 text-[0.6875rem] text-base-400 dark:text-base-600">
-							{$i18n.t(
-								'After changing the embedding model, reindex knowledge, knowledge search, and memory vectors for changes to take effect.'
-							)}
-						</div>
-					</AdminSettingField>
 
 					<AdminSettingRow
 						label={$i18n.t('settings.admin.documents.embeddingBatchSize.label')}
@@ -1749,7 +1583,7 @@
 											class="h-2 w-full cursor-pointer appearance-none rounded-lg dark:bg-base-700"
 										/>
 										<div
-											class="flex justify-between py-0.5 text-[0.6875rem] text-base-400 dark:text-base-600"
+											class="flex justify-between py-0.5 text-[0.6875rem] text-base-600 dark:text-base-400"
 										>
 											<div>{$i18n.t('semantic')}</div>
 											<div>{$i18n.t('lexical')}</div>
@@ -1792,7 +1626,7 @@
 					</Tooltip>
 
 					{#if RAGConfig.RAG_TEMPLATE && (RAGConfig.RAG_TEMPLATE.match(/\[context\]/g) || []).length + (RAGConfig.RAG_TEMPLATE.match(/\{\{CONTEXT\}\}/g) || []).length > 1}
-						<div class="mt-1 text-[0.6875rem] text-base-400 dark:text-base-600">
+						<div class="mt-1 text-[0.6875rem] text-base-600 dark:text-base-400">
 							{$i18n.t(
 								'This template contains multiple context placeholders ([context] or {{CONTEXT}}). Context will be injected at each occurrence.'
 							)}

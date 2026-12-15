@@ -63,7 +63,7 @@
 			<DropdownMenu slot="content" className="w-48">
 				<div class="flex h-[1.6875rem] items-center gap-2 px-2">
 					<input
-						class="min-w-0 flex-1 bg-transparent text-[0.8125rem] outline-none placeholder:text-base-400 dark:placeholder:text-base-500"
+						class="min-w-0 flex-1 bg-transparent text-[0.8125rem] outline-none placeholder:text-base-600 dark:placeholder:text-base-400"
 						aria-label={$i18n.t('Set priority to…')}
 						placeholder={$i18n.t('Set priority to…')}
 						bind:value={query}

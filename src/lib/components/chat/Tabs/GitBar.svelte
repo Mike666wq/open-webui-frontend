@@ -537,7 +537,7 @@
 				<span class="absolute inset-x-0 -top-1.5 -bottom-1.5 bg-transparent"></span>
 			</div>
 		{/if}
-		<div class="flex min-w-0 items-center h-7 pl-3 pr-1 text-base-400 dark:text-base-600">
+		<div class="flex min-w-0 items-center h-7 pl-3 pr-1 text-base-600 dark:text-base-400">
 			<Dropdown side="top" maxHeight="15rem" bind:show={showBranches} onOpenChange={loadBranches}>
 				<button
 					class="group/selector flex min-w-0 max-w-32 shrink items-center gap-1.5 h-6 -ml-1.5 px-1.5 rounded-md hover:text-base-700 dark:hover:text-base-300 transition-colors duration-75"
@@ -552,7 +552,7 @@
 					<DropdownMenu className="w-56 text-xs">
 						<div class="flex items-center gap-1.5 h-6 mt-0.5 mx-2">
 							<Icon name="search" size={13} class="text-base-300 dark:text-base-600" /><input
-								class="min-w-0 flex-1 bg-transparent text-[0.6875rem] text-base-500 dark:text-base-400 placeholder:text-base-300 dark:placeholder:text-base-600 outline-none"
+								class="min-w-0 flex-1 bg-transparent text-[0.6875rem] text-base-500 dark:text-base-400 placeholder:text-base-600 dark:placeholder:text-base-400 outline-none"
 								aria-label={$i18n.t('Search branches')}
 								placeholder={$i18n.t('Search branches')}
 								bind:value={branchSearch}
@@ -659,7 +659,7 @@
 					<DropdownMenu className="w-56 text-xs">
 						<div class="flex items-center gap-1.5 h-6 mt-0.5 mx-2">
 							<Icon name="search" size={13} class="text-base-300 dark:text-base-600" /><input
-								class="min-w-0 flex-1 bg-transparent text-[0.6875rem] text-base-500 dark:text-base-400 placeholder:text-base-300 dark:placeholder:text-base-600 outline-none"
+								class="min-w-0 flex-1 bg-transparent text-[0.6875rem] text-base-500 dark:text-base-400 placeholder:text-base-600 dark:placeholder:text-base-400 outline-none"
 								aria-label={$i18n.t('Search worktrees')}
 								placeholder={$i18n.t('Search worktrees')}
 								bind:value={worktreeSearch}
@@ -854,7 +854,7 @@
 										></button
 									>
 									<div
-										class="px-2 pb-0.5 pt-1 text-[0.625rem] leading-none uppercase text-base-400 dark:text-base-600"
+										class="px-2 pb-0.5 pt-1 text-[0.625rem] leading-none uppercase text-base-600 dark:text-base-400"
 									>
 										{$i18n.t('Display')}
 									</div>
@@ -1020,7 +1020,7 @@
 											</button>
 											<div class="flex min-w-0 flex-1 items-center gap-0.5 h-full">
 												{#if file.path.includes('/')}<button
-														class="min-w-0 truncate text-[0.625rem] text-base-400 dark:text-base-600"
+														class="min-w-0 truncate text-[0.625rem] text-base-600 dark:text-base-400"
 														aria-label={`${$i18n.t('View changes')} ${file.path}`}
 														on:click={() => selectFile(file, file.staged)}
 														>{file.path.slice(0, file.path.lastIndexOf('/') + 1)}</button
@@ -1086,7 +1086,7 @@
 										</div>
 									{/each}
 									{#if !status.files.length}<div
-											class="flex h-full items-center justify-center p-3 text-center text-[0.6875rem] text-base-400 dark:text-base-600"
+											class="flex h-full items-center justify-center p-3 text-center text-[0.6875rem] text-base-600 dark:text-base-400"
 										>
 											{$i18n.t('No changes')}
 										</div>{/if}
@@ -1100,13 +1100,13 @@
 								>
 									<div class="rounded-lg overflow-hidden">
 										<input
-											class="w-full h-6 px-1 bg-transparent text-[0.6875rem] text-base-900 dark:text-base-0 placeholder:text-base-400 dark:placeholder:text-base-600 outline-none"
+											class="w-full h-6 px-1 bg-transparent text-[0.6875rem] text-base-900 dark:text-base-0 placeholder:text-base-600 dark:placeholder:text-base-400 outline-none"
 											aria-label={$i18n.t('Commit summary')}
 											placeholder={$i18n.t('Summary')}
 											bind:value={summary}
 										/>
 										<textarea
-											class="block w-full px-1 py-1 bg-transparent text-[0.6875rem] text-base-900 dark:text-base-0 placeholder:text-base-400 dark:placeholder:text-base-600 outline-none resize-none border-t border-base-100/50 dark:border-base-0/2"
+											class="block w-full px-1 py-1 bg-transparent text-[0.6875rem] text-base-900 dark:text-base-0 placeholder:text-base-600 dark:placeholder:text-base-400 outline-none resize-none border-t border-base-100/50 dark:border-base-0/2"
 											rows="3"
 											aria-label={$i18n.t('Description')}
 											placeholder={$i18n.t('Description')}
@@ -1117,7 +1117,7 @@
 										class="w-full h-6 mt-1 rounded-lg text-[0.6875rem] font-normal transition-colors duration-75 {staged.length &&
 										summary.trim()
 											? 'bg-base-900 dark:bg-base-0 text-base-0 dark:text-base-1000 hover:bg-base-800 dark:hover:bg-base-0/90'
-											: 'bg-base-100 dark:bg-base-0/6 text-base-400 dark:text-base-600 cursor-default'}"
+											: 'bg-base-100 dark:bg-base-0/6 text-base-600 dark:text-base-400 cursor-default'}"
 										disabled={busy || !staged.length || !summary.trim()}
 									>
 										{staged.length
@@ -1151,7 +1151,7 @@
 														<span class="text-xs text-base-800 dark:text-base-200 truncate"
 															>{commit.message}</span
 														><span
-															class="text-[0.625rem] text-base-400 dark:text-base-600 font-mono truncate"
+															class="text-[0.625rem] text-base-600 dark:text-base-400 font-mono truncate"
 															>{commit.author} · {relativeTime(commit.date)}</span
 														>
 													</div>
@@ -1180,7 +1180,7 @@
 											>
 										</div>{/each}
 									{#if !commits.length}<div
-											class="flex h-full items-center justify-center p-3 text-center text-[0.6875rem] text-base-400 dark:text-base-600"
+											class="flex h-full items-center justify-center p-3 text-center text-[0.6875rem] text-base-600 dark:text-base-400"
 										>
 											{$i18n.t('No commits yet')}
 										</div>{/if}
@@ -1200,7 +1200,7 @@
 						>
 							{#if selected || selectedCommit}
 								<div
-									class="flex items-center gap-2 px-2 h-6 shrink-0 border-b border-base-100/50 dark:border-base-0/2 text-[0.625rem] font-mono text-base-400 dark:text-base-600"
+									class="flex items-center gap-2 px-2 h-6 shrink-0 border-b border-base-100/50 dark:border-base-0/2 text-[0.625rem] font-mono text-base-600 dark:text-base-400"
 								>
 									<button
 										class="@min-[560px]:hidden"
@@ -1226,13 +1226,13 @@
 											mode={diffMode}
 											{hideWhitespace}
 										/>{:else}<div
-											class="flex h-full items-center justify-center p-3 text-center text-base-400 dark:text-base-600"
+											class="flex h-full items-center justify-center p-3 text-center text-base-600 dark:text-base-400"
 										>
 											{$i18n.t('No text changes')}
 										</div>{/if}
 								</div>
 							{:else}<div
-									class="flex h-full items-center justify-center p-3 text-center text-[0.6875rem] text-base-400 dark:text-base-600"
+									class="flex h-full items-center justify-center p-3 text-center text-[0.6875rem] text-base-600 dark:text-base-400"
 								>
 									{$i18n.t(
 										view === 'history'

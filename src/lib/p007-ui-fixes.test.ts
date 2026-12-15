@@ -307,6 +307,23 @@ describe('P-007 K14: --mist-muted clears WCAG AA in both themes, by computation'
 		}
 	});
 
+	it('--mist-muted clears 4.5:1 on the preset canvas as well as the surface', () => {
+		// Sidebar group headers and home list metadata sit on the mist canvas via
+		// translucent glass, so the theme token must be safe against the canvas
+		// colour table too — not just the reading surface.
+		for (const preset of presets) {
+			for (const mode of ['light', 'dark'] as const) {
+				const colors = PRESET_PALETTES[preset][mode];
+				const tokens = themeColorTokens(colors);
+				const ratio = contrastRatio(tokens.muted, colors.canvas);
+				expect(
+					ratio,
+					`${preset}/${mode}: --mist-muted ${tokens.muted} on canvas ${colors.canvas} = ${ratio.toFixed(2)}:1`
+				).toBeGreaterThanOrEqual(4.5);
+			}
+		}
+	});
+
 	it('--mist-muted is dimmer than --mist-ink but still legible', () => {
 		const colors = PRESET_PALETTES['mist-blue'].dark;
 		const tokens = themeColorTokens(colors, surfaces[0]);

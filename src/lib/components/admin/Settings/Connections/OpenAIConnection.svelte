@@ -50,7 +50,7 @@
 		})}
 		placement="top-start"
 	>
-		<div class="flex w-full gap-2" class:opacity-50={!(config?.enable ?? true)}>
+		<div class="flex w-full gap-2">
 			<div class="flex-1 relative">
 				<button
 					type="button"
@@ -88,7 +88,7 @@
 		</div>
 	</Tooltip>
 
-	<div class="flex gap-1 items-center">
+	<div class="flex gap-1 items-center" class:opacity-60={!(config?.enable ?? true)}>
 		<Tooltip content={$i18n.t('Configure')} className="self-start">
 			<button
 				aria-label={$i18n.t('Configure')}

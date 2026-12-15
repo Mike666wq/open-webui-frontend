@@ -475,7 +475,7 @@
 				>
 					<Icon name="search" size={14} class="shrink-0" />
 					<input
-						class="min-w-0 flex-1 bg-transparent text-[0.8125rem] text-base-800 outline-hidden placeholder:text-base-400 dark:text-base-100 dark:placeholder:text-base-500"
+						class="min-w-0 flex-1 bg-transparent text-[0.8125rem] text-base-800 outline-hidden placeholder:text-base-600 dark:text-base-100 dark:placeholder:text-base-400"
 						data-focus-fallback
 						bind:value={query}
 						on:input={handleSearchInput}
@@ -653,7 +653,7 @@
 												className="hidden min-w-0 md:block"
 											>
 												<div
-													class="truncate text-[0.6875rem] leading-5 text-base-400 dark:text-base-600"
+													class="truncate text-[0.6875rem] leading-5 text-base-600 dark:text-base-400"
 												>
 													{formatTrigger(automation.data, $i18n)} · {formatDestination(automation)}
 												</div>

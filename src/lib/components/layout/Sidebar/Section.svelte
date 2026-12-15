@@ -129,7 +129,7 @@
 					<h2 class="flex flex-1 h-full">
 						<button
 							type="button"
-							class="group flex flex-1 h-full items-center gap-1 text-left text-xs text-base-400 hover:text-base-500 dark:text-base-500 dark:hover:text-base-400 transition-colors duration-100 {buttonClassName}"
+							class="group flex flex-1 h-full items-center gap-1 text-left text-xs text-[color:var(--mist-muted)] hover:text-base-800 dark:hover:text-base-200 transition-colors duration-100 {buttonClassName}"
 							id="{id}-button"
 							aria-expanded={open}
 							aria-controls="{id}-content"

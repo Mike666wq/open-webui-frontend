@@ -234,7 +234,7 @@
 
 						<input
 							data-status-name
-							class="min-w-0 flex-1 bg-transparent text-sm outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700"
+							class="min-w-0 flex-1 bg-transparent text-sm outline-hidden placeholder:text-base-600 dark:placeholder:text-base-400"
 							placeholder={$i18n.t('Status name')}
 							maxlength="40"
 							value={item.name}
