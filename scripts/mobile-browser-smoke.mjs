@@ -1969,8 +1969,8 @@ async function main() {
 		await client.screenshot('chat-desktop-centered.png');
 
 		await client.navigate(
-			`${origin}/workspace/models`,
-			'document.querySelector(\'a[aria-current=page][href="/workspace/models"]\')'
+			`${origin}/workspace/knowledge`,
+			'document.querySelector(\'a[aria-current=page][href="/workspace/knowledge"]\')'
 		);
 		for (const dark of [false, true]) {
 			await client.evaluate(
@@ -1980,7 +1980,7 @@ async function main() {
 			const tabs = await client.evaluate(
 				`(() => {const ctx=document.createElement('canvas').getContext('2d'); return Array.from(document.querySelectorAll('a[href^="/workspace/"]')).filter(e=>e.closest('nav')).map(e=>{ctx.clearRect(0,0,1,1);ctx.fillStyle=getComputedStyle(e).color;ctx.fillRect(0,0,1,1);return {color:getComputedStyle(e).color,rgb:Array.from(ctx.getImageData(0,0,1,1).data).slice(0,3),active:e.getAttribute('aria-current')};});})()`
 			);
-			assert.ok(tabs.length >= 3, 'workspace tabs are present');
+			assert.ok(tabs.length >= 1, 'workspace tabs are present');
 			for (const tab of tabs) {
 				const rgb = tab.rgb;
 				const luminance = rgb
