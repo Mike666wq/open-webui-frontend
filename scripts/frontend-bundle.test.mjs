@@ -25,9 +25,9 @@ test('only declared frontend pages match and backend URLs never become SPA fallb
 		'/',
 		'/auth',
 		'/c/abc',
-		'/s/shared',
+		'/notes/recordings',
 		'/admin/settings/general',
-		'/workspace/models'
+		'/workspace/knowledge'
 	]) {
 		assert.equal(matches(pathname), true, pathname);
 	}
@@ -37,6 +37,10 @@ test('only declared frontend pages match and backend URLs never become SPA fallb
 		'/oauth/google/login',
 		'/cache/file.png',
 		'/c/id/extra',
+		'/s/shared',
+		'/workspace/models',
+		'/playground',
+		'/messages',
 		'/unknown',
 		'/_app/missing.js'
 	]) {
