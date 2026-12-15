@@ -58,6 +58,7 @@
 	import AdminPipelines from '$lib/components/admin/Settings/Pipelines.svelte';
 	import AdminInterface from '$lib/components/admin/Settings/Interface.svelte';
 	import AdminAudio from '$lib/components/admin/Settings/Audio.svelte';
+	import ServiceDispatchSettings from '$lib/components/admin/Settings/ServiceDispatchSettings.svelte';
 	import AdminImages from '$lib/components/admin/Settings/Images.svelte';
 	import AdminDatabase from '$lib/components/admin/Settings/Database.svelte';
 
@@ -167,6 +168,7 @@
 		'admin:integrations': $i18n.t('Tools'),
 		'admin:documents': $i18n.t('Tools'),
 		'admin:audio': $i18n.t('Tools'),
+		'admin:services': $i18n.t('Tools'),
 		'admin:images': $i18n.t('Tools'),
 		'admin:web': $i18n.t('Tools'),
 		'admin:code-execution': $i18n.t('Tools'),
@@ -341,6 +343,12 @@
 			titleKey: 'settings.admin.audio.title',
 			title: $i18n.t('settings.admin.audio.title'),
 			searchPrefixes: ['settings.admin.audio.']
+		},
+		{
+			id: 'admin:services',
+			titleKey: 'settings.admin.services.title',
+			title: $i18n.t('settings.admin.services.title'),
+			searchPrefixes: ['settings.admin.services.']
 		},
 		{
 			id: 'admin:images',
@@ -945,6 +953,8 @@
 						toast.success($i18n.t('Settings saved successfully!'));
 					}}
 				/>
+			{:else if selectedTab === 'admin:services'}
+				<ServiceDispatchSettings />
 			{:else if selectedTab === 'admin:images'}
 				<AdminImages
 					on:save={() => {

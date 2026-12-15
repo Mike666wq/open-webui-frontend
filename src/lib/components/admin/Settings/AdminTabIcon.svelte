@@ -67,6 +67,25 @@
 	<Computer {className} {strokeWidth} />
 {:else if id === 'audio'}
 	<SoundHigh {className} {strokeWidth} />
+{:else if id === 'services'}
+	<svg
+		aria-hidden="true"
+		xmlns="http://www.w3.org/2000/svg"
+		fill="none"
+		viewBox="0 0 24 24"
+		stroke="currentColor"
+		stroke-width={strokeWidth}
+		class={className}
+	>
+		<path
+			stroke-linecap="round"
+			stroke-linejoin="round"
+			d="M4 7h16M4 12h16M4 17h16"
+		/>
+		<circle cx="9" cy="7" r="1.5" fill="currentColor" stroke="none" />
+		<circle cx="15" cy="12" r="1.5" fill="currentColor" stroke="none" />
+		<circle cx="8" cy="17" r="1.5" fill="currentColor" stroke="none" />
+	</svg>
 {:else if id === 'images'}
 	<Photo {className} {strokeWidth} />
 {:else if id === 'media'}
