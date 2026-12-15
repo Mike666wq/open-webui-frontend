@@ -676,6 +676,8 @@ function api(pathname) {
 		return { data: [], summary: [], retention_days: 30 };
 	if (pathname === '/api/v1/providers/legacy-migration/preview')
 		return { sources: [], conflicts: {} };
+	if (pathname === '/api/v1/providers/media-assignment')
+		return { object: 'list', purposes: [], candidates: {} };
 	if (pathname === '/api/v1/providers/connections')
 		return [
 			providerConnection,
