@@ -44,6 +44,7 @@
 	export let saving = false;
 	const i18n = getContext<any>('i18n');
 	let expanded = false;
+	let actionsOpen = false;
 	const toggleExpanded = () => {
 		prepareReadingLayerChange();
 		expanded = !expanded;
@@ -349,7 +350,7 @@
 					>
 				{/if}
 			{/if}
-			<Dropdown closeOnSelect align="end"
+			<Dropdown bind:show={actionsOpen} closeOnSelect align="end"
 				><button type="button" aria-label={$i18n.t('File actions')} class="shrink-0 p-1 text-gray-500"
 					><EllipsisHorizontal className="size-3.5" /></button
 				>
@@ -366,7 +367,7 @@
 								>{showRaw ? $i18n.t('Rendered preview') : $i18n.t('View source')}</button
 							>{/if}
 						<hr class="border-base-100 dark:border-base-800" />
-						<DropdownSub contentClass="select-none z-50">
+						<DropdownSub closeOnSelect contentClass="select-none z-50">
 							<button
 								type="button"
 								slot="trigger"
@@ -379,18 +380,29 @@
 								type="button"
 								class="min-h-9"
 								aria-pressed={$pageChromeState.topHidden}
-								on:click={() => togglePageTopbar()}
+								on:click={() => {
+									togglePageTopbar();
+									actionsOpen = false;
+								}}
 								>{$i18n.t($pageChromeState.topHidden ? 'Show page toolbar' : 'Hide page toolbar')}</button
 							>
 							<button
 								type="button"
 								class="min-h-9"
 								aria-pressed={$pageChromeState.sideHidden}
-								on:click={() => togglePageNavigation()}
+								on:click={() => {
+									togglePageNavigation();
+									actionsOpen = false;
+								}}
 								>{$i18n.t($pageChromeState.sideHidden ? 'Show navigation' : 'Hide navigation')}</button
 							>
-							<button type="button" class="min-h-9" on:click={() => restorePageChrome()}
-								>{$i18n.t('Restore page layout')}</button
+							<button
+								type="button"
+								class="min-h-9"
+								on:click={() => {
+									restorePageChrome();
+									actionsOpen = false;
+								}}>{$i18n.t('Restore page layout')}</button
 							>
 						</DropdownSub></DropdownMenu
 					>

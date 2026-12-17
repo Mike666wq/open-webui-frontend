@@ -143,7 +143,7 @@
 				<hr class="border-base-100 dark:border-base-800" />
 			{/if}
 			{#if showPageLayout}
-				<DropdownSub contentClass="select-none z-50">
+				<DropdownSub closeOnSelect contentClass="select-none z-50">
 					<button
 						type="button"
 						slot="trigger"
@@ -156,18 +156,29 @@
 						type="button"
 						class="min-h-9"
 						aria-pressed={$pageChromeState.topHidden}
-						on:click={() => togglePageTopbar()}
+						on:click={() => {
+							togglePageTopbar();
+							show = false;
+						}}
 						>{$i18n.t($pageChromeState.topHidden ? 'Show page toolbar' : 'Hide page toolbar')}</button
 					>
 					<button
 						type="button"
 						class="min-h-9"
 						aria-pressed={$pageChromeState.sideHidden}
-						on:click={() => togglePageNavigation()}
+						on:click={() => {
+							togglePageNavigation();
+							show = false;
+						}}
 						>{$i18n.t($pageChromeState.sideHidden ? 'Show navigation' : 'Hide navigation')}</button
 					>
-					<button type="button" class="min-h-9" on:click={() => restorePageChrome()}
-						>{$i18n.t('Restore page layout')}</button
+					<button
+						type="button"
+						class="min-h-9"
+						on:click={() => {
+							restorePageChrome();
+							show = false;
+						}}>{$i18n.t('Restore page layout')}</button
 					>
 				</DropdownSub>
 				<hr class="border-base-100 dark:border-base-800" />
