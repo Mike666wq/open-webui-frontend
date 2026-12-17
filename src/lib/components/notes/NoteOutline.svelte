@@ -103,24 +103,29 @@
 	}
 	.outline-control > button {
 		padding: 0.4rem 0.6rem;
-		border: 1px solid var(--mist-border, #cbd5e1);
+		border: 1px solid var(--owui-paper-border, rgb(85 65 40 / 0.16));
 		border-radius: 0.6rem;
-		color: var(--mist-ink, #172334);
+		color: var(--owui-paper-ink, #0b1118);
 		transition:
 			background-color 120ms ease,
 			border-color 120ms ease;
 	}
 	.outline-control > button:hover,
 	.outline-control > button[aria-expanded='true'] {
-		background: color-mix(in srgb, var(--mist-accent, #2563eb) 9%, transparent);
-		border-color: color-mix(in srgb, var(--mist-accent, #2563eb) 35%, var(--mist-border, #cbd5e1));
+		background: color-mix(in srgb, var(--owui-paper-link, #2563eb) 9%, transparent);
+		border-color: color-mix(in srgb, var(--owui-paper-link, #2563eb) 35%, var(--owui-paper-border, rgb(85 65 40 / 0.16)));
 	}
 	.outline-control > button:focus-visible,
 	.outline-popover button:focus-visible {
-		outline: 2px solid var(--mist-accent, #2563eb);
+		outline: 2px solid var(--owui-paper-link, #2563eb);
 		outline-offset: 2px;
 	}
 	.outline-popover {
+		--mist-ink: var(--owui-paper-soft-ink);
+		--mist-muted: var(--owui-paper-soft-muted);
+		--mist-accent: var(--owui-paper-soft-link);
+		--mist-accent-text: var(--owui-paper-soft-link);
+		--mist-border: var(--owui-paper-soft-border);
 		position: absolute;
 		top: 100%;
 		right: 0;
@@ -128,10 +133,10 @@
 		max-height: 60dvh;
 		overflow: auto;
 		overscroll-behavior: contain;
-		background: rgb(var(--mist-surface-rgb, 255 255 255) / 0.97);
-		color: var(--mist-ink, #172334);
-		border: 1px solid var(--mist-border, #cbd5e1);
-		box-shadow: 0 12px 34px color-mix(in srgb, var(--mist-shadow, #000) 90%, transparent);
+		background: var(--owui-paper-bg-soft, #fcf7ef);
+		color: var(--owui-paper-soft-ink, #0b1118);
+		border: 1px solid var(--owui-paper-soft-border, rgb(85 65 40 / 0.16));
+		box-shadow: 0 12px 34px var(--owui-paper-shadow, rgb(19 32 48 / 0.12));
 		backdrop-filter: blur(var(--mist-reading-blur, 18px));
 		-webkit-backdrop-filter: blur(var(--mist-reading-blur, 18px));
 		padding: 0.5rem;
@@ -143,7 +148,10 @@
 		justify-content: space-between;
 		align-items: center;
 		padding: 0.4rem 0.7rem;
-		color: var(--mist-ink, #172334);
+		color: var(--owui-paper-soft-ink, #0b1118);
+	}
+	.outline-heading button {
+		color: inherit;
 	}
 	.outline-popover > button {
 		display: block;
@@ -151,21 +159,21 @@
 		text-align: left;
 		padding: 0.6rem 0.75rem;
 		border-radius: 0.5rem;
-		color: var(--mist-ink, #172334);
+		color: var(--owui-paper-soft-ink, #0b1118);
 		overflow-wrap: anywhere;
 		transition: background-color 120ms ease;
 	}
 	.outline-popover > button:hover {
-		background: color-mix(in srgb, var(--mist-accent, #2563eb) 8%, transparent);
+		background: color-mix(in srgb, var(--owui-paper-soft-link, #2563eb) 8%, transparent);
 	}
 	.outline-popover > button.active {
-		background: color-mix(in srgb, var(--mist-accent, #2563eb) 12%, transparent);
-		color: var(--mist-ink, #172334);
+		background: color-mix(in srgb, var(--owui-paper-soft-link, #2563eb) 12%, transparent);
+		color: var(--owui-paper-soft-ink, #0b1118);
 		font-weight: 600;
 	}
 	.outline-popover p {
 		padding: 0.8rem;
-		color: var(--mist-muted, #526174);
+		color: var(--owui-paper-soft-muted, #4d5d6e);
 	}
 	@media (max-width: 640px) {
 		.outline-control > button {

@@ -1,3 +1,5 @@
+import { ensureContrast, READER_PAPER_BACKGROUNDS } from '$lib/appearance/color';
+
 /**
  * Map file extensions to Shiki language identifiers.
  * Only extensions whose Shiki lang id differs from the extension itself need explicit entries.
@@ -186,17 +188,67 @@ export async function highlightCode(code: string, filePath: string): Promise<str
 	return highlightCodeBlock(code, languageForFilePath(filePath) ?? 'text');
 }
 
+/**
+ * Adjust only a Shiki-rendered tag's foreground declaration. Background and
+ * `--shiki-dark` declarations are preserved so dark syntax and code surfaces
+ * keep their original values. Text nodes (including literal code text such as
+ * `color:#d73a49`) are never parsed or rewritten.
+ */
+export function contrastShikiStyle(
+	style: string | undefined,
+	background: string = READER_PAPER_BACKGROUNDS.light.code
+): string | undefined {
+	if (!style) return style;
+	return style
+		.split(';')
+		.map((declaration) => {
+			const match = /^(\s*)color\s*:\s*(#[0-9a-fA-F]{6})\s*$/.exec(declaration);
+			if (!match) return declaration;
+			return `${match[1]}color:${ensureContrast(match[2], background, 4.5)}`;
+		})
+		.join(';');
+}
+
+/**
+ * Shiki transformer used only by the reader document code renderer. It touches
+ * generated `pre`/`span` style attributes, preserving multi-colour syntax and
+ * dark-theme colours while ensuring light inline colours clear WCAG AA.
+ */
+export function readerCodeContrastTransformer(
+	background: string = READER_PAPER_BACKGROUNDS.light.code
+) {
+	const apply = (node: any) => {
+		if (node?.properties?.style) {
+			node.properties.style = contrastShikiStyle(node.properties.style, background);
+		}
+		return node;
+	};
+	return {
+		name: 'reader-light-contrast',
+		pre: apply,
+		span: apply
+	};
+}
+
 /** Highlight a Markdown fence, falling back to plain text for unknown language tags. */
-export async function highlightCodeBlock(code: string, language: string): Promise<string> {
+export async function highlightCodeBlock(
+	code: string,
+	language: string,
+	options: { contrastBackground?: string } = {}
+): Promise<string> {
 	const { codeToHtml, bundledLanguages } = await import('shiki');
 	const name = language.trim().toLowerCase();
 	const lang = Object.hasOwn(bundledLanguages, name) ? name : 'text';
+	const transformers = options.contrastBackground
+		? [readerCodeContrastTransformer(options.contrastBackground)]
+		: undefined;
 	return await codeToHtml(code, {
 		lang,
 		themes: {
 			light: 'github-light',
 			dark: 'github-dark'
 		},
-		defaultColor: 'light'
+		defaultColor: 'light',
+		...(transformers ? { transformers } : {})
 	});
 }

@@ -1,4 +1,4 @@
-import { themeColorTokens } from './color';
+import { readerColorTokens, themeColorTokens } from './color';
 import { resolveAppearanceTheme } from './presets';
 import type {
 	AppearanceSettings,
@@ -150,6 +150,18 @@ export function applyAppearanceCss(
 	setVariable(root, '--mist-reading-floor', String(readingFloor));
 	setVariable(root, '--mist-wallpaper-luminance', String(wallpaperLuminance ?? 0.5));
 	setVariable(root, '--mist-effective-surface-rgb', tokens.effectiveSurfaceRgb);
+
+	// Reader paper/toolbar/code/menu surfaces keep their own local backgrounds,
+	// so their foreground tokens are derived from those backgrounds rather than
+	// from the wallpaper-aware global --mist-ink above.
+	const readerTokens = readerColorTokens(
+		resolvedTheme,
+		mode.colors.accent,
+		mode.colors.borderStrength
+	);
+	for (const [name, value] of Object.entries(readerTokens)) {
+		setVariable(root, name, value);
+	}
 
 	// Fluid text scale steps. These follow the user's --app-text-scale
 	// preference without ever overriding it (scale default is 1).

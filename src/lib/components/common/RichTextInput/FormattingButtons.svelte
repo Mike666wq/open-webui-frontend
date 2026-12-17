@@ -9,6 +9,7 @@
 	 * @type {import('@tiptap/core').Editor | null}
 	 */
 	export let editor = null;
+	export let readerSurface = false;
 
 	import Bold from '$lib/components/icons/Bold.svelte';
 	import CodeBracket from '$lib/components/icons/CodeBracket.svelte';
@@ -42,7 +43,7 @@
 </script>
 
 <div
-	class="flex flex-wrap max-w-[min(94vw,36rem)] gap-0.5 p-0.5 rounded-xl shadow-lg bg-white text-gray-800 dark:text-white dark:bg-gray-850 border border-gray-100 dark:border-gray-800"
+	class="{readerSurface ? 'reader-formatting-toolbar' : ''} flex flex-wrap max-w-[min(94vw,36rem)] gap-0.5 p-0.5 rounded-xl shadow-lg bg-white text-gray-800 dark:text-white dark:bg-gray-850 border border-gray-100 dark:border-gray-800"
 >
 	<Tooltip placement="top" content={$i18n.t('H1')}>
 		<button
