@@ -1034,16 +1034,16 @@ html[data-owui-motion-reduced='true'] .owui-message-listitem {
 	);
 }
 
-/* Improve list readability with local theme tokens instead of text shadows. */
+/* Improve the text, without replacing the configured wallpaper or glass. */
 html[data-owui-appearance='on'] {
 	--mist-document-ink: #142235;
 	--mist-document-muted: #243b55;
-	--mist-document-shadow: none;
+	--mist-document-shadow: 0 1px 1px rgb(255 255 255 / 0.95), 0 0 3px rgb(255 255 255 / 0.9);
 }
 html.dark[data-owui-appearance='on'] {
 	--mist-document-ink: #f7faff;
 	--mist-document-muted: #e2ebf7;
-	--mist-document-shadow: none;
+	--mist-document-shadow: 0 1px 2px rgb(0 0 0 / 0.95), 0 0 3px rgb(0 0 0 / 0.85);
 }
 html[data-owui-appearance='on']:is(
 		[data-owui-wallpaper='local-image'],
@@ -1054,6 +1054,11 @@ html[data-owui-appearance='on']:is(
 }
 html[data-owui-appearance='on'] :is(#workspace-container, #notes-container, #note-editor) {
 	color: var(--mist-document-ink) !important;
+}
+html[data-owui-appearance='on'] #workspace-container {
+	text-shadow: var(--mist-document-shadow);
+}
+html[data-owui-appearance='on'] :is(#notes-container, #note-editor) {
 	text-shadow: none;
 }
 html[data-owui-appearance='on']
@@ -1680,19 +1685,6 @@ html[data-owui-appearance='on']:is(
 		[data-owui-wallpaper='local-image'],
 		[data-owui-wallpaper='official-video']
 	)
-	#workspace-container {
-	border: 1px solid var(--owui-shell-border);
-	border-radius: min(var(--mist-radius, 20px), 20px);
-	background-color: var(--owui-shell-reading-plate) !important;
-	color: var(--owui-shell-ink) !important;
-	backdrop-filter: blur(var(--mist-navigation-blur, 18px)) saturate(1.06);
-	-webkit-backdrop-filter: blur(var(--mist-navigation-blur, 18px)) saturate(1.06);
-}
-
-html[data-owui-appearance='on']:is(
-		[data-owui-wallpaper='local-image'],
-		[data-owui-wallpaper='official-video']
-	)
 	:is(#workspace-container, #notes-container, #note-editor)
 	:where(.mist-text-muted) {
 	color: var(--owui-shell-muted) !important;
@@ -1924,4 +1916,102 @@ html[data-owui-appearance='on']:not([data-owui-wallpaper])
 	:where(input, textarea)::placeholder {
 	color: var(--owui-shell-muted, var(--mist-muted)) !important;
 	opacity: 1 !important;
+}
+
+/*
+ * Workspace local chrome protection.
+ *
+ * #workspace-container stays transparent and unblurred so the configured
+ * wallpaper remains visible. Readability comes from normal local text-shadow
+ * protection plus small local plates on knowledge headers, search/action bars,
+ * list rows and controls only; no full-pane wrapper is painted.
+ */
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	#workspace-container
+	:is(
+		[class~='bg-white'],
+		[class~='dark:bg-gray-900'],
+		[class~='bg-gray-50'],
+		[class~='dark:bg-gray-850'],
+		[class~='bg-gray-50/60'],
+		[class~='bg-gray-50/40'],
+		[class~='bg-white/50']
+	) {
+	background-color: transparent !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	#workspace-container
+	:is(
+		#collection-container
+			> .flex.min-h-7.shrink-0.items-center.justify-between,
+		#collection-container > .shrink-0.px-1[class~='pb-2.5'],
+		div.flex.shrink-0.items-center[class~='p-1.5'],
+		p.mist-text-muted,
+		[data-files-scroll] > div:first-child,
+		[role='presentation'],
+		.space-y-0 > div.flex.h-8.w-full.items-center.gap-2,
+		.space-y-0 [class~='min-h-6'].grid.items-center,
+		.space-y-0 .w-full.flex.justify-center
+	) {
+	border-radius: min(var(--mist-radius, 20px), 10px);
+	background-color: var(--owui-shell-reading-plate) !important;
+	color: var(--owui-shell-ink) !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	#workspace-container
+	#collection-container
+	> .flex.min-h-7.shrink-0.items-center.justify-between {
+	padding: 2px 6px;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	#workspace-container
+	#collection-container
+	> .shrink-0.px-1[class~='pb-2.5'] {
+	padding: 6px 8px 8px;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	#workspace-container
+	p.mist-text-muted {
+	margin: 2px 6px;
+	padding: 3px 8px;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	#workspace-container
+	[data-files-scroll]
+	> div:first-child {
+	margin: 2px 6px;
+	padding: 4px 8px;
+	border-radius: min(var(--mist-radius, 20px), 8px);
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	#workspace-container
+	a:not([aria-current='page']) {
+	color: var(--owui-shell-ink) !important;
 }

@@ -114,7 +114,10 @@ describe('shared shell local plate contrast', () => {
 
 	it('scopes local wallpaper plates to actual home, sidebar, topbar, tab, composer and list hooks', () => {
 		const css = read('lib/styles/mist-app.css');
-		const shell = css.slice(css.indexOf('Shared-shell wallpaper plates'));
+		const shell = css.slice(
+			css.indexOf('Shared-shell wallpaper plates'),
+			css.indexOf('No-wallpaper gradient foregrounds')
+		);
 		expect(shell).toContain("[data-owui-wallpaper='local-image']");
 		expect(shell).toContain("[data-owui-wallpaper='official-video']");
 		for (const selector of [
@@ -147,13 +150,17 @@ describe('shared shell local plate contrast', () => {
 		expect(read('lib/components/chat/Placeholder.svelte')).toContain('owui-home-suggestions');
 		expect(read('lib/components/chat/ChatPlaceholder.svelte')).toContain('owui-home-hero');
 		expect(read('lib/components/chat/ChatPlaceholder.svelte')).toContain('owui-home-suggestions');
-		expect(css).not.toContain('text-shadow: var(--mist-document-shadow)');
-		expect(css).toContain('--mist-document-shadow: none');
+		expect(css).toContain('text-shadow: var(--mist-document-shadow);');
+		expect(css).toContain('--mist-document-shadow: 0 1px 1px rgb(255 255 255 / 0.95)');
+		expect(css).toContain('--mist-document-shadow: 0 1px 2px rgb(0 0 0 / 0.95)');
 	});
 
 	it('keeps no-wallpaper gradient fixes foreground-only and scoped away from wallpapers', () => {
 		const css = read('lib/styles/mist-app.css');
-		const gradient = css.slice(css.indexOf('No-wallpaper gradient foregrounds'));
+		const gradient = css.slice(
+			css.indexOf('No-wallpaper gradient foregrounds'),
+			css.indexOf('Workspace local chrome protection')
+		);
 		expect(gradient).toContain(':not([data-owui-wallpaper])');
 		for (const selector of [
 			'#sidebar',
@@ -173,5 +180,36 @@ describe('shared shell local plate contrast', () => {
 		expect(gradient).not.toMatch(/\bbackground(?:-color|-image)?\s*:/);
 		expect(gradient).not.toContain('backdrop-filter');
 		expect(gradient).not.toMatch(/\b(?:display|visibility)\s*:/);
+	});
+
+	it('keeps the workspace container transparent with local plates and shadow protection', () => {
+		const css = read('lib/styles/mist-app.css');
+		const workspace = css
+			.slice(css.indexOf('Workspace local chrome protection'))
+			.replace(/\s+/g, ' ');
+		const rootRules = [
+			...css.matchAll(/html\[data-owui-appearance='on'\] #workspace-container\s*\{([^}]*)\}/g)
+		].map((match) => match[1]);
+		expect(rootRules).toHaveLength(1);
+		expect(rootRules[0]).toContain('text-shadow: var(--mist-document-shadow)');
+		expect(rootRules[0]).not.toMatch(/background|backdrop/i);
+		expect(css).not.toMatch(/#workspace-container\s*\{[^}]*(?:background-color|backdrop-filter)/s);
+		expect(workspace).toContain(
+			'#collection-container > .flex.min-h-7.shrink-0.items-center.justify-between'
+		);
+		for (const selector of [
+			"#collection-container > .shrink-0.px-1[class~='pb-2.5']",
+			"div.flex.shrink-0.items-center[class~='p-1.5']",
+			'p.mist-text-muted',
+			'[data-files-scroll] > div:first-child',
+			"[role='presentation']",
+			'.space-y-0 > div.flex.h-8.w-full.items-center.gap-2',
+			".space-y-0 [class~='min-h-6'].grid.items-center",
+			"[class~='bg-gray-50/60']"
+		]) {
+			expect(workspace, `missing local workspace hook ${selector}`).toContain(selector);
+		}
+		expect(workspace).toContain('background-color: transparent !important;');
+		expect(workspace).toContain('var(--owui-shell-reading-plate)');
 	});
 });
