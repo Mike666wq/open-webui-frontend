@@ -11,6 +11,11 @@
 	} from '$lib/reading/position';
 	import { microphoneAccessIssue, microphoneErrorKind, microphoneErrorKey } from '$lib/utils/media-access';
 	import { canonicalNoteTitle } from './note-knowledge';
+	import {
+		findFirstContentBlockHeading,
+		titleMatchesBodyHeading,
+		type NoteBodyHeadingMatch
+	} from './body-title-dedupe';
 	import { updateFolderChatLists } from '$lib/stores/folderStates';
 	import { closeChatTabs } from '$lib/stores/chatViewStates';
 	import { getPageContext, onTabLeave } from '$lib/utils/page';
@@ -164,6 +169,13 @@
 	let loadGeneration = 0;
 	let pageScroll: Record<string, number> = {};
 	$: activePage = note?.data?.pages?.find((p) => p.id === activePageId);
+	$: pageSelectorTitle =
+		activePage?.id === 'main' && activePage.inherit_note_title !== false
+			? note?.title || $i18n.t('Untitled')
+			: activePage?.title || '';
+	$: pageSelectorRepeatsTitle =
+		pageSelectorTitle.trim().length > 0 &&
+		pageSelectorTitle.trim() === (note?.title || '').trim();
 	$: activeDocumentId = activePage
 		? `note:${note.id}:page:${activePage.id}:${activePage.generation}`
 		: '';
@@ -478,6 +490,15 @@
 	let noteScrollFrame = 0;
 	let notePositionTimer: ReturnType<typeof setTimeout> | null = null;
 
+	// Reading-mode de-duplication of a leading plain-text H1 that repeats the
+	// note title. The document and persisted Markdown are never modified.
+	let firstContentHeading: NoteBodyHeadingMatch | null = null;
+	let headingEditor: any = null;
+	let duplicateHeadingElement: HTMLElement | null = null;
+	$: bodyHeadingRepeatsTitle = titleMatchesBodyHeading(firstContentHeading, note?.title);
+	$: visuallyDedupeBodyHeading =
+		bodyHeadingRepeatsTitle && !editMode && !compactReadingHeader && !loading;
+
 	// Markdown is the persisted page body. HTML/JSON are derived editor
 	// representations and normalize on first render, so comparing them would
 	// schedule a save merely for opening a note.
@@ -579,6 +600,58 @@
 		titleInputElement.style.height = `${Math.min(Math.max(titleInputElement.scrollHeight, 44), 320)}px`;
 	};
 
+	const refreshContentHeading = (instance: any) => {
+		firstContentHeading =
+			instance && !instance.isDestroyed
+				? findFirstContentBlockHeading(instance.state?.doc)
+				: null;
+	};
+	const handleHeadingEditorUpdate = () => refreshContentHeading(headingEditor);
+	const applyDuplicateHeadingMarker = () => {
+		if (typeof HTMLElement === 'undefined') return;
+		const target =
+			visuallyDedupeBodyHeading && editor && !editor.isDestroyed && firstContentHeading
+				? editor.view?.nodeDOM?.(firstContentHeading.pos)
+				: null;
+		const targetElement = target instanceof HTMLElement ? target : null;
+		if (duplicateHeadingElement && duplicateHeadingElement !== targetElement) {
+			duplicateHeadingElement.removeAttribute('data-note-title-duplicate');
+		}
+		noteContent?.querySelectorAll('[data-note-title-duplicate]').forEach((element) => {
+			if (element !== targetElement) element.removeAttribute('data-note-title-duplicate');
+		});
+		if (targetElement) {
+			targetElement.setAttribute('data-note-title-duplicate', 'true');
+			duplicateHeadingElement = targetElement;
+		} else {
+			duplicateHeadingElement = null;
+		}
+	};
+	$: if (editor !== headingEditor) {
+		headingEditor?.off?.('update', handleHeadingEditorUpdate);
+		headingEditor = editor;
+		if (headingEditor) {
+			headingEditor.on?.('update', handleHeadingEditorUpdate);
+			refreshContentHeading(headingEditor);
+		} else {
+			firstContentHeading = null;
+		}
+	}
+	$: if (typeof window !== 'undefined') {
+		// Re-apply when the rendered heading, title, edit mode or compact header changes.
+		visuallyDedupeBodyHeading;
+		firstContentHeading;
+		editor;
+		activePageId;
+		noteContent;
+		note?.title;
+		note?.write_access;
+		if (noteContent) {
+			applyDuplicateHeadingMarker();
+			void tick().then(applyDuplicateHeadingMarker);
+		}
+	}
+
 	// Computed HTML for editor: fall back to markdown if HTML is missing
 	$: editorHtml =
 		activePage?.content?.html ||
@@ -656,6 +729,7 @@
 	const toggleExpandedNote = () => {
 		prepareReadingLayerChange();
 		expandedNote = !expandedNote;
+		void tick().then(applyDuplicateHeadingMarker);
 	};
 	let knowledgeNamesLoaded = false;
 
@@ -1355,6 +1429,7 @@ ${content}
 
 	onDestroy(() => {
 		loadGeneration++;
+		headingEditor?.off?.('update', handleHeadingEditorUpdate);
 		if (noteContent?.isConnected && noteContent.scrollHeight > 0) rememberScrollPosition(true);
 		readingKeeper.destroy();
 		if (note?.id) $socket?.emit('note:leave', { note_id: note.id });
@@ -1711,15 +1786,17 @@ ${content}
 									class="flex max-w-full items-center gap-1 bg-transparent text-xs text-base-500 transition hover:text-base-900 dark:hover:text-base-100"
 									aria-expanded={showNoteTabs}
 									aria-controls="note-tabs-panel"
+									aria-label={pageSelectorRepeatsTitle
+										? $i18n.t('Pages') || 'Pages'
+										: pageSelectorTitle}
+									data-page-title-deduped={pageSelectorRepeatsTitle ? 'true' : 'false'}
 									bind:this={pagesToggleElement}
 									on:click={() => {
 										showNoteTabs = !showNoteTabs;
 									}}
-									><span class="sr-only">{$i18n.t('Toggle pages')}</span><span class="truncate"
-										>{activePage?.id === 'main' && activePage.inherit_note_title !== false
-											? note.title || $i18n.t('Untitled')
-											: activePage?.title}</span
-									><ChevronDown className="size-3 shrink-0" /></button
+									><span class="sr-only">{$i18n.t('Toggle pages')}</span>{#if !pageSelectorRepeatsTitle}<span class="truncate"
+											>{pageSelectorTitle}</span
+										>{/if}<ChevronDown className="size-3 shrink-0" /></button
 								>
 							</div>
 
@@ -2003,6 +2080,7 @@ ${content}
 							<div
 								class="note-reading min-w-0 flex-1 h-full overflow-auto relative flex flex-col"
 								class:note-reading--assistant-open={noteChatExpanded}
+								data-note-body-title-deduped={visuallyDedupeBodyHeading ? 'true' : 'false'}
 								id="note-content-container"
 								bind:this={noteContent}
 								role="tabpanel"

@@ -127,6 +127,7 @@
 />
 {#if $mobile}
 	<div
+		data-knowledge-browser-shell
 		class="flex h-full min-h-0 w-full flex-col overflow-hidden rounded-2xl border border-gray-100/80 bg-gray-50/60 dark:border-white/[0.04] dark:bg-white/[0.03]"
 	>
 		{#if selected}
@@ -137,6 +138,7 @@
 	</div>
 {:else}
 	<div
+		data-knowledge-browser-shell
 		class="flex h-full min-h-0 overflow-hidden rounded-2xl border border-gray-100/80 bg-gray-50/60 dark:border-white/[0.04] dark:bg-white/[0.03]"
 	>
 		<ResizableSidePanel
@@ -153,7 +155,7 @@
 {/if}
 
 {#snippet sidebar()}
-	<div class="flex h-full min-h-0 w-full flex-col">
+	<div data-knowledge-browser class="flex h-full min-h-0 w-full flex-col">
 		<div class="flex shrink-0 items-center p-1.5">
 			<Search className="mx-1 size-3.5 shrink-0 text-gray-400" /><input
 				aria-label={$i18n.t('Search Collection')}

@@ -227,6 +227,26 @@ html.dark {
 	font-size: 1.85em !important;
 	margin-top: 0.45em !important;
 }
+
+/* Visually de-duplicate a leading plain-text body H1 that repeats the note
+ * title. The heading stays in the document flow with zero height so outline
+ * jumps and ProseMirror anchors keep their position; content and storage are
+ * never modified. Edit mode removes the marker and shows the heading again. */
+.note-reading[data-note-body-title-deduped='true']
+	.ProseMirror
+	h1[data-note-title-duplicate='true'] {
+	height: 0 !important;
+	min-height: 0 !important;
+	margin-top: 0 !important;
+	margin-bottom: 0 !important;
+	padding-top: 0 !important;
+	padding-bottom: 0 !important;
+	border: 0 !important;
+	overflow: hidden !important;
+	opacity: 0 !important;
+	pointer-events: none !important;
+	user-select: none !important;
+}
 .reading-prose :where(h2) {
 	font-size: 1.45em !important;
 	margin-top: 1.45em !important;
@@ -750,4 +770,70 @@ html[data-owui-appearance='on']:has([data-reader-active='true']:not(.hidden *)) 
 }
 html[data-owui-appearance='on']:has([data-reader-active='true']:not(.hidden *)) .owui-reader-rail :where(a, button):hover {
 	background-color: color-mix(in srgb, var(--owui-paper-toolbar-link) 14%, transparent) !important;
+}
+
+/*
+ * Unified reading pane over wallpapers.
+ *
+ * Notes (.note-root -> .note-reading) and knowledge files (.file-reader ->
+ * .document-reader__main) share one tinted frosted surface with a contrast
+ * floor computed from the worst wallpaper underlay. The inner scroll pane is
+ * transparent and unblurred so there is only one backdrop-filter layer.
+ * Pure paper (no wallpaper, Reading opacity 100), reduced-transparency and
+ * no-backdrop-filter environments fall back to an opaque surface.
+ */
+html[data-owui-appearance='on'][data-owui-reader-surface='glass'] :is(.note-root, .file-reader) {
+	--owui-paper-ink: var(--owui-reader-ink);
+	--owui-paper-muted: var(--owui-reader-muted);
+	--owui-paper-link: var(--owui-reader-link);
+	--owui-paper-link-hover: var(--owui-reader-link-hover);
+	--owui-paper-border: var(--owui-reader-border);
+	--owui-paper-border-strong: var(--owui-reader-border-strong);
+	--owui-paper-selection-bg: var(--owui-reader-selection-bg);
+	--owui-paper-selection-ink: var(--owui-reader-selection-ink);
+	--mist-ink: var(--owui-reader-ink);
+	--mist-muted: var(--owui-reader-muted);
+	--mist-accent: var(--owui-reader-link);
+	--mist-accent-text: var(--owui-reader-link);
+	--mist-accent-strong: var(--owui-reader-link-hover);
+	--mist-border: var(--owui-reader-border);
+	--mist-border-strong: var(--owui-reader-border-strong);
+	--mist-highlight: var(--owui-reader-highlight);
+	--mist-shadow: var(--owui-reader-shadow);
+	--mist-document-ink: var(--owui-reader-ink);
+	--mist-document-muted: var(--owui-reader-muted);
+	background-color: rgb(var(--owui-reader-glass-rgb, 247 246 244) / var(--owui-reader-glass-alpha, 0.9)) !important;
+	background-image: none !important;
+	-webkit-backdrop-filter: blur(var(--owui-reader-glass-blur, 18px)) saturate(1.06);
+	backdrop-filter: blur(var(--owui-reader-glass-blur, 18px)) saturate(1.06);
+	color: var(--owui-reader-ink);
+}
+html[data-owui-appearance='on'][data-owui-reader-surface='glass']
+	:is(.note-root .note-reading, .file-reader .document-reader__main) {
+	background-color: transparent !important;
+	background-image: none !important;
+	-webkit-backdrop-filter: none !important;
+	backdrop-filter: none !important;
+}
+html[data-owui-appearance='on'][data-owui-reader-surface='glass']
+	.file-reader
+	.file-reader__toolbar
+	:where(.text-gray-500, .text-gray-400, .file-reader__name) {
+	color: var(--owui-paper-toolbar-muted) !important;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+	html[data-owui-appearance='on'][data-owui-reader-surface='glass'] :is(.note-root, .file-reader) {
+		background-color: var(--owui-reader-fallback-bg, var(--owui-paper-bg)) !important;
+		-webkit-backdrop-filter: none !important;
+		backdrop-filter: none !important;
+	}
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+	html[data-owui-appearance='on'][data-owui-reader-surface='glass'] :is(.note-root, .file-reader) {
+		background-color: var(--owui-reader-fallback-bg, var(--owui-paper-bg)) !important;
+		-webkit-backdrop-filter: none !important;
+		backdrop-filter: none !important;
+	}
 }

@@ -1,5 +1,6 @@
 import {
 	readerColorTokens,
+	readerGlassColorTokens,
 	shellColorTokens,
 	SHELL_BACKING_ALPHA,
 	themeColorTokens
@@ -163,6 +164,23 @@ export function applyAppearanceCss(
 	for (const [name, value] of Object.entries(readerTokens)) {
 		setVariable(root, name, value);
 	}
+	const readingOpacitySetting = overrideNumber(readingSurface, 'opacity', glass.opacity);
+	const readingBlurSetting = overrideNumber(readingSurface, 'blur', glass.blur);
+	const readerGlassTokens = readerGlassColorTokens(
+		resolvedTheme,
+		mode.colors,
+		mode.colors.borderStrength,
+		readingOpacitySetting,
+		readingBlurSetting
+	);
+	for (const [name, value] of Object.entries(readerGlassTokens)) {
+		setVariable(root, name, value);
+	}
+	// Wallpaper reading pans use the tinted frosted surface by default. A
+	// 100% Reading opacity keeps the exact solid paper look, and no-wallpaper
+	// themes (gradient / none) never switch away from paper.
+	root.dataset.owuiReaderSurface =
+		wallpaperActive && readingOpacitySetting < 100 ? 'glass' : 'paper';
 
 	// Shared home/sidebar/topbar/tab/composer/list chrome uses a reliable local
 	// theme plate while a wallpaper is active. No-wallpaper behaviour keeps the

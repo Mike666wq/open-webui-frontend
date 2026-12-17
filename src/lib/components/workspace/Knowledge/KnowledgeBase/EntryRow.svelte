@@ -69,6 +69,7 @@
 
 <div
 	data-knowledge-row={item.id || file.itemId}
+	data-active={active || dragOver ? 'true' : 'false'}
 	class="flex min-h-10 min-w-0 items-center rounded-xl sm:min-h-7 {active || dragOver
 		? 'bg-base-100 dark:bg-base-0/8'
 		: ''}"
