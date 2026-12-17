@@ -317,6 +317,74 @@ export function readerColorTokens(
 }
 
 /**
+ * Minimum effective opacity of the frosted reader pane over a wallpaper.
+ * The configured Reading opacity slider (40-100) is mapped above this floor:
+ * 40% -> 0.88 and 100% -> 1 (pure solid paper, no glass). This keeps the
+ * setting responsive while guaranteeing long-form contrast against the worst
+ * wallpaper underlay (pure black in light mode, pure white in dark mode).
+ */
+export const READER_GLASS_ALPHA_FLOOR = 0.88;
+
+export function readerGlassAlpha(configuredOpacity: number): number {
+	const value = Number.isFinite(configuredOpacity) ? configuredOpacity : 50;
+	const configured = Math.min(1, Math.max(0.4, value / 100));
+	if (configured >= 1) return 1;
+	const span = (configured - 0.4) / 0.6;
+	return Number(
+		Math.min(1, READER_GLASS_ALPHA_FLOOR + (1 - READER_GLASS_ALPHA_FLOOR) * Math.max(0, span)).toFixed(3)
+	);
+}
+
+/**
+ * Softened reader tint over a wallpaper: mostly the active theme surface with
+ * a little of the paper warmth, so notes/knowledge no longer show a fixed
+ * cream rectangle next to a blue/cool wallpaper.
+ */
+export function readerGlassSurface(theme: ResolvedAppearanceTheme, colors: ModeColors): string {
+	const paper = READER_PAPER_BACKGROUNDS[theme].paper;
+	return mixHex(paper, colors.surface, theme === 'light' ? 0.62 : 0.72);
+}
+
+export function readerGlassColorTokens(
+	theme: ResolvedAppearanceTheme,
+	colors: ModeColors,
+	borderStrength = 24,
+	configuredOpacity = 50,
+	configuredBlur = 18
+): Record<string, string> {
+	const base = readerGlassSurface(theme, colors);
+	const alpha = readerGlassAlpha(configuredOpacity);
+	const worstUnderlay = theme === 'dark' ? '#ffffff' : '#000000';
+	const worstBackground = mixHex(worstUnderlay, base, alpha);
+	const ink = ensureContrast(readableForeground(worstBackground), worstBackground, 4.5);
+	const muted = ensureContrast(mutedForeground(ink, [base, worstBackground]), worstBackground, 4.5);
+	const link = ensureContrast(colors.accent, worstBackground, 4.5);
+	const linkHover = ensureContrast(colors.accent, worstBackground, 5.5);
+	const selectionBg = mixHex(worstBackground, colors.accent, 0.26);
+	const selectionInk = ensureContrast(ink, selectionBg, 4.5);
+	const borderAlpha = Math.min(0.32, Math.max(0.12, borderStrength / 100));
+	const inkIsDark = relativeLuminance(ink) < 0.5;
+	const blur = Math.min(30, Math.max(0, Number.isFinite(configuredBlur) ? configuredBlur : 18));
+
+	return {
+		'--owui-reader-glass-rgb': rgbTriplet(base),
+		'--owui-reader-glass-alpha': String(alpha),
+		'--owui-reader-glass-blur': `${blur}px`,
+		'--owui-reader-fallback-bg': worstBackground,
+		'--owui-reader-ink': ink,
+		'--owui-reader-muted': muted,
+		'--owui-reader-link': link,
+		'--owui-reader-link-hover': linkHover,
+		'--owui-reader-border': rgbaFromHex(ink, borderAlpha),
+		'--owui-reader-border-strong': rgbaFromHex(ink, Math.min(0.62, borderAlpha + 0.16)),
+		'--owui-reader-selection-bg': selectionBg,
+		'--owui-reader-selection-ink': selectionInk,
+		'--owui-reader-shadow': rgbaFromHex('#000000', inkIsDark ? 0.12 : 0.28),
+		'--owui-reader-highlight': rgbaFromHex('#ffffff', inkIsDark ? 0.5 : 0.15)
+	};
+}
+
+/**
  * Local backing alpha floor for shared navigation, home and composer plates
  * while a wallpaper is active. At this alpha the theme surface limits the
  * worst-case composite (over pure black in light mode / pure white in dark

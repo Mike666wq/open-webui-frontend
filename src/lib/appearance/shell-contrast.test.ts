@@ -197,19 +197,56 @@ describe('shared shell local plate contrast', () => {
 		expect(workspace).toContain(
 			'#collection-container > .flex.min-h-7.shrink-0.items-center.justify-between'
 		);
+		const plateRule = [
+			...css.matchAll(
+				/html\[data-owui-appearance='on'\][^{]*#workspace-container\s*:is\(([\s\S]*?)\)\s*\{([^}]*)\}/g
+			)
+		].find((match) => match[2].includes('var(--owui-shell-reading-plate)'));
+		expect(plateRule, 'missing workspace local plate rule').toBeTruthy();
+		const plateSelectors = plateRule![1];
 		for (const selector of [
 			"#collection-container > .shrink-0.px-1[class~='pb-2.5']",
+			"[role='presentation']:not([data-knowledge-row])",
+			'.space-y-0 > div.flex.h-8.w-full.items-center.gap-2',
+			".space-y-0 [class~='min-h-6'].grid.items-center",
+			".space-y-0 .w-full.flex.justify-center"
+		]) {
+			expect(plateSelectors, `missing local workspace hook ${selector}`).toContain(selector);
+		}
+		// The old generic selectors that painted every file-tree row/header must not
+		// remain in the base plate rule; the tree owns its continuous glass panel.
+		for (const oldHook of [
 			"div.flex.shrink-0.items-center[class~='p-1.5']",
 			'p.mist-text-muted',
 			'[data-files-scroll] > div:first-child',
-			"[role='presentation']",
-			'.space-y-0 > div.flex.h-8.w-full.items-center.gap-2',
-			".space-y-0 [class~='min-h-6'].grid.items-center",
-			"[class~='bg-gray-50/60']"
+			"[role='presentation'],"
 		]) {
-			expect(workspace, `missing local workspace hook ${selector}`).toContain(selector);
+			expect(plateSelectors, `old tree plate hook still present ${oldHook}`).not.toContain(
+				oldHook
+			);
 		}
+		expect(workspace).toContain("[class~='bg-gray-50/60']");
 		expect(workspace).toContain('background-color: transparent !important;');
 		expect(workspace).toContain('var(--owui-shell-reading-plate)');
+	});
+
+	it('keeps the workspace container transparent while the file tree uses one glass panel', () => {
+		const css = read('lib/styles/mist-app.css');
+		const rootRules = [
+			...css.matchAll(/html\[data-owui-appearance='on'\] #workspace-container\s*\{([^}]*)\}/g)
+		].map((match) => match[1]);
+		expect(rootRules).toHaveLength(1);
+		expect(rootRules[0]).not.toMatch(/background|backdrop/i);
+		expect(css).not.toMatch(/#workspace-container#workspace-container/);
+		const tree = css
+			.slice(css.indexOf('Knowledge file tree: one continuous'))
+			.replace(/\s+/g, ' ');
+		expect(tree).not.toMatch(/#workspace-container\s*#workspace-container/);
+		expect(tree).toContain('#workspace-container [data-knowledge-browser-shell]');
+		expect(tree).toContain('#workspace-container [data-knowledge-browser] {');
+		expect(tree).toContain('#workspace-container [data-knowledge-browser] [data-knowledge-row]');
+		expect(tree).toContain('#workspace-container [data-knowledge-browser] input');
+		expect(css).toContain('background-color: transparent !important;');
+		expect(css).toContain("[data-knowledge-row][data-active='true']");
 	});
 });

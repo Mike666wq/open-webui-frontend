@@ -280,3 +280,74 @@ describe('reading follow-up polish and safeguards', () => {
 		expect(chrome).toContain('min-height: 40px !important');
 	});
 });
+
+describe('reader glass, tree and duplicate-title polish', () => {
+	it('uses a continuous frosted file-tree panel with transparent resting rows and interaction highlights', () => {
+		const browser = read('lib/components/workspace/Knowledge/KnowledgeBase/Browser.svelte');
+		expect(browser).toContain('data-knowledge-browser');
+		expect(browser).toContain('data-knowledge-browser-shell');
+		const row = read('lib/components/workspace/Knowledge/KnowledgeBase/EntryRow.svelte');
+		expect(row).toContain("data-active={active || dragOver ? 'true' : 'false'}");
+		const css = read('lib/styles/mist-app.css');
+		expect(css).toContain('#workspace-container');
+		expect(css).not.toContain('#workspace-container#workspace-container');
+		expect(css).toContain('[data-knowledge-browser-shell]');
+		expect(css).toContain('[data-knowledge-browser]');
+		expect(css).toContain('--owui-shell-nav-plate');
+		expect(css).toContain('backdrop-filter: blur(var(--mist-navigation-blur, 18px))');
+		expect(css).toContain('[data-knowledge-row][data-active=\'true\']');
+		expect(css).toContain('background-color: transparent !important;');
+		expect(css).toContain("[role='presentation']:not([data-knowledge-row])");
+	});
+
+	it('prefers the outline popover when the reading pane is narrow and keeps the user toggle', () => {
+		const document = read('lib/components/chat/FileNav/MarkdownDocument.svelte');
+		expect(document).toContain('OUTLINE_INLINE_MIN_WIDTH');
+		expect(document).toContain('ResizeObserver');
+		expect(document).toContain('class:document-reader--narrow={narrowReader}');
+		expect(document).toContain('{#if outline.length && !narrowReader}');
+		expect(document).toContain('outlineOpen');
+		expect(document).toContain('mobileOutlineOpen');
+		expect(document).toContain('document-reader--narrow .document-outline');
+		expect(document).toContain('document-outline-trigger');
+	});
+
+	it('visually dedupes an identical note page title without changing the editable title or page control', () => {
+		const editor = read('lib/components/notes/NoteEditor.svelte');
+		expect(editor).toContain('pageSelectorTitle');
+		expect(editor).toContain('pageSelectorRepeatsTitle');
+		expect(editor).toContain(
+			"pageSelectorTitle.trim() === (note?.title || '').trim()"
+		);
+		expect(editor).toContain('data-page-title-deduped={pageSelectorRepeatsTitle');
+		expect(editor).toContain('{#if !pageSelectorRepeatsTitle}');
+		expect(editor).toContain('bind:value={note.title}');
+		expect(editor).toContain('showNoteTabs = !showNoteTabs;');
+	});
+
+	it('visually dedupes a matching leading body H1 only while reading without touching storage', () => {
+		const editor = read('lib/components/notes/NoteEditor.svelte');
+		const css = read('lib/styles/mist-reading.css');
+		expect(editor).toContain("from './body-title-dedupe'");
+		expect(editor).toContain('findFirstContentBlockHeading');
+		expect(editor).toContain('titleMatchesBodyHeading');
+		expect(editor).toContain('bodyHeadingRepeatsTitle');
+		expect(editor).toContain('visuallyDedupeBodyHeading');
+		expect(editor).toContain('!editMode && !compactReadingHeader');
+		expect(editor).toContain(
+			"data-note-body-title-deduped={visuallyDedupeBodyHeading ? 'true' : 'false'}"
+		);
+		expect(editor).toContain("data-note-title-duplicate");
+		expect(editor).toContain('applyDuplicateHeadingMarker');
+		expect(editor).toContain('toggleExpandedNote');
+		expect(editor).toContain('void tick().then(applyDuplicateHeadingMarker);');
+		expect(editor).toContain('bind:value={note.title}');
+		expect(css).toContain(
+			".note-reading[data-note-body-title-deduped='true']\n\t.ProseMirror\n\th1[data-note-title-duplicate='true']"
+		);
+		expect(css).toContain('height: 0 !important;');
+		expect(css).toContain('overflow: hidden !important;');
+		expect(css).toContain('opacity: 0 !important;');
+		expect(editor).not.toContain("note.title = firstContentHeading");
+	});
+});

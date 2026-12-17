@@ -34,7 +34,8 @@
 		summaryRequestKey,
 		formatSyncTime,
 		mapWithConcurrency,
-		transcriptNoteUpdate
+		transcriptNoteUpdate,
+		recordingErrorView
 	} from './Recordings/utils';
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 	let selectedModelRef = '';
@@ -105,6 +106,18 @@
 	$: speakerIds = [
 		...new Set((selected?.segments ?? []).map((s) => s.speaker).filter((s): s is string => !!s))
 	];
+	$: selectedErrorView =
+		selected && (selected.error || selected.state === 'interrupted')
+			? recordingErrorView(
+					selected.error,
+					{
+						state: selected.state,
+						completedChunks: selected.completed_chunks,
+						totalChunks: selected.total_chunks
+					},
+					(key, options) => $i18n.t(key, options)
+				)
+			: null;
 	$: documents = selected ? [selected.note_id, ...selected.summary_note_ids] : [];
 	const stateNames: Record<string, string> = {
 		queued: 'Queued',
@@ -266,7 +279,9 @@
 					if (authorized) {
 						selectedModelRef = authorized;
 					} else {
-						toast.error('该转写模型不可用或无权使用 / This transcription model is unavailable or not permitted.');
+						toast.error(
+							'该转写模型不可用或无权使用 / This transcription model is unavailable or not permitted.'
+						);
 					}
 				} catch {
 					toast.error('无法验证转写模型权限 / Could not verify access to the transcription model.');
@@ -334,7 +349,9 @@
 		compactListVisible = true;
 		await tick();
 		if (recordingsPageEl) recordingsPageEl.scrollTop = savedListScroll;
-		document.querySelector<HTMLButtonElement>('.recordings-page .task[aria-pressed="true"]')?.focus({ preventScroll: true });
+		document
+			.querySelector<HTMLButtonElement>('.recordings-page .task[aria-pressed="true"]')
+			?.focus({ preventScroll: true });
 	};
 
 	async function upload() {
@@ -521,10 +538,16 @@
 		? 'md:max-w-[calc(100%-var(--sidebar-width))]'
 		: ''}"
 >
-	<div class="recordings-surface mx-auto min-h-full max-w-6xl px-4 py-6 md:px-8 md:py-8 {compactReading
-		? 'recordings-detail-mode'
-		: 'space-y-6'}">
-		<header class="recording-header flex items-center justify-between gap-3 {compactReading ? 'hidden' : ''}">
+	<div
+		class="recordings-surface mx-auto min-h-full max-w-6xl px-4 py-6 md:px-8 md:py-8 {compactReading
+			? 'recordings-detail-mode'
+			: 'space-y-6'}"
+	>
+		<header
+			class="recording-header flex items-center justify-between gap-3 {compactReading
+				? 'hidden'
+				: ''}"
+		>
 			<div>
 				<a class="text-sm underline" href="/notes">← {$i18n.t('Notes')}</a>
 				<h1 class="text-2xl md:text-3xl font-semibold tracking-tight mt-3">
@@ -718,9 +741,7 @@
 		<div class="recording-workspace grid gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]">
 			<section
 				aria-label={$i18n.t('Transcription tasks')}
-				class="min-w-0 space-y-2 {compactLayout && selected && !compactListVisible
-					? 'hidden'
-					: ''}"
+				class="min-w-0 space-y-2 {compactLayout && selected && !compactListVisible ? 'hidden' : ''}"
 			>
 				<div class="flex items-center justify-between gap-2">
 					<h2 class="font-semibold">{$i18n.t('Transcription tasks')}</h2>
@@ -779,8 +800,7 @@
 							bind:this={detailBackButton}
 							type="button"
 							class="secondary back-to-tasks inline-flex items-center gap-1"
-							on:click={showTaskList}
-							>← {$i18n.t('Back to tasks')}</button
+							on:click={showTaskList}>← {$i18n.t('Back to tasks')}</button
 						>
 					{/if}
 					<h2 class="text-lg font-semibold break-words">{selected.title}</h2>
@@ -789,15 +809,29 @@
 							'Completed segments'
 						)}: {selected.completed_chunks}/{selected.total_chunks}
 					</p>
-					{#if selected.error || selected.state === 'interrupted'}<p
+					{#if selectedErrorView}<div
 							role="alert"
-							class="text-sm text-amber-700 dark:text-amber-300"
+							data-testid="recording-error"
+							class="rounded-xl bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-200 space-y-1"
 						>
-							{selected.error ||
-								$i18n.t(
-									'The service was interrupted. Saved segments are retained; the last request may have been charged. Retry manually.'
-								)}
-						</p>{/if}
+							<p class="font-medium">{selectedErrorView.title}</p>
+							<p class="break-words">{selectedErrorView.summary}</p>
+							<p>{selectedErrorView.retained}</p>
+							<p>{selectedErrorView.suggestion}</p>
+							{#if selectedErrorView.chargeNotice}<p>{selectedErrorView.chargeNotice}</p>{/if}
+							<details
+								class="text-xs text-gray-600 dark:text-gray-300"
+								data-testid="recording-error-technical"
+							>
+								<summary>{$i18n.t('Technical details')}</summary>
+								<p class="break-words">{selectedErrorView.technical}</p>
+								{#if selectedErrorView.raw}<p class="break-words">
+										{$i18n.t('Original service message')}:
+									</p>
+									<pre
+										class="whitespace-pre-wrap break-words font-mono">{selectedErrorView.raw}</pre>{/if}
+							</details>
+						</div>{/if}
 					<div class="flex flex-wrap gap-2">
 						{#if active(selected)}<button
 								class="secondary"
@@ -820,7 +854,7 @@
 										if (
 											!window.confirm(
 												$i18n.t(
-													'Retry unfinished segments? The previous request may already have been charged. A changed ASR configuration restarts the transcript.'
+													'Retry unfinished segments? Completed segments are kept. Only if you use a paid transcription service, the previous request may already have been charged. A changed ASR configuration restarts the transcript.'
 												)
 											)
 										)
@@ -850,7 +884,7 @@
 										if (
 											!confirm(
 												$i18n.t(
-													'Restart the entire recording with this model? Saved segments will be replaced and new charges may apply.'
+													'Restart the entire recording with this model? Saved segments will be replaced. Only if you use a paid transcription service, new charges may apply.'
 												)
 											)
 										)
@@ -1165,7 +1199,7 @@
 								</p>{/if}
 							<p class="text-xs text-gray-500">
 								{$i18n.t(
-									'Uses the saved transcript note. The selected text model may charge separately. Original transcription is never overwritten.'
+									'Uses the saved transcript note. Only if the selected text model is a paid service may it charge separately. Original transcription is never overwritten.'
 								)}
 							</p>
 						</div>
@@ -1211,11 +1245,12 @@
 													>{entry.state === 'synced'
 														? $i18n.t('Up to date')
 														: $i18n.t('Has changes')}{entry.syncedAt
-															? ` · ${formatSyncTime(entry.syncedAt)}`
-															: ''}</span
+														? ` · ${formatSyncTime(entry.syncedAt)}`
+														: ''}</span
 												>
-												<a class="underline text-xs shrink-0" href={`/workspace/knowledge/${entry.id}`}
-													>{$i18n.t('Open')}</a
+												<a
+													class="underline text-xs shrink-0"
+													href={`/workspace/knowledge/${entry.id}`}>{$i18n.t('Open')}</a
 												>
 											</li>{/each}
 									</ul>{/if}

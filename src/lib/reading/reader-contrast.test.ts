@@ -6,7 +6,11 @@ import { applyAppearanceCss } from '../appearance/css-vars';
 import {
 	contrastRatio,
 	READER_PAPER_BACKGROUNDS,
+	READER_GLASS_ALPHA_FLOOR,
 	readerColorTokens,
+	readerGlassAlpha,
+	readerGlassColorTokens,
+	readerGlassSurface,
 	themeColorTokens
 } from '../appearance/color';
 import { DEFAULT_APPEARANCE, PRESET_PALETTES } from '../appearance/schema';
@@ -136,6 +140,114 @@ describe('reader-local paper contrast', () => {
 			)
 		).toBeGreaterThanOrEqual(4.5);
 	});
+
+	it('derives frosted reading colours that clear 4.5:1 over every preset and reading opacity', () => {
+		for (const preset of presets) {
+			for (const mode of ['light', 'dark'] as const) {
+				const colors = PRESET_PALETTES[preset][mode];
+				const surface = readerGlassSurface(mode, colors);
+				expect(surface).not.toBe(READER_PAPER_BACKGROUNDS[mode].paper);
+				for (const opacity of [40, 50, 72, 100]) {
+					const tokens = readerGlassColorTokens(
+						mode,
+						colors,
+						colors.borderStrength,
+						opacity,
+						18
+					);
+					const alpha = Number(tokens['--owui-reader-glass-alpha']);
+					expect(alpha).toBeGreaterThanOrEqual(READER_GLASS_ALPHA_FLOOR);
+					expect(alpha).toBeLessThanOrEqual(1);
+					if (opacity === 100) expect(alpha).toBe(1);
+					const fallback = tokens['--owui-reader-fallback-bg'];
+					for (const role of ['ink', 'muted', 'link', 'link-hover']) {
+						const value = tokens[`--owui-reader-${role}`];
+						expect(
+							contrastRatio(value, fallback),
+							`${preset}/${mode}/${opacity} ${role} ${value} on ${fallback}`
+						).toBeGreaterThanOrEqual(4.5);
+					}
+					expect(
+						contrastRatio(
+							tokens['--owui-reader-selection-ink'],
+							tokens['--owui-reader-selection-bg']
+						)
+					).toBeGreaterThanOrEqual(4.5);
+					// Glass ink/link are also reused inside solid table/code wrappers.
+					const solid = readerColorTokens(mode, colors.accent, colors.borderStrength);
+					for (const bg of [
+						solid['--owui-paper-bg-soft'],
+						solid['--owui-paper-toolbar'],
+						solid['--owui-code-bg'],
+						solid['--owui-code-header-bg']
+					]) {
+						expect(
+							contrastRatio(tokens['--owui-reader-ink'], bg),
+							`${preset}/${mode}/${opacity} ink on solid ${bg}`
+						).toBeGreaterThanOrEqual(4.5);
+					}
+					for (const bg of [solid['--owui-paper-bg-soft']]) {
+						expect(
+							contrastRatio(tokens['--owui-reader-link'], bg),
+							`${preset}/${mode}/${opacity} link on solid ${bg}`
+						).toBeGreaterThanOrEqual(4.5);
+					}
+				}
+			}
+		}
+		expect(readerGlassAlpha(40)).toBe(READER_GLASS_ALPHA_FLOOR);
+		expect(readerGlassAlpha(100)).toBe(1);
+		expect(readerGlassAlpha(72)).toBeGreaterThan(readerGlassAlpha(50));
+	});
+
+	it('publishes glass reader variables, respects reading settings and preserves pure paper', () => {
+		vi.stubGlobal('document', {});
+		const settings = structuredClone(DEFAULT_APPEARANCE);
+		settings.theme = 'light';
+		settings.glass.opacity = 40;
+		settings.modes.light.background = {
+			kind: 'local-image',
+			assetId: 'builtin-welcome',
+			focus: { portrait: 0.5, landscape: 0.5 },
+			mask: 0,
+			blur: 0
+		};
+		const root = fakeRoot();
+		applyAppearanceCss(settings, root as unknown as HTMLElement, 'light');
+		expect(root.dataset.owuiReaderSurface).toBe('glass');
+		expect(root.values.get('--owui-reader-glass-alpha')).toBe(String(READER_GLASS_ALPHA_FLOOR));
+		expect(root.values.get('--owui-reader-glass-blur')).toBe('18px');
+
+		const custom = structuredClone(settings);
+		custom.components = { reading: { opacity: 72, blur: 10 } };
+		const customRoot = fakeRoot();
+		applyAppearanceCss(custom, customRoot as unknown as HTMLElement, 'light');
+		expect(customRoot.dataset.owuiReaderSurface).toBe('glass');
+		expect(Number(customRoot.values.get('--owui-reader-glass-alpha'))).toBeGreaterThan(
+			Number(root.values.get('--owui-reader-glass-alpha'))
+		);
+		expect(customRoot.values.get('--owui-reader-glass-blur')).toBe('10px');
+		expect(customRoot.values.get('--owui-reader-ink')).toBe(
+			readerGlassColorTokens('light', custom.modes.light.colors, 24, 72, 10)['--owui-reader-ink']
+		);
+
+		const pure = structuredClone(custom);
+		pure.components = { reading: { opacity: 100, blur: 10 } };
+		const pureRoot = fakeRoot();
+		applyAppearanceCss(pure, pureRoot as unknown as HTMLElement, 'light');
+		expect(pureRoot.dataset.owuiReaderSurface).toBe('paper');
+
+		const gradient = structuredClone(custom);
+		gradient.modes.light.background = {
+			kind: 'gradient',
+			gradient: 'mist-blue',
+			mask: 22,
+			blur: 8
+		};
+		const gradientRoot = fakeRoot();
+		applyAppearanceCss(gradient, gradientRoot as unknown as HTMLElement, 'light');
+		expect(gradientRoot.dataset.owuiReaderSurface).toBe('paper');
+	});
 });
 
 describe('reader surfaces remove wallpaper bleed and use local tokens', () => {
@@ -158,6 +270,20 @@ describe('reader surfaces remove wallpaper bleed and use local tokens', () => {
 		expect(readingCss).toContain('.reader-menu');
 		expect(readingCss).toContain('.reader-formatting-toolbar');
 		expect(readingCss).toContain('var(--owui-paper-bg-soft');
+	});
+
+	it('frosts reader panes over wallpapers with transparent inner panes and solid fallbacks', () => {
+		const readingCss = read('lib/styles/mist-reading.css');
+		expect(readingCss).toContain("[data-owui-reader-surface='glass']");
+		expect(readingCss).toContain('rgb(var(--owui-reader-glass-rgb');
+		expect(readingCss).toContain('backdrop-filter: blur(var(--owui-reader-glass-blur, 18px))');
+		expect(readingCss).toContain(':is(.note-root .note-reading, .file-reader .document-reader__main)');
+		expect(readingCss).toContain('backdrop-filter: none !important');
+		expect(readingCss).toContain('@media (prefers-reduced-transparency: reduce)');
+		expect(readingCss).toContain(
+			'@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)))'
+		);
+		expect(readingCss).toContain('var(--owui-reader-fallback-bg');
 	});
 
 	it('contrasts only Shiki span styles, preserving literal text, backgrounds and dark colours', () => {

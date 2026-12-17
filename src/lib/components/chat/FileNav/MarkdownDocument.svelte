@@ -40,7 +40,7 @@
 <script lang="ts">
 	import type { MachineTarget } from '$lib/apis/machines';
 	export let target: MachineTarget | null = null;
-	import { getAllContexts, getContext, mount, unmount, setContext, onDestroy, tick } from 'svelte';
+	import { getAllContexts, getContext, mount, unmount, setContext, onDestroy, onMount, tick } from 'svelte';
 	import { getPageContext } from '$lib/utils/page';
 	const { active: pageActive } = getPageContext();
 	import { writable } from 'svelte/store';
@@ -71,12 +71,24 @@
 
 	const i18n = getContext<any>('i18n');
 	let scrollEl: HTMLDivElement;
+	let readerEl: HTMLDivElement;
 	let articleEl: HTMLElement;
 	let outline: { text: string; level: number; el: HTMLElement }[] = [];
 	let activeHeading = -1;
 	let outlineOpen = true;
 	let mobileOutlineOpen = false;
 	let mobileOutlineButton: HTMLButtonElement;
+	// Keep the inline outline only while the reading pane has enough room for
+	// the 700px reading column plus the 13.5rem outline. Below this width the
+	// outline prefers the existing popover trigger instead of squeezing text.
+	const OUTLINE_INLINE_MIN_WIDTH = 940;
+	let narrowReader = false;
+	let readerObserver: ResizeObserver | null = null;
+	const updateReaderFit = () => {
+		if (!readerEl) return;
+		const width = readerEl.getBoundingClientRect().width;
+		narrowReader = width > 0 && width < OUTLINE_INLINE_MIN_WIDTH;
+	};
 	let scrollFrame = 0;
 	let positionTimer: ReturnType<typeof setTimeout> | null = null;
 	let collectTicket = 0;
@@ -189,10 +201,19 @@
 		mobileOutlineOpen = false;
 		await tick();
 		readingKeeper.capture();
-		if (mobileOutlineButton && window.matchMedia('(max-width: 899px)').matches) {
+		if (mobileOutlineButton && (narrowReader || window.matchMedia('(max-width: 899px)').matches)) {
 			mobileOutlineButton.focus({ preventScroll: true });
 		}
 	};
+
+	onMount(() => {
+		updateReaderFit();
+		if (typeof ResizeObserver !== 'undefined' && readerEl) {
+			readerObserver = new ResizeObserver(updateReaderFit);
+			readerObserver.observe(readerEl);
+		}
+		return () => readerObserver?.disconnect();
+	});
 
 	let generation = 0;
 	let urls = new Map<string, Promise<string | null>>();
@@ -408,7 +429,12 @@
 	}}
 />
 
-<div class="document-reader relative flex h-full min-h-0 w-full min-w-0" data-reader-active={$pageActive ? 'true' : 'false'}>
+<div
+	bind:this={readerEl}
+	class="document-reader relative flex h-full min-h-0 w-full min-w-0"
+	class:document-reader--narrow={narrowReader}
+	data-reader-active={$pageActive ? 'true' : 'false'}
+>
 	{#if outline.length}
 		<div class="document-reader__mobile-head">
 			<button
@@ -441,7 +467,7 @@
 		</article>
 	</div>
 
-	{#if outline.length}
+	{#if outline.length && !narrowReader}
 		<aside
 			class="document-outline shrink-0 border-s border-base-100 dark:border-base-800"
 			class:is-collapsed={!outlineOpen}
@@ -635,6 +661,18 @@
 	}
 	.document-reader__mobile-head {
 		display: none;
+	}
+	.document-reader--narrow {
+		flex-direction: column;
+	}
+	.document-reader--narrow .document-outline {
+		display: none;
+	}
+	.document-reader--narrow .document-reader__mobile-head {
+		display: flex;
+		flex-shrink: 0;
+		justify-content: flex-end;
+		padding: 0.35rem 0.75rem 0;
 	}
 	.document-outline-trigger {
 		gap: 0.35rem;

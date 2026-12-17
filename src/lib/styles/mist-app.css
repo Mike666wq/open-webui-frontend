@@ -1952,10 +1952,7 @@ html[data-owui-appearance='on']:is(
 		#collection-container
 			> .flex.min-h-7.shrink-0.items-center.justify-between,
 		#collection-container > .shrink-0.px-1[class~='pb-2.5'],
-		div.flex.shrink-0.items-center[class~='p-1.5'],
-		p.mist-text-muted,
-		[data-files-scroll] > div:first-child,
-		[role='presentation'],
+		[role='presentation']:not([data-knowledge-row]),
 		.space-y-0 > div.flex.h-8.w-full.items-center.gap-2,
 		.space-y-0 [class~='min-h-6'].grid.items-center,
 		.space-y-0 .w-full.flex.justify-center
@@ -2013,5 +2010,137 @@ html[data-owui-appearance='on']:is(
 	)
 	#workspace-container
 	a:not([aria-current='page']) {
+	color: var(--owui-shell-ink) !important;
+}
+
+/*
+ * Knowledge file tree: one continuous frosted panel instead of per-row plates.
+ * Rows stay transparent at rest and only receive a local highlight on hover,
+ * focus or selection; the shell container itself stays transparent so the
+ * wallpaper is visible around both the tree and the reading pane.
+ */
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	#workspace-container [data-knowledge-browser-shell] {
+	background-color: transparent !important;
+	border-color: transparent !important;
+	box-shadow: none !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	#workspace-container
+	[data-knowledge-browser] {
+	--mist-ink: var(--owui-shell-ink);
+	--mist-muted: var(--owui-shell-muted);
+	--mist-border: var(--owui-shell-border);
+	--mist-border-strong: var(--owui-shell-border-strong);
+	--mist-highlight: var(--owui-shell-highlight);
+	--mist-shadow: var(--owui-shell-shadow);
+	overflow: hidden;
+	border: 1px solid var(--owui-shell-border) !important;
+	border-radius: min(var(--mist-radius, 20px), 16px);
+	background-color: var(--owui-shell-nav-plate) !important;
+	color: var(--owui-shell-ink) !important;
+	-webkit-backdrop-filter: blur(var(--mist-navigation-blur, 18px)) saturate(1.06);
+	backdrop-filter: blur(var(--mist-navigation-blur, 18px)) saturate(1.06);
+	box-shadow: inset 0 1px 0 var(--owui-shell-highlight);
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	#workspace-container [data-knowledge-browser] :is([data-files-scroll], [data-files-scroll] > div:first-child) {
+	border-color: transparent !important;
+	border-radius: min(var(--mist-radius, 20px), 10px);
+	background-color: transparent !important;
+	box-shadow: none !important;
+	color: var(--owui-shell-ink) !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	#workspace-container [data-knowledge-browser] :is(div.flex.shrink-0.items-center[class~='p-1.5'], p.mist-text-muted) {
+	border-color: transparent !important;
+	background-color: transparent !important;
+	box-shadow: none !important;
+	color: var(--owui-shell-ink) !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	#workspace-container [data-knowledge-browser] :where(button, a, [data-knowledge-entry], svg) {
+	color: var(--owui-shell-ink) !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	#workspace-container [data-knowledge-browser] :where(
+		.text-base-400,
+		.text-base-500,
+		.text-base-600,
+		.text-gray-400,
+		.text-gray-500,
+		.text-gray-600,
+		.mist-text-muted,
+		.text-xs
+	) {
+	color: var(--owui-shell-muted) !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	#workspace-container [data-knowledge-browser] [data-knowledge-row] {
+	background-color: transparent !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	#workspace-container [data-knowledge-browser] [data-knowledge-row]:hover,
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	) #workspace-container [data-knowledge-browser] [data-knowledge-row]:focus-within {
+	background-color: color-mix(in srgb, var(--owui-shell-link) 10%, transparent) !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	#workspace-container [data-knowledge-browser] [data-knowledge-row][data-active='true'] {
+	background-color: color-mix(in srgb, var(--owui-shell-link) 16%, transparent) !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	#workspace-container [data-knowledge-browser] input {
+	background-color: transparent !important;
+	color: var(--owui-shell-ink) !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	#workspace-container [data-knowledge-browser] [data-knowledge-row]:is(:hover, :focus-within, [data-active='true'])
+	:where(button, a, svg, span, .text-base-400, .text-base-500, .text-base-600, .text-gray-400, .text-gray-500, .text-gray-600, .mist-text-muted, .text-xs) {
 	color: var(--owui-shell-ink) !important;
 }
