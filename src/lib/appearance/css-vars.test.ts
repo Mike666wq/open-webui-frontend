@@ -39,6 +39,15 @@ describe('appearance CSS tokens', () => {
 		const root = fakeRoot();
 		const settings = structuredClone(DEFAULT_APPEARANCE);
 		settings.glass = { opacity: 50, blur: 18, radius: 20, overlayScrim: 40 };
+		settings.reading = {
+			...settings.reading,
+			fontSize: 20,
+			lineHeight: 1.9,
+			paragraphSpacing: 1.1,
+			pageWidth: 760,
+			fontFamily: 'serif',
+			codeFontSize: 15
+		};
 		settings.components = {
 			userMessage: { opacity: 61, radius: 10, tint: 9 },
 			assistantMessage: { opacity: 62, radius: 11, tint: 8 },
@@ -59,6 +68,13 @@ describe('appearance CSS tokens', () => {
 		expect(root.values.get('--mist-navigation-radius')).toBe('13px');
 		expect(root.values.get('--mist-overlay-blur')).toBe('6px');
 		expect(root.values.get('--mist-reading-alpha')).toBe('0.66');
+		expect(root.values.get('--owui-reading-font-size')).toBe('20px');
+		expect(root.values.get('--owui-reading-line-height')).toBe('1.9');
+		expect(root.values.get('--owui-reading-paragraph-gap')).toBe('1.1em');
+		expect(root.values.get('--owui-reading-page-width')).toBe('760px');
+		expect(root.values.get('--owui-reading-font-family')).toContain('Songti SC');
+		expect(root.values.get('--owui-code-font-size')).toBe('15px');
+		expect(root.dataset.owuiReadingFont).toBe('serif');
 	});
 
 	it('is idempotent and marks appearance off without leaving the theme selection ambiguous', () => {

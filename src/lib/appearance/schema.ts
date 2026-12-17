@@ -1,4 +1,4 @@
-export const APPEARANCE_SCHEMA_VERSION = 6 as const;
+export const APPEARANCE_SCHEMA_VERSION = 7 as const;
 
 export const APPEARANCE_PRESET_IDS = [
 	'mist-blue',
@@ -23,6 +23,7 @@ export type AppearanceTheme = 'system' | 'light' | 'dark';
 export type ResolvedAppearanceTheme = 'light' | 'dark';
 export type GradientId = (typeof GRADIENT_IDS)[number];
 export type CodeTone = 'auto' | 'glass' | 'solid';
+export type ReadingFont = 'default' | 'serif' | 'sans' | 'mono';
 export type MotionLevel = 'off' | 'gentle' | 'fluid';
 export type SurfaceSlot =
 	| 'userMessage'
@@ -119,6 +120,8 @@ export type AppearanceReading = {
 	fontSize: number;
 	lineHeight: number;
 	paragraphSpacing: number;
+	pageWidth: number;
+	fontFamily: ReadingFont;
 	codeTone: CodeTone;
 	codeFontSize: number;
 	codeWrap: boolean;
@@ -405,11 +408,13 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
 		}
 	},
 	reading: {
-		fontSize: 15,
-		lineHeight: 1.65,
-		paragraphSpacing: 0.8,
+		fontSize: 18,
+		lineHeight: 1.85,
+		paragraphSpacing: 1.0,
+		pageWidth: 700,
+		fontFamily: 'default',
 		codeTone: 'auto',
-		codeFontSize: 13,
+		codeFontSize: 14,
 		codeWrap: false
 	},
 	motion: 'gentle'
@@ -675,13 +680,24 @@ export function normalizeAppearance(value: unknown): AppearanceSettings {
 			}
 		},
 		reading: {
-			fontSize: clampNumber(reading.fontSize, DEFAULT_APPEARANCE.reading.fontSize, 14, 19),
-			lineHeight: clampNumber(reading.lineHeight, DEFAULT_APPEARANCE.reading.lineHeight, 1.45, 1.9),
+			fontSize: clampNumber(reading.fontSize, DEFAULT_APPEARANCE.reading.fontSize, 14, 24),
+			lineHeight: clampNumber(reading.lineHeight, DEFAULT_APPEARANCE.reading.lineHeight, 1.45, 2.2),
 			paragraphSpacing: clampNumber(
 				reading.paragraphSpacing,
 				DEFAULT_APPEARANCE.reading.paragraphSpacing,
 				0.5,
-				1.2
+				1.6
+			),
+			pageWidth: clampNumber(
+				reading.pageWidth,
+				DEFAULT_APPEARANCE.reading.pageWidth,
+				560,
+				960
+			),
+			fontFamily: stringEnum(
+				reading.fontFamily,
+				['default', 'serif', 'sans', 'mono'] as const,
+				DEFAULT_APPEARANCE.reading.fontFamily
 			),
 			codeTone: stringEnum(
 				legacyCodeTone ?? source.codeTone,
@@ -692,7 +708,7 @@ export function normalizeAppearance(value: unknown): AppearanceSettings {
 				reading.codeFontSize,
 				DEFAULT_APPEARANCE.reading.codeFontSize,
 				12,
-				16
+				18
 			),
 			codeWrap:
 				typeof reading.codeWrap === 'boolean'

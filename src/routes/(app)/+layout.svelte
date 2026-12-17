@@ -2,6 +2,7 @@
 	import '$lib/styles/mist-tokens.css';
 	import '$lib/styles/mist-surfaces.css';
 	import '$lib/styles/mist-app.css';
+	import '$lib/styles/mist-reading.css';
 	import '$lib/styles/mist-messages.css';
 	import '$lib/styles/mist-messages-panel.css';
 
@@ -67,6 +68,7 @@
 	import ChevronLeft from '$lib/components/icons/ChevronLeft.svelte';
 	import { loadKeybindings, matchKeybinding, Shortcut } from '$lib/shortcuts';
 	import { canUseTemporaryChats } from '$lib/utils/settings-access';
+	import { isSlimBackend } from '$lib/utils/slim';
 
 	const i18n = getContext('i18n');
 	const getUserSettings = getContext<(token: string) => Promise<any>>('getUserSettings');
@@ -135,6 +137,10 @@
 	};
 
 	const setTools = async () => {
+		if (isSlimBackend($config)) {
+			tools.set([]);
+			return;
+		}
 		const toolsData = await getTools(localStorage.token);
 		tools.set(toolsData);
 	};
@@ -156,7 +162,9 @@
 				setModels(),
 				setTools(),
 				refreshMachines(),
-				getSkills(localStorage.token).then((value) => skills.set(value))
+				isSlimBackend($config)
+					? Promise.resolve().then(() => skills.set([]))
+					: getSkills(localStorage.token).then((value) => skills.set(value))
 			]);
 			for (const result of results) {
 				if (result.status === 'rejected') console.error('Unable to refresh access', result.reason);
@@ -269,12 +277,16 @@
 			refreshMachines().catch((e) => console.error('Failed to load machines:', e)),
 			// The chat needs these to apply a model's defaults; without them here it
 			// fetches them one after the other during set-up.
-			getFunctions(localStorage.token)
-				.then((value) => functions.set(value))
-				.catch((e) => console.error('Failed to load functions:', e)),
-			getSkills(localStorage.token)
-				.then((value) => skills.set(value))
-				.catch((e) => console.error('Failed to load skills:', e))
+			isSlimBackend($config)
+				? Promise.resolve().then(() => functions.set([]))
+				: getFunctions(localStorage.token)
+						.then((value) => functions.set(value))
+						.catch((e) => console.error('Failed to load functions:', e)),
+			isSlimBackend($config)
+				? Promise.resolve().then(() => skills.set([]))
+				: getSkills(localStorage.token)
+						.then((value) => skills.set(value))
+						.catch((e) => console.error('Failed to load skills:', e))
 		]);
 		const modelList = getModels(localStorage.token).catch((e) => {
 			console.error('Failed to load models:', e);

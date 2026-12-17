@@ -107,7 +107,7 @@ export type ControlId = keyof typeof CONTROL_LABELS;
 export type Visibility = Partial<Record<ControlId, boolean>>;
 export type VisibilityContext = {
 	user?: { role?: string } | null;
-	config?: { ui?: { visibility?: Visibility } } | null;
+	config?: { ui?: { visibility?: Visibility }; features?: { slim?: boolean } } | null;
 };
 
 export const CONTROL_GROUPS = [
@@ -119,5 +119,7 @@ export const CONTROL_GROUPS = [
 	['settings.', 'Settings']
 ] as const;
 
-export const isControlVisible = (id: ControlId, { user, config }: VisibilityContext) =>
-	user?.role === 'admin' || config?.ui?.visibility?.[id] !== false;
+export const isControlVisible = (id: ControlId, { user, config }: VisibilityContext) => {
+	if (id === 'chat.archive' && config?.features?.slim === true) return false;
+	return user?.role === 'admin' || config?.ui?.visibility?.[id] !== false;
+};

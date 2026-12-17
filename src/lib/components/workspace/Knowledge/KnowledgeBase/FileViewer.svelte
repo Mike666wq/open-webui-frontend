@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { focusLayer } from '$lib/components/common/focusLayer';
+	import { prepareReadingLayerChange } from '$lib/reading/anchor';
 	import {
 		blobToImageDataUrl,
 		renderAuthenticatedImportImages
 	} from '$lib/components/notes/markdown-import';
-	let expanded = false;
 	import { getContext, onDestroy, onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import DOMPurify from 'dompurify';
@@ -23,6 +23,8 @@
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import ChevronLeft from '$lib/components/icons/ChevronLeft.svelte';
 	import EllipsisHorizontal from '$lib/components/icons/EllipsisHorizontal.svelte';
+	import { user, WEBUI_NAME } from '$lib/stores';
+	import PageTitle from '$lib/components/common/PageTitle.svelte';
 	import { fileName, type KnowledgeFile, type ViewerState, newViewerState } from './types';
 
 	export let file: KnowledgeFile;
@@ -33,6 +35,11 @@
 	export let onSaved = async () => {};
 	export let saving = false;
 	const i18n = getContext<any>('i18n');
+	let expanded = false;
+	const toggleExpanded = () => {
+		prepareReadingLayerChange();
+		expanded = !expanded;
+	};
 	let previewData: Record<string, any> = {};
 	let rawImportedMarkdown: string | null = null;
 	let loading = false;
@@ -251,96 +258,109 @@
 </script>
 
 <svelte:window
-	on:keydown={(e) => {
+	on:keydown|capture={(e) => {
 		if (expanded && e.key === 'Escape') {
 			e.preventDefault();
+			e.stopPropagation();
 			e.stopImmediatePropagation();
-			expanded = false;
+			toggleExpanded();
 		}
 	}}
 />
+<!-- LICENSE covers this Open WebUI browser-title identifier.
+	Do not alter, remove, obscure, or replace it except as LICENSE permits:
+	https://docs.openwebui.com/license. -->
+<PageTitle title={`${name} / ${$WEBUI_NAME}`} />
 <div
 	use:focusLayer={expanded}
 	class:reader-expanded={expanded}
 	role={expanded ? 'dialog' : undefined}
 	aria-modal={expanded ? true : undefined}
 	aria-label={expanded ? name : undefined}
-	class="file-reader flex h-full min-h-0 min-w-0 flex-1 flex-col bg-white dark:bg-gray-900"
+	class="file-reader flex h-full min-h-0 min-w-0 flex-1 flex-col"
 >
-	<div class="flex h-8 shrink-0 items-center gap-1 px-2.5 text-xs dark:bg-black">
+	<div
+		class="file-reader__toolbar flex min-h-8 shrink-0 flex-wrap items-center gap-x-1 gap-y-0.5 px-2.5 py-1 text-xs"
+	>
 		{#if mobile}<button
 				type="button"
 				aria-label={$i18n.t('Back to files')}
-				class="flex shrink-0 items-center gap-1 whitespace-nowrap pr-1 text-gray-500"
+				class="file-reader__back flex min-h-8 shrink-0 items-center gap-1 whitespace-nowrap pr-1 text-gray-500"
 				on:click={onClose}><ChevronLeft className="size-3.5" />{$i18n.t('Back')}</button
 			>{/if}
-		<span class="min-w-0 flex-1 truncate text-gray-500" title={name}>{name}</span>
-		<button
-			type="button"
-			class="shrink-0 rounded px-2 py-1"
-			aria-label={$i18n.t(expanded ? 'Exit full screen' : 'Full screen')}
-			aria-pressed={expanded}
-			on:click={() => (expanded = !expanded)}
-			>{$i18n.t(expanded ? 'Exit full screen' : 'Full screen')}</button
-		>
-		{#if !noOriginal && (originalLoaded || previewError)}<button
+		<span class="file-reader__name min-w-0 flex-1 text-gray-500" title={name}>{name}</span>
+		<div class="file-reader__actions flex flex-wrap items-center gap-0.5">
+			<button
 				type="button"
-				class="shrink-0 px-1 py-0.5 {state.mode === 'preview' ? '' : 'text-gray-400'}"
-				aria-pressed={state.mode === 'preview'}
-				on:click={() => (state.mode = 'preview')}>{$i18n.t('Preview')}</button
-			>{/if}
-		<button
-			type="button"
-			class="shrink-0 px-1 py-0.5 {state.mode === 'indexed' ? '' : 'text-gray-400'}"
-			aria-pressed={state.mode === 'indexed'}
-			on:click={() => (state.mode = 'indexed')}>{$i18n.t('Indexed text')}</button
-		>
-		{#if writeAccess}
-			{#if state.editing}
-				<button
-					type="button"
-					class="flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-normal text-gray-600 transition hover:bg-gray-100 hover:text-gray-900 disabled:opacity-60 dark:text-gray-400 dark:hover:bg-gray-850 dark:hover:text-white"
-					disabled={saving}
-					on:click={() => (state = { ...state, draft: state.indexed ?? '', editing: false })}
-					>{$i18n.t('Cancel')}</button
-				>
-				<button
-					type="button"
-					class="flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-gray-900 px-2.5 text-xs font-normal text-white transition hover:bg-black disabled:opacity-60 dark:bg-gray-100 dark:text-gray-900 dark:hover:bg-white"
-					disabled={saving || state.indexed === null}
-					on:click={save}
-				>
-					{$i18n.t('Save')}{#if saving}<Spinner className="size-3" />{/if}
-				</button>
-			{:else}
-				<button
-					type="button"
-					class="flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-normal text-gray-600 transition hover:bg-gray-100 hover:text-gray-900 disabled:opacity-60 dark:text-gray-400 dark:hover:bg-gray-850 dark:hover:text-white"
-					on:click={() => {
-						state = { ...state, mode: 'indexed', editing: true, draft: state.indexed ?? '' };
-					}}>{$i18n.t('Edit')}</button
-				>
-			{/if}
-		{/if}
-		<Dropdown closeOnSelect align="end"
-			><button type="button" aria-label={$i18n.t('File actions')} class="shrink-0 p-1 text-gray-500"
-				><EllipsisHorizontal className="size-3.5" /></button
+				class="file-reader__action shrink-0 rounded px-2 py-1"
+				aria-label={$i18n.t(expanded ? 'Exit full screen' : 'Full screen')}
+				aria-pressed={expanded}
+				on:click={toggleExpanded}
+				>{$i18n.t(expanded ? 'Exit full screen' : 'Full screen')}</button
 			>
-			<div slot="content">
-				<DropdownMenu
-					><button type="button" on:click={download}>{$i18n.t('Download')}</button
-					>{#if state.mode === 'preview' && !noOriginal}<button
-							type="button"
-							on:click={loadOriginal}>{$i18n.t('Reload preview')}</button
-						>{/if}
-					{#if state.mode === 'preview' && sourceToggle}<button
-							type="button"
-							on:click={() => (showRaw = !showRaw)}
-							>{showRaw ? $i18n.t('Rendered preview') : $i18n.t('View source')}</button
-						>{/if}</DropdownMenu
+			{#if !noOriginal && (originalLoaded || previewError)}<button
+					type="button"
+					class="file-reader__action shrink-0 rounded px-1 py-0.5 {state.mode === 'preview'
+						? ''
+						: 'text-gray-400'}"
+					aria-pressed={state.mode === 'preview'}
+					on:click={() => (state.mode = 'preview')}>{$i18n.t('Preview')}</button
+				>{/if}
+			<button
+				type="button"
+				class="file-reader__action shrink-0 rounded px-1 py-0.5 {state.mode === 'indexed'
+					? ''
+					: 'text-gray-400'}"
+				aria-pressed={state.mode === 'indexed'}
+				on:click={() => (state.mode = 'indexed')}>{$i18n.t('Indexed text')}</button
+			>
+			{#if writeAccess}
+				{#if state.editing}
+					<button
+						type="button"
+						class="file-reader__action flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-normal text-gray-600 transition hover:bg-gray-100 hover:text-gray-900 disabled:opacity-60 dark:text-gray-400 dark:hover:bg-gray-850 dark:hover:text-white"
+						disabled={saving}
+						on:click={() => (state = { ...state, draft: state.indexed ?? '', editing: false })}
+						>{$i18n.t('Cancel')}</button
+					>
+					<button
+						type="button"
+						class="file-reader__action flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-gray-900 px-2.5 text-xs font-normal text-white transition hover:bg-black disabled:opacity-60 dark:bg-gray-100 dark:text-gray-900 dark:hover:bg-white"
+						disabled={saving || state.indexed === null}
+						on:click={save}
+					>
+						{$i18n.t('Save')}{#if saving}<Spinner className="size-3" />{/if}
+					</button>
+				{:else}
+					<button
+						type="button"
+						class="file-reader__action flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-normal text-gray-600 transition hover:bg-gray-100 hover:text-gray-900 disabled:opacity-60 dark:text-gray-400 dark:hover:bg-gray-850 dark:hover:text-white"
+						on:click={() => {
+							state = { ...state, mode: 'indexed', editing: true, draft: state.indexed ?? '' };
+						}}>{$i18n.t('Edit')}</button
+					>
+				{/if}
+			{/if}
+			<Dropdown closeOnSelect align="end"
+				><button type="button" aria-label={$i18n.t('File actions')} class="shrink-0 p-1 text-gray-500"
+					><EllipsisHorizontal className="size-3.5" /></button
 				>
-			</div></Dropdown
-		>
+				<div slot="content">
+					<DropdownMenu
+						><button type="button" on:click={download}>{$i18n.t('Download')}</button
+						>{#if state.mode === 'preview' && !noOriginal}<button
+								type="button"
+								on:click={loadOriginal}>{$i18n.t('Reload preview')}</button
+							>{/if}
+						{#if state.mode === 'preview' && sourceToggle}<button
+								type="button"
+								on:click={() => (showRaw = !showRaw)}
+								>{showRaw ? $i18n.t('Rendered preview') : $i18n.t('View source')}</button
+							>{/if}</DropdownMenu
+					>
+				</div></Dropdown
+			>
+		</div>
 	</div>
 	{#if state.mode === 'preview'}
 		{#if previewError}<div class="p-4 text-xs text-gray-500">
@@ -349,6 +369,7 @@
 			</div>
 		{:else}<FilePreview
 				selectedFile={previewName}
+				readingKey={`knowledge:${$user?.id ?? 'anon'}:${file.id ?? name}`}
 				fileLoading={loading || !originalLoaded}
 				{...previewData}
 				{...showRaw && rawImportedMarkdown !== null ? { fileContent: rawImportedMarkdown } : {}}
@@ -383,13 +404,104 @@
 </div>
 
 <style>
+		.file-reader {
+		background-color: var(--owui-paper-bg, #f8f1e6) !important;
+		background-image: none !important;
+		color: var(--mist-ink, #172334);
+	}
+	.file-reader__toolbar {
+		background-color: var(--owui-paper-toolbar, #f1e9db) !important;
+		border-bottom: 1px solid var(--owui-paper-border, rgb(85 65 40 / 0.16));
+		color: var(--mist-muted, #526174);
+	}
+	.file-reader__name {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		color: var(--mist-muted, #526174);
+		font-size: 0.8125rem;
+		line-height: 1.35;
+	}
+	.file-reader__back {
+		color: var(--mist-ink, #172334);
+		border-radius: 0.5rem;
+		transition: background-color 120ms ease;
+	}
+	.file-reader__back:hover {
+		background: color-mix(in srgb, var(--mist-accent, #2563eb) 9%, transparent);
+	}
+	.file-reader__action {
+		min-height: 2rem;
+		border: 1px solid transparent;
+		border-radius: 0.55rem;
+		line-height: 1.2;
+		transition:
+			background-color 120ms ease,
+			border-color 120ms ease,
+			color 120ms ease;
+	}
+	.file-reader__action[aria-pressed] {
+		color: var(--mist-muted, #526174);
+	}
+	.file-reader__action[aria-pressed]:hover {
+		background: color-mix(in srgb, var(--mist-accent, #2563eb) 9%, transparent);
+		color: var(--mist-ink, #172334);
+	}
+	.file-reader__action[aria-pressed='true'] {
+		border-color: color-mix(in srgb, var(--mist-accent, #2563eb) 38%, var(--mist-border, #cbd5e1));
+		background: color-mix(in srgb, var(--mist-accent, #2563eb) 11%, transparent);
+		color: var(--mist-ink, #172334);
+		font-weight: 600;
+	}
+	.file-reader__action:focus-visible,
+	.file-reader__back:focus-visible {
+		outline: 2px solid var(--mist-accent, #2563eb);
+		outline-offset: 2px;
+	}
+	@media (max-width: 640px) {
+		.file-reader__toolbar {
+			padding-block: 0.35rem;
+		}
+		.file-reader__name {
+			flex: 1 1 6rem;
+			white-space: normal;
+			display: -webkit-box;
+			-webkit-line-clamp: 2;
+			-webkit-box-orient: vertical;
+			overflow-wrap: anywhere;
+			line-height: 1.45;
+			padding-inline: 0.25rem;
+			font-size: 0.8125rem;
+			color: var(--mist-ink, #172334);
+		}
+		.file-reader__actions {
+			width: 100%;
+			gap: 0.25rem;
+		}
+		.file-reader__action {
+			min-height: 36px !important;
+			padding-inline: 0.55rem;
+		}
+		.file-reader__back {
+			min-height: 36px !important;
+			min-width: 36px !important;
+		}
+		.file-reader__toolbar button[aria-label] {
+			min-height: 36px !important;
+			min-width: 36px !important;
+		}
+	}
 	.reader-expanded {
 		position: fixed;
 		inset: 0;
+		box-sizing: border-box;
 		width: 100vw;
 		height: 100dvh !important;
-		z-index: 100;
-		background: rgb(var(--mist-surface-rgb, 255 255 255));
+		padding-top: env(safe-area-inset-top);
+		padding-bottom: env(safe-area-inset-bottom);
+		z-index: 999;
+		background-color: var(--owui-paper-bg, #f8f1e6) !important;
+		background-image: none !important;
 		color: var(--mist-ink, #172334);
 	}
 </style>

@@ -41,7 +41,7 @@
 			folderId
 		);
 		if (!note) return;
-		open(`/notes/${note.id}`, note.title);
+		open(`/notes/${note.id}?edit=1`, note.title);
 		await onReload();
 	}
 

@@ -68,6 +68,39 @@ describe('appearance schema v6', () => {
 		expect(settings.layout.userMessage.alignment).toBe('right');
 	});
 
+	it('keeps existing reading preferences while adding width and font defaults', () => {
+		const existing = normalizeAppearance({
+			version: 6,
+			reading: { fontSize: 15, lineHeight: 1.65, paragraphSpacing: 0.8, codeTone: 'auto', codeFontSize: 13, codeWrap: true }
+		});
+		expect(existing.reading.fontSize).toBe(15);
+		expect(existing.reading.lineHeight).toBe(1.65);
+		expect(existing.reading.paragraphSpacing).toBe(0.8);
+		expect(existing.reading.codeFontSize).toBe(13);
+		expect(existing.reading.codeWrap).toBe(true);
+		expect(existing.reading.pageWidth).toBe(700);
+		expect(existing.reading.fontFamily).toBe('default');
+
+		const defaults = normalizeAppearance(undefined);
+		expect(defaults.reading).toMatchObject({
+			fontSize: 18,
+			lineHeight: 1.85,
+			pageWidth: 700,
+			fontFamily: 'default'
+		});
+	});
+
+	it('normalizes reading width and font choices', () => {
+		const settings = normalizeAppearance({
+			reading: { pageWidth: 2000, fontFamily: 'comic' }
+		});
+		expect(settings.reading.pageWidth).toBe(960);
+		expect(settings.reading.fontFamily).toBe('default');
+		const serif = normalizeAppearance({ reading: { pageWidth: 800, fontFamily: 'serif' } });
+		expect(serif.reading.pageWidth).toBe(800);
+		expect(serif.reading.fontFamily).toBe('serif');
+	});
+
 	it('migrates a v4 crop pair into horizontal focus', () => {
 		const settings = normalizeAppearance({
 			modes: {
@@ -186,10 +219,11 @@ describe('appearance schema v6', () => {
 		expect(settings.layout.userMessage.maxWidth).toBe(90);
 		expect(settings.layout.assistantMessage.readingWidth).toBe(880);
 		expect(settings.layout.composer.width).toBe(820);
-		expect(settings.reading.fontSize).toBe(19);
+		expect(settings.reading.fontSize).toBe(24);
 		expect(settings.reading.lineHeight).toBe(1.45);
-		expect(settings.reading.paragraphSpacing).toBe(1.2);
-		expect(settings.reading.codeFontSize).toBe(16);
+		expect(settings.reading.paragraphSpacing).toBe(1.6);
+		expect(settings.reading.codeFontSize).toBe(18);
+		expect(settings.reading.pageWidth).toBe(DEFAULT_APPEARANCE.reading.pageWidth);
 	});
 
 	it('applies presets while retaining layout, components, reading and directory state', () => {

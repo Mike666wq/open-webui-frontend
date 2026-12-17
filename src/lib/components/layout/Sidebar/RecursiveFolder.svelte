@@ -651,8 +651,8 @@
 		if (!note) return;
 
 		if (appLayout?.openPageTab)
-			appLayout.openPageTab({ href: `/notes/${note.id}`, label: note.title });
-		else await goto(`/notes/${note.id}`);
+			appLayout.openPageTab({ href: `/notes/${note.id}?edit=1`, label: note.title });
+		else await goto(`/notes/${note.id}?edit=1`);
 		if ($mobile) showSidebar.set(false);
 		void refreshFolderChatLists(folderId);
 	};

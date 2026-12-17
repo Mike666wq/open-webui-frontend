@@ -26,6 +26,7 @@
 	const i18n: any = getContext('i18n');
 
 	export let selectedFile: string | null = null;
+	export let readingKey = '';
 	export let fileLoading = false;
 	export let fileImageUrl: string | null = null;
 	export let fileVideoUrl: string | null = null;
@@ -269,6 +270,7 @@
 	fileDocxData !== null ||
 	fileModelData !== null ||
 	filePdfData !== null ||
+	(isMarkdown && !showRaw && !(onSave && !readOnly) && fileContent !== null) ||
 	(fileOfficeSlides !== null && fileOfficeSlides.length > 0)
 		? 'overflow-hidden'
 		: 'overflow-y-auto'} min-h-0 min-w-0 relative h-full"
@@ -312,8 +314,8 @@
 			bind:currentSlide
 			{targetPage}
 			singlePage={isPptx}
-			itemLabel={isPptx ? 'Slide' : 'Page'}
-			listLabel={isPptx ? 'Slides' : 'Pages'}
+			itemLabel={isPptx ? $i18n.t('Slide') : $i18n.t('Page')}
+			listLabel={isPptx ? $i18n.t('Slides') : $i18n.t('Pages')}
 			className="w-full h-full"
 		/>
 	{:else if fileModelData !== null}
@@ -358,6 +360,8 @@
 			slides={fileOfficeSlides}
 			bind:currentSlide
 			{targetPage}
+			itemLabel={$i18n.t('Slide')}
+			listLabel={$i18n.t('Slides')}
 			className="w-full h-full"
 		>
 			<slot name="toolbar" slot="toolbar" />
@@ -431,6 +435,7 @@
 					{target}
 					{chatId}
 					{resourceVersion}
+					{readingKey}
 					{onLocalLink}
 				/>
 			{/key}

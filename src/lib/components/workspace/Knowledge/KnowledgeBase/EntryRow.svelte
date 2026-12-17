@@ -69,7 +69,7 @@
 
 <div
 	data-knowledge-row={item.id || file.itemId}
-	class="flex h-7 min-w-0 items-center rounded-xl {active || dragOver
+	class="flex min-h-10 min-w-0 items-center rounded-xl sm:min-h-7 {active || dragOver
 		? 'bg-base-100 dark:bg-base-0/8'
 		: ''}"
 	style:padding-left={`${8 + depth * 16}px`}
@@ -101,7 +101,7 @@
 	<button
 		type="button"
 		data-knowledge-entry
-		class="flex h-full min-w-0 flex-1 items-center gap-1.5 pr-1 text-left text-xs"
+		class="flex min-h-10 min-w-0 flex-1 items-center gap-1.5 pr-1 text-left text-[0.8125rem] leading-5 sm:min-h-7 sm:text-xs"
 		title={details || name}
 		aria-expanded={directory ? expanded : undefined}
 		on:keydown={(event) => {

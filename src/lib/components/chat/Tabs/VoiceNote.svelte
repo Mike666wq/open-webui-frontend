@@ -2,6 +2,7 @@
 	import { getContext, onMount, onDestroy, tick } from 'svelte';
 	import { config, settings } from '$lib/stores';
 	import { transcribeAudio } from '$lib/apis/audio';
+	import { microphoneAccessIssue, microphoneErrorKey, microphoneErrorKind } from '$lib/utils/media-access';
 	import { getCwd, uploadNewFileToMachine, type MachineTarget } from '$lib/apis/machines';
 	import { matchKeybinding, Shortcut } from '$lib/shortcuts';
 	import Icon from '../FileNav/Icon.svelte';
@@ -102,6 +103,12 @@
 		player?.pause();
 		playing = false;
 		initializing = true;
+		const issue = microphoneAccessIssue();
+		if (issue) {
+			error = $i18n.t(microphoneErrorKey(issue));
+			initializing = false;
+			return;
+		}
 		try {
 			if (!directory) {
 				const cwd = await getCwd(target);
@@ -181,7 +188,7 @@
 			}
 		} catch (reason) {
 			releaseMicrophone();
-			error = reason instanceof Error ? reason.message : $i18n.t('Error accessing media devices.');
+			error = $i18n.t(microphoneErrorKey(microphoneErrorKind(reason)));
 		} finally {
 			initializing = false;
 		}

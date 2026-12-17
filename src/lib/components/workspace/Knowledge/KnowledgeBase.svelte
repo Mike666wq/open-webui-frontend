@@ -12,7 +12,8 @@
 
 	import { getPageContext } from '$lib/utils/page';
 	const { goto, url: pageUrl } = getPageContext();
-	import { config, user, settings } from '$lib/stores';
+	import { config, user, settings, WEBUI_NAME, mobile } from '$lib/stores';
+	import PageTitle from '$lib/components/common/PageTitle.svelte';
 
 	import { uploadFile } from '$lib/apis/files';
 	import {
@@ -92,6 +93,7 @@
 	let isExternalKnowledge = false;
 
 	let inputFiles: FileList | null = null;
+	let mobileReading = false;
 	let fileItems: any[] = [];
 	let currentDirectoryId: string | null = null;
 	let breadcrumbs: any[] = [];
@@ -907,6 +909,10 @@
 	}}
 />
 
+<!-- LICENSE covers this Open WebUI browser-title identifier.
+	Do not alter, remove, obscure, or replace it except as LICENSE permits:
+	https://docs.openwebui.com/license. -->
+<PageTitle title={`${knowledge?.name ?? $i18n.t('Knowledge')} / ${$WEBUI_NAME}`} />
 <div class="flex h-full min-h-0 w-full flex-col overflow-hidden" id="collection-container">
 	{#if id && knowledge}
 		<AccessControlModal
@@ -928,7 +934,11 @@
 			}}
 			accessRoles={['read', 'write']}
 		/>
-		<div class="flex min-h-7 shrink-0 items-center justify-between gap-2 pr-0.5">
+		<div
+			class="flex min-h-7 shrink-0 items-center justify-between gap-2 pr-0.5 {$mobile && mobileReading
+				? 'hidden'
+				: ''}"
+		>
 			<button
 				type="button"
 				class="flex h-6 w-fit shrink-0 items-center gap-1 whitespace-nowrap rounded-md text-xs text-gray-400 hover:text-gray-700 dark:text-gray-600 dark:hover:text-gray-300"
@@ -940,7 +950,7 @@
 					on:click={() => (showAccessControlModal = true)}
 				/>{:else}<span class="text-xs text-gray-500">{$i18n.t('Read Only')}</span>{/if}
 		</div>
-		<div class="shrink-0 px-1 pb-2.5">
+		<div class="shrink-0 px-1 pb-2.5 {$mobile && mobileReading ? 'hidden' : ''}">
 			<input
 				class="w-full bg-transparent text-sm outline-hidden"
 				bind:value={knowledge.name}
@@ -1052,6 +1062,7 @@
 				<KnowledgeBrowser
 					bind:this={browser}
 					{knowledge}
+					onViewerChange={(open) => (mobileReading = open)}
 					transfers={fileItems}
 					{syncing}
 					onUpload={requestUpload}

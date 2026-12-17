@@ -1026,7 +1026,7 @@
 							}),
 							Typography,
 							TableKit.configure({
-								table: { resizable: true }
+								table: { resizable: true, renderWrapper: true }
 							}),
 							ListKit.configure({
 								taskItem: {
@@ -1560,6 +1560,13 @@
 	$: if (value !== null && editor && !collaboration) {
 		onValueChange();
 	}
+
+	// Reading mode toggles editability without remounting the editor, so unsaved
+	// in-memory state and undo history survive the switch.
+	$: if (editor && !editor.isDestroyed && editor.isEditable !== editable) {
+		editor.setEditable(editable);
+	}
+
 
 	const onValueChange = () => {
 		if (!editor) return;

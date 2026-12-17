@@ -249,7 +249,7 @@
 <div
 	bind:this={rootEl}
 	role="application"
-	aria-label={`${itemLabel} preview`}
+	aria-label={$i18n.t('Slide preview')}
 	tabindex="0"
 	on:keydown={handleKeyDown}
 	on:pointerdown={focusPreview}
@@ -346,7 +346,7 @@
 				class="shrink-0 min-w-7 h-7 inline-flex items-center justify-center p-1.5 rounded-md hover:bg-base-100 dark:hover:bg-base-800 transition text-base-500 dark:text-base-400 disabled:opacity-30"
 				disabled={safeSlide === 0}
 				on:click={() => selectSlide(safeSlide - 1)}
-				aria-label={`Previous ${itemLabel.toLowerCase()}`}
+				aria-label={$i18n.t('Previous slide')}
 			>
 				<svg
 					xmlns="http://www.w3.org/2000/svg"
@@ -370,7 +370,7 @@
 				class="shrink-0 min-w-7 h-7 inline-flex items-center justify-center p-1.5 rounded-md hover:bg-base-100 dark:hover:bg-base-800 transition text-base-500 dark:text-base-400 disabled:opacity-30"
 				disabled={safeSlide === slides.length - 1}
 				on:click={() => selectSlide(safeSlide + 1)}
-				aria-label={`Next ${itemLabel.toLowerCase()}`}
+				aria-label={$i18n.t('Next slide')}
 			>
 				<svg
 					xmlns="http://www.w3.org/2000/svg"

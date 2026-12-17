@@ -58,6 +58,7 @@ export {
 	type ModeColors,
 	type MotionLevel,
 	type OfficialVideoBackground,
+	type ReadingFont,
 	type ResolvedAppearanceTheme,
 	type SurfaceOverride,
 	type SurfaceSlot

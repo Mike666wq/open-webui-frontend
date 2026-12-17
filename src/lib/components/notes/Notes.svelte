@@ -15,7 +15,7 @@
 	dayjs.extend(duration);
 	dayjs.extend(relativeTime);
 
-	import { onMount, getContext, onDestroy } from 'svelte';
+	import { onMount, getContext, onDestroy, tick } from 'svelte';
 
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 
@@ -51,8 +51,50 @@
 	import SplitCreateButton from '../common/SplitCreateButton.svelte';
 	import ChevronDown from '../icons/ChevronDown.svelte';
 	import ChevronUp from '../icons/ChevronUp.svelte';
+	import PageTitle from '$lib/components/common/PageTitle.svelte';
 
 	let loaded = false;
+	let listStateLoaded = false;
+	let restoreScrollTop: number | null = null;
+	const listStorageKey = () => `owui:notes-list:${$user?.id ?? 'anon'}`;
+	const listScrollParent = () => {
+		const container = document.getElementById('notes-container');
+		for (let el = container?.parentElement ?? null; el; el = el.parentElement) {
+			const overflowY = getComputedStyle(el).overflowY;
+			if ((overflowY === 'auto' || overflowY === 'scroll') && el.clientHeight > 0) return el;
+		}
+		return null;
+	};
+	const saveListState = () => {
+		if (!listStateLoaded) return;
+		try {
+			sessionStorage.setItem(
+				listStorageKey(),
+				JSON.stringify({
+					query,
+					viewOption,
+					permission,
+					displayOption,
+					sortKey,
+					sortDirection,
+					scrollTop: listScrollParent()?.scrollTop ?? 0
+				})
+			);
+		} catch {
+			// Private mode or unavailable storage: the list still works.
+		}
+	};
+	const restoreListState = () => {
+		try {
+			const raw = sessionStorage.getItem(listStorageKey());
+			if (!raw) return null;
+			const state = JSON.parse(raw);
+			if (typeof state?.scrollTop === 'number') restoreScrollTop = state.scrollTop;
+			return state;
+		} catch {
+			return null;
+		}
+	};
 
 	let importFiles = '';
 	let importDocumentFiles: FileList | null = null;
@@ -223,13 +265,7 @@
 
 		if (res) {
 			total = res.total;
-			const pageItems = res.items;
-
-			if ((pageItems ?? []).length === 0) {
-				allItemsLoaded = true;
-			} else {
-				allItemsLoaded = false;
-			}
+			const pageItems = res.items ?? [];
 
 			if (items) {
 				const existingIds = new Set(items.map((item) => item.id));
@@ -238,9 +274,20 @@
 			} else {
 				items = pageItems;
 			}
+			allItemsLoaded =
+				pageItems.length === 0 ||
+				(typeof res.total === 'number' && (items?.length ?? 0) >= res.total);
 		}
 
 		itemsLoading = false;
+		if (restoreScrollTop !== null && page === 1) {
+			const target = restoreScrollTop;
+			restoreScrollTop = null;
+			void tick().then(() => {
+				const scroller = listScrollParent();
+				if (scroller) scroller.scrollTop = target;
+			});
+		}
 		return res;
 	};
 
@@ -311,9 +358,17 @@
 	};
 
 	onMount(() => {
-		viewOption = localStorage?.noteViewOption ?? null;
-		displayOption = localStorage?.noteDisplayOption ?? null;
-
+		const savedState = restoreListState();
+		viewOption = savedState?.viewOption ?? localStorage?.noteViewOption ?? null;
+		displayOption = savedState?.displayOption ?? localStorage?.noteDisplayOption ?? null;
+		if (savedState) {
+			if (typeof savedState.query === 'string') query = savedState.query;
+			if ('permission' in savedState) permission = savedState.permission ?? null;
+			if (typeof savedState.sortKey === 'string') sortKey = savedState.sortKey;
+			if (savedState.sortDirection === 'asc' || savedState.sortDirection === 'desc')
+				sortDirection = savedState.sortDirection;
+		}
+		listStateLoaded = true;
 		loaded = true;
 
 		const dropzoneElement = document.getElementById('notes-container');
@@ -356,18 +411,16 @@
 			}
 		};
 	});
+
+	onDestroy(saveListState);
 </script>
 
 <WorkspaceAccessModal bind:this={accessModal} resourceType="notes" onUpdated={init} />
 
-<svelte:head>
-	<!-- LICENSE covers this Open WebUI browser-title identifier.
+<!-- LICENSE covers this Open WebUI browser-title identifier.
 	Do not alter, remove, obscure, or replace it except as LICENSE permits:
 	https://docs.openwebui.com/license. -->
-	<title>
-		{$i18n.t('Notes')} / {$WEBUI_NAME}
-	</title>
-</svelte:head>
+<PageTitle title={$i18n.t('Notes') + ' / ' + $WEBUI_NAME} />
 
 <FilesOverlay show={dragged} />
 
@@ -457,7 +510,7 @@
 									);
 
 									if (res) {
-										goto(`/notes/${res.id}`);
+										goto(`/notes/${res.id}?edit=1`);
 									}
 								}
 							},
@@ -631,8 +684,9 @@
 											<button
 												type="button"
 												aria-label={$i18n.t('Open note')}
-												class="group flex min-h-8 w-full items-center gap-2 rounded-xl px-2 py-[0.375rem] text-left transition hover:bg-gray-50 focus-within:bg-gray-50 dark:hover:bg-gray-900 dark:focus-within:bg-gray-900"
+												class="group flex min-h-10 w-full items-center gap-2 rounded-xl px-2 py-[0.45rem] text-left transition hover:bg-gray-50 focus-within:bg-gray-50 dark:hover:bg-gray-900 dark:focus-within:bg-gray-900 sm:min-h-8 sm:py-[0.375rem]"
 												on:click={() => {
+													saveListState();
 													goto(`/notes/${note.id}`);
 												}}
 											>
@@ -765,7 +819,7 @@
 												class="group flex min-h-32 w-full flex-col rounded-lg bg-gray-50/40 p-2.5 text-left transition hover:bg-gray-100/60 focus-within:bg-gray-100/60 dark:bg-gray-900/30 dark:hover:bg-gray-900 dark:focus-within:bg-gray-900"
 											>
 												<div class="flex items-start gap-2">
-													<a href={`/notes/${note.id}`} class="min-w-0 flex-1">
+													<a href={`/notes/${note.id}`} on:click={() => saveListState()} class="min-w-0 flex-1">
 														<Tooltip content={note.title} placement="top-start">
 															<div
 																class="truncate text-[length:var(--mist-text-sm)] leading-5 text-gray-800 group-hover:underline dark:text-gray-200"
@@ -840,7 +894,7 @@
 													{/if}
 												</div>
 
-												<a href={`/notes/${note.id}`} class="mt-1 flex min-h-0 flex-1 flex-col">
+												<a href={`/notes/${note.id}`} on:click={() => saveListState()} class="mt-1 flex min-h-0 flex-1 flex-col">
 													<div
 														class="line-clamp-3 text-xs leading-5 mist-text-muted"
 													>

@@ -1,6 +1,10 @@
 <script lang="ts">
 	import { onMount, getContext } from 'svelte';
 	import { showSidebar } from '$lib/stores';
+	import {
+		completeReadingLayerChange,
+		prepareReadingLayerChange
+	} from '$lib/reading/anchor';
 	const i18n = getContext<any>('i18n');
 	let open = false;
 	let topHidden = false;
@@ -26,9 +30,16 @@
 			previousSidebar = $showSidebar;
 			showSidebar.set(false);
 		} else showSidebar.set(previousSidebar);
+	}
+	function changeLayout(mutate: () => void) {
+		prepareReadingLayerChange();
+		mutate();
 		apply();
+		completeReadingLayerChange();
 	}
 	onMount(() => {
+		// Keep the layout control above mobile page-tab drawers (portaled to body).
+		if (dock && dock.parentElement !== document.body) document.body.append(dock);
 		previousSidebar = $showSidebar;
 		try {
 			const saved = JSON.parse(localStorage.getItem('owui:page-chrome') || '{}');
@@ -51,13 +62,19 @@
 				composer = next;
 				if (composer) resize.observe(composer);
 			}
-			const input = composer?.getBoundingClientRect();
+			let input = composer?.getBoundingClientRect() ?? null;
+			if (input && (input.height <= 0 || input.width <= 0)) input = null;
+			if (input && composer) {
+				// Ignore a composer hidden behind a page-tab drawer/modal.
+				const x = Math.max(0, Math.min(window.innerWidth - 1, input.left + input.width / 2));
+				const y = Math.max(0, Math.min(window.innerHeight - 1, input.top + Math.min(input.height / 2, 32)));
+				const top = document.elementFromPoint(x, y);
+				if (!top || (top !== composer && !composer.contains(top))) input = null;
+			}
 			const control = dock?.getBoundingClientRect();
 			const overlap =
 				input &&
 				control &&
-				input.height > 0 &&
-				input.width > 0 &&
 				control.left < input.right &&
 				control.right > input.left;
 			dockBottom = overlap
@@ -97,19 +114,20 @@
 			<strong>{$i18n.t('Page layout')}</strong>
 			<button
 				aria-pressed={topHidden}
-				on:click={() => {
-					topHidden = !topHidden;
-					apply();
-				}}>{$i18n.t(topHidden ? 'Show page toolbar' : 'Hide page toolbar')}</button
+				on:click={() =>
+					changeLayout(() => {
+						topHidden = !topHidden;
+					})}>{$i18n.t(topHidden ? 'Show page toolbar' : 'Hide page toolbar')}</button
 			>
-			<button aria-pressed={sideHidden} on:click={toggleSidebar}
+			<button aria-pressed={sideHidden} on:click={() => changeLayout(toggleSidebar)}
 				>{$i18n.t(sideHidden ? 'Show navigation' : 'Hide navigation')}</button
 			>
 			<button
 				on:click={() => {
-					topHidden = false;
-					if (sideHidden) toggleSidebar();
-					else apply();
+					changeLayout(() => {
+						topHidden = false;
+						if (sideHidden) toggleSidebar();
+					});
 					open = false;
 				}}>{$i18n.t('Restore page layout')}</button
 			>
@@ -127,7 +145,12 @@
 		position: fixed;
 		bottom: calc(4rem + env(safe-area-inset-bottom));
 		left: 0.6rem;
-		z-index: 70;
+		z-index: 1000;
+		pointer-events: auto;
+	}
+	:global(html:has(.note-expanded, .reader-expanded)) .chrome-dock,
+	:global(html:has(.note-assistant-dock:not(.note-assistant-hidden))) .chrome-dock {
+		display: none !important;
 	}
 	.chrome-trigger,
 	.chrome-menu {
@@ -138,8 +161,13 @@
 		box-shadow: 0 3px 16px #0002;
 	}
 	.chrome-trigger {
-		padding: 0.45rem 0.6rem;
-		font-size: 0.75rem;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.25rem;
+		min-height: 40px !important;
+		min-width: 40px !important;
+		padding: 0.45rem 0.7rem;
+		font-size: 0.8125rem;
 	}
 	.chrome-menu {
 		display: grid;
@@ -150,12 +178,27 @@
 		font-size: 0.85rem;
 	}
 	.chrome-menu button {
+		min-height: 40px !important;
 		text-align: left;
-		padding: 0.6rem;
+		padding: 0.6rem 0.7rem;
 		border-radius: 0.5rem;
 	}
 	.chrome-menu button:hover {
 		background: rgb(128 128 128 / 0.15);
+	}
+	@media (max-width: 640px) {
+		.chrome-trigger span {
+			display: none;
+		}
+		.chrome-trigger {
+			justify-content: center;
+			padding-inline: 0.55rem;
+		}
+	}
+	.chrome-trigger:focus-visible,
+	.chrome-menu button:focus-visible {
+		outline: 2px solid var(--mist-accent, #2563eb);
+		outline-offset: 2px;
 	}
 	:global(html[data-sidebar-hidden] #sidebar),
 	:global(html[data-sidebar-hidden] .owui-sidebar-shell) {

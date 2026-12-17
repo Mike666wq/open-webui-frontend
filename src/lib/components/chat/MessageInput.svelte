@@ -87,6 +87,7 @@
 	import { resolveLocalizedModelName } from '$lib/utils/localizedContent';
 
 	import { createNoteHandler } from '../notes/utils';
+	import { microphoneErrorKey, probeMicrophoneAccess } from '$lib/utils/media-access';
 	import { getSuggestionRenderer } from '../common/RichTextInput/suggestions';
 
 	import InputMenu from './MessageInput/InputMenu.svelte';
@@ -1133,22 +1134,13 @@
 
 	const recordActions = {
 		record: async () => {
-			try {
-				let stream = await navigator.mediaDevices.getUserMedia({ audio: true }).catch((err) => {
-					toast.error(
-						$i18n.t(`Permission denied when accessing microphone: {{error}}`, { error: err })
-					);
-					return null;
-				});
-				if (stream) {
-					stream.getTracks().forEach((track) => track.stop());
-					audioRecordingDisplayMedia = false;
-					audioRecording = true;
-				}
-				stream = null;
-			} catch {
-				toast.error($i18n.t('Permission denied when accessing microphone'));
+			const access = await probeMicrophoneAccess();
+			if (access !== 'ok') {
+				toast.error($i18n.t(microphoneErrorKey(access)));
+				return;
 			}
+			audioRecordingDisplayMedia = false;
+			audioRecording = true;
 		},
 		captureAudio: () => {
 			audioRecordingDisplayMedia = true;
@@ -1434,7 +1426,7 @@
 		if (res) {
 			// The draft has become a note; session storage can stop keeping a spare.
 			sessionStorage.removeItem('chat-input');
-			goto(`/notes/${res.id}`);
+			goto(`/notes/${res.id}?edit=1`);
 		}
 	};
 
@@ -3092,30 +3084,12 @@
 														class=" text-base-600 dark:text-base-300 hover:text-base-700 dark:hover:text-base-200 transition rounded-full p-1.5 self-center mr-0.5"
 														type="button"
 														on:click={async () => {
-															try {
-																let stream = await navigator.mediaDevices
-																	.getUserMedia({ audio: true })
-																	.catch(function (err) {
-																		toast.error(
-																			$i18n.t(
-																				`Permission denied when accessing microphone: {{error}}`,
-																				{
-																					error: err
-																				}
-																			)
-																		);
-																		return null;
-																	});
-
-																if (stream) {
-																	recording = true;
-																	const tracks = stream.getTracks();
-																	tracks.forEach((track) => track.stop());
-																}
-																stream = null;
-															} catch {
-																toast.error($i18n.t('Permission denied when accessing microphone'));
+															const access = await probeMicrophoneAccess();
+															if (access !== 'ok') {
+																toast.error($i18n.t(microphoneErrorKey(access)));
+																return;
 															}
+															recording = true;
 														}}
 														aria-label={$i18n.t('Voice Input')}
 													>
@@ -3155,6 +3129,11 @@
 
 															// check if user has access to getUserMedia
 															try {
+																const access = await probeMicrophoneAccess();
+																if (access !== 'ok') {
+																	toast.error($i18n.t(microphoneErrorKey(access)));
+																	return;
+																}
 																let stream = await navigator.mediaDevices.getUserMedia({
 																	audio: true
 																});

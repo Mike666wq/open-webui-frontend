@@ -62,10 +62,13 @@
 	--mist-glass-control: var(--mist-composer-alpha);
 	--mist-glass-reading: var(--mist-reading-alpha);
 
-	--owui-reading-font-size: 15px;
-	--owui-reading-line-height: 1.65;
-	--owui-reading-paragraph-gap: 0.8em;
-	--owui-code-font-size: 13px;
+	--owui-reading-font-size: 18px;
+	--owui-reading-line-height: 1.85;
+	--owui-reading-paragraph-gap: 1em;
+	--owui-reading-page-width: 700px;
+	--owui-reading-font-family: var(--app-font-family, ui-sans-serif), system-ui, -apple-system,
+		'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
+	--owui-code-font-size: 14px;
 	--owui-code-white-space: pre;
 	--owui-code-word-break: normal;
 	--owui-navigation-min-height: 48px;

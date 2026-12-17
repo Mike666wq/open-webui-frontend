@@ -3,6 +3,7 @@
 	import { tick, getContext, onMount, onDestroy } from 'svelte';
 	import { config, settings } from '$lib/stores';
 	import { blobToFile, calculateSHA256, extractCurlyBraceWords } from '$lib/utils';
+	import { microphoneAccessIssue, microphoneErrorKey } from '$lib/utils/media-access';
 
 	import { transcribeAudio } from '$lib/apis/audio';
 	import XMark from '$lib/components/icons/XMark.svelte';
@@ -217,6 +218,13 @@
 
 	const startRecording = async () => {
 		loading = true;
+		const issue = microphoneAccessIssue();
+		if (issue) {
+			toast.error($i18n.t(microphoneErrorKey(issue)));
+			loading = false;
+			recording = false;
+			return;
+		}
 
 		try {
 			if (displayMedia) {

@@ -37,6 +37,7 @@
 	import { getFunctions } from '$lib/apis/functions';
 	import { getModelsDefaults } from '$lib/apis/configs';
 	import { getLanguages } from '$lib/i18n';
+	import { isSlimBackend } from '$lib/utils/slim';
 	import {
 		getBaseModelTags,
 		updateModelAccessGrants,
@@ -844,16 +845,22 @@
 
 	onMount(async () => {
 		languages = await getLanguages();
-		getTools(localStorage.token)
-			.catch(() => null)
-			.then((res) => tools.set(res ?? []));
-		getSkills(localStorage.token)
-			.catch(() => null)
-			.then((res) => (skillsList = res ?? []));
-		if (!$functions) {
-			getFunctions(localStorage.token)
-				.then((res) => functions.set(res))
-				.catch(() => {});
+		if (isSlimBackend($config)) {
+			tools.set([]);
+			skillsList = [];
+			if (!$functions) functions.set([]);
+		} else {
+			getTools(localStorage.token)
+				.catch(() => null)
+				.then((res) => tools.set(res ?? []));
+			getSkills(localStorage.token)
+				.catch(() => null)
+				.then((res) => (skillsList = res ?? []));
+			if (!$functions) {
+				getFunctions(localStorage.token)
+					.then((res) => functions.set(res))
+					.catch(() => {});
+			}
 		}
 		if (suggestionTags.length === 0) {
 			loadSuggestionTags();
