@@ -401,6 +401,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
 	class="min-h-0 flex-1 overflow-auto p-1.5"
+	data-files-scroll
 	on:keydown={(event) => {
 		if (
 			!(event.target instanceof HTMLButtonElement) ||

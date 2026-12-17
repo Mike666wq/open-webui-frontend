@@ -44,6 +44,7 @@
 	import LinkSlash from '$lib/components/icons/LinkSlash.svelte';
 	import Cog6 from '$lib/components/icons/Cog6.svelte';
 	import { getChatContext } from '$lib/components/chat/context';
+	import { isSlimBackend } from '$lib/utils/slim';
 	import { isMachine } from '$lib/utils/machines';
 
 	const { chatId } = getChatContext();
@@ -270,7 +271,8 @@
 		searchedToolQuery = query;
 
 		if ($_tools === null) {
-			await _tools.set((await getTools(localStorage.token).catch(() => [])) ?? []);
+			if (isSlimBackend($config)) _tools.set([]);
+			else await _tools.set((await getTools(localStorage.token).catch(() => [])) ?? []);
 		}
 		if (requestId !== toolRequestId) return;
 		setTools($_tools, q);
@@ -282,7 +284,8 @@
 		searchedSkillQuery = query;
 
 		if ($_skills === null) {
-			await _skills.set((await getSkills(localStorage.token).catch(() => [])) ?? []);
+			if (isSlimBackend($config)) _skills.set([]);
+			else await _skills.set((await getSkills(localStorage.token).catch(() => [])) ?? []);
 		}
 		if (requestId !== skillRequestId) return;
 		const machineItems = await getMachineSkillItems();

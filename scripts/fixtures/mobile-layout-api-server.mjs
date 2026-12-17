@@ -10,6 +10,7 @@ import { createReadStream, statSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(process.argv[2] || '');
 const port = Number(process.env.FIXTURE_PORT || 8765);
@@ -23,6 +24,8 @@ let recordingSummaryAttempts = 0;
 let recordingKnowledgeUpdateAttempts = 0;
 let recordingNoteMissing = false;
 let recordingRemoved = false;
+let bulkRecordings = false;
+let slimMode = false;
 let kimiConnection = null;
 let chatgptConnection = null;
 let minimaxConnection = null;
@@ -372,6 +375,188 @@ const readingFile = {
 	has_original: true,
 	data: { status: 'completed' }
 };
+const readingMdFileName =
+	'信号与系统第三章傅里叶变换与频域分析超长中文文件名课堂笔记整理终稿.md';
+const readingMdContent = [
+	'# 第三章 傅里叶变换与频域分析',
+	'',
+	'这一章把时域信号放到频域中观察，理解连续时间傅里叶变换的定义、性质与典型应用。',
+	'',
+	'## 3.1 傅里叶级数与频谱',
+	'',
+	'周期信号可以展开为正弦与余弦信号的线性组合。老师强调：频谱图横轴是频率，纵轴是幅度或相位。',
+	'',
+	'### 3.1.1 典型周期矩形脉冲',
+	'',
+	'矩形脉冲的频谱包络为抽样函数，主瓣宽度与脉冲宽度成反比。',
+	'',
+	'| 性质 | 时域表现 | 频域表现 | 适用条件 | 备注 |',
+	'| --- | --- | --- | --- | --- |',
+	'| 线性 | 信号相加 | 频谱相加 | 任意信号 | 叠加原理 |',
+	'| 时移 | $x(t-t_0)$ | 乘以 $e^{-j\\omega t_0}$ | 任意信号 | 只改变相位 |',
+	'| 频移 | 乘以 $e^{j\\omega_0 t}$ | 频谱搬移 | 任意信号 | 调制基础 |',
+	'| 卷积 | 时域卷积 | 频域相乘 | LTI 系统 | 系统分析核心 |',
+	'',
+	'## 3.2 傅里叶变换定义',
+	'',
+	'连续时间傅里叶变换将非周期信号映射为连续频谱：',
+	'',
+	'$$X(j\\omega) = \\int_{-\\infty}^{\\infty} x(t) e^{-j\\omega t} dt$$',
+	'',
+	'逆变换为：',
+	'',
+	'$$x(t) = \\frac{1}{2\\pi} \\int_{-\\infty}^{\\infty} X(j\\omega) e^{j\\omega t} d\\omega$$',
+	'',
+	'### 3.2.1 常用变换对',
+	'',
+	'单位冲激的傅里叶变换为常数 1，直流信号的频谱是冲激函数。',
+	'',
+	'```python\ndef fourier_rect(width: float, omega: float) -> float:\n    \"\"\"Rect pulse transform: very_long_expression_that_should_scroll_inside_the_code_block_without_widening_the_reading_column = True\"\"\"\n    return 2 * math.sin(omega * width / 2) / omega\n```',
+	'',
+	'## 3.3 频域分析方法',
+	'',
+	'利用频域卷积定理可以分析调制与滤波：' + '在频域中观察系统函数与输入频谱的乘积，能够直观理解滤波器的通带、阻带与过渡带特性。'.repeat(8),
+	'',
+	'> 课堂提示：先判断信号是周期还是非周期，再选择傅里叶级数或傅里叶变换。',
+	'',
+	'## 3.4 例题与图像',
+	'',
+	'![频谱示意图](/api/v1/files/' + '00000000-0000-4000-8000-000000000002' + '/content)',
+	'',
+	'行内公式 $H(j\\omega)$ 与代码片段 `x = np.fft.fft(signal)` 应保持安全渲染。',
+	'',
+	'## 3.5 本章小结',
+	'',
+	'牢记时移、频移、尺度变换、卷积和帕塞瓦尔定理。' + '复习时先画频谱草图，再代入公式计算。'.repeat(10)
+].join('\n');
+const readingMdContent2 = [
+	'# 线性系统复习提纲',
+	'',
+	'本页用于验证切换知识库文件时不会串用上一文件的阅读位置。',
+	'',
+	'## 一、连续时间系统',
+	'',
+	'连续时间线性时不变系统可以用冲激响应或系统函数描述。' + '复习时先判断稳定性，再分析频率响应与阶跃响应。'.repeat(24),
+	'',
+	'## 二、离散时间系统',
+	'',
+	'离散时间系统常使用差分方程、Z 变换和单位脉冲响应。' + '计算卷积和时注意收敛域与初始条件。'.repeat(24)
+].join('\n');
+const readingMdFiles = [
+	{
+		id: 'reading-md-file',
+		filename: readingMdFileName,
+		meta: {
+			name: readingMdFileName,
+			content_type: 'text/markdown',
+			size: Buffer.byteLength(readingMdContent)
+		},
+		has_original: true,
+		data: { status: 'completed' },
+		directory_id: null,
+		updated_at: now
+	},
+	{
+		id: 'reading-md-file-2',
+		filename: '线性系统复习提纲.md',
+		meta: {
+			name: '线性系统复习提纲.md',
+			content_type: 'text/markdown',
+			size: Buffer.byteLength(readingMdContent2)
+		},
+		has_original: true,
+		data: { status: 'completed' },
+		directory_id: null,
+		updated_at: now - 1
+	},
+	{
+		id: 'reading-md-pdf',
+		filename: '信号与系统第四章拉普拉斯变换课堂课件超长中文名称.pdf',
+		meta: {
+			name: '信号与系统第四章拉普拉斯变换课堂课件超长中文名称.pdf',
+			content_type: 'application/pdf',
+			size: 600
+		},
+		has_original: true,
+		data: { status: 'completed' },
+		directory_id: null,
+		updated_at: now
+	},
+	{
+		id: 'reading-md-pptx',
+		filename: '信号与系统第五章离散时间系统课堂幻灯片演示文稿超长名称.pptx',
+		meta: {
+			name: '信号与系统第五章离散时间系统课堂幻灯片演示文稿超长名称.pptx',
+			content_type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+			size: 2471
+		},
+		has_original: true,
+		data: { status: 'completed' },
+		directory_id: null,
+		updated_at: now
+	}
+];
+const readingPptxPath = path.resolve(
+	path.dirname(fileURLToPath(import.meta.url)),
+	'reading-slides.pptx'
+);
+const readingLongNote = {
+	id: 'reading-long-note',
+	user_id: userId,
+	title: '信号与系统超长中文标题笔记：傅里叶变换与频域分析以及拉普拉斯变换课堂复习整理',
+	write_access: true,
+	data: {
+		pages: [
+			{
+				id: 'page-main',
+				title: '课程概览',
+				inherit_note_title: true,
+				content: { html: '', md: readingMdContent, json: null },
+				versions: [],
+				revision: 1,
+				generation: 1
+			}
+		],
+		pages_revision: 1
+	},
+	meta: {},
+	access_grants: [],
+	created_at: now * 1e9,
+	updated_at: now * 1e9
+};
+const readingWriteNote = {
+	id: 'reading-write-note',
+	user_id: userId,
+	title: '可编辑的中文长标题笔记：阅读与编辑切换以及保存保护验收',
+	write_access: true,
+	data: {
+		pages: [
+			{
+				id: 'page-main',
+				title: '课程概览',
+				inherit_note_title: true,
+				content: { html: '<h1>课程概览</h1><p>可编辑正文。</p>', md: '# 课程概览\n\n可编辑正文。', json: null },
+				versions: [],
+				revision: 1,
+				generation: 1
+			}
+		],
+		pages_revision: 1
+	},
+	meta: {},
+	access_grants: [],
+	created_at: now * 1e9,
+	updated_at: now * 1e9
+};
+function bulkRecordingTasks() {
+	return Array.from({ length: 50 }, (_, index) => ({
+		...recording,
+		id: `task-${index + 1}`,
+		title: `第${index + 1}条课堂录音任务`,
+		note_id: 'recording-note',
+		summary_note_ids: []
+	}));
+}
 const v2PreviewFileId = '00000000-0000-4000-8000-000000000001';
 const v2PreviewImageId = '00000000-0000-4000-8000-000000000002';
 const v2PreviewMarkdown = [
@@ -760,6 +945,21 @@ function api(pathname) {
 	if (pathname === '/api/v1/knowledge/reading-kb/files')
 		return { items: [readingFile], directories: [], breadcrumbs: [], total: 1 };
 	if (pathname === '/api/v1/knowledge/reading-kb/files/pending') return [];
+	if (pathname === '/api/v1/knowledge/reading-md-kb')
+		return {
+			id: 'reading-md-kb',
+			name: '信号与系统课堂资料（超长名称验收）',
+			description: '长文 Markdown 阅读验收',
+			user_id: userId,
+			data: { file_ids: readingMdFiles.map((file) => file.id) },
+			access_grants: [],
+			write_access: false
+		};
+	if (pathname === '/api/v1/knowledge/reading-md-kb/files/pending') return [];
+	if (pathname === '/api/v1/notes/reading-write-note') return readingWriteNote;
+	if (pathname === '/api/v1/notes/reading-write-note/chats') return [];
+	if (pathname === '/api/v1/notes/reading-long-note') return readingLongNote;
+	if (pathname === '/api/v1/notes/reading-long-note/chats') return [];
 
 	if (pathname === '/api/v1/notes/search') return { items: [readingNote], total: 1 };
 	if (pathname === '/api/v1/knowledge/search')
@@ -786,8 +986,13 @@ function api(pathname) {
 			can_delete_tasks: true,
 			default_model_ref: transcriptionModel.id
 		};
-	if (pathname === '/api/v1/recordings') return recordingRemoved ? [] : [recording];
+	if (pathname === '/api/v1/recordings')
+		return bulkRecordings ? bulkRecordingTasks() : recordingRemoved ? [] : [recording];
 	if (pathname === '/api/v1/recordings/recording-fixture') return recording;
+	if (/^\/api\/v1\/recordings\/task-\d+$/.test(pathname)) {
+		const task = bulkRecordingTasks().find((item) => item.id === pathname.split('/').pop());
+		if (task) return task;
+	}
 	if (pathname === '/api/v1/knowledge/')
 		return [
 			{ id: 'recording-kb', name: '课程资料', write_access: true },
@@ -868,6 +1073,125 @@ const server = createServer(async (request, response) => {
 	}
 
 	try {
+		if (request.method === 'GET' && url.pathname === '/api/v1/files/reading-md-file/content') {
+			event('reading-md-load');
+			response.writeHead(200, { 'Content-Type': 'text/markdown; charset=utf-8' });
+			response.end(readingMdContent);
+			return;
+		}
+		if (request.method === 'GET' && url.pathname === '/api/v1/files/reading-md-file/data/content') {
+			send(response, 200, { content: readingMdContent });
+			return;
+		}
+		if (request.method === 'GET' && url.pathname === '/api/v1/files/reading-md-file-2/content') {
+			response.writeHead(200, { 'Content-Type': 'text/markdown; charset=utf-8' });
+			response.end(readingMdContent2);
+			return;
+		}
+		if (request.method === 'GET' && url.pathname === '/api/v1/files/reading-md-file-2/data/content') {
+			send(response, 200, { content: readingMdContent2 });
+			return;
+		}
+		if (request.method === 'GET' && url.pathname === '/api/v1/files/reading-md-pdf/content') {
+			response.writeHead(200, { 'Content-Type': 'application/pdf' });
+			response.end(readingPdf());
+			return;
+		}
+		if (request.method === 'GET' && url.pathname === '/api/v1/files/reading-md-pdf/data/content') {
+			send(response, 200, { content: 'PDF indexed text' });
+			return;
+		}
+		if (request.method === 'GET' && url.pathname === '/api/v1/files/reading-md-pptx/content') {
+			event('reading-pptx-load');
+			response.writeHead(200, {
+				'Content-Type': 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+			});
+			response.end(await readFile(readingPptxPath));
+			return;
+		}
+		if (request.method === 'GET' && url.pathname === '/api/v1/files/reading-md-pptx/data/content') {
+			send(response, 200, { content: '第一页：傅里叶变换与频谱\n第二页：拉普拉斯变换' });
+			return;
+		}
+		if (request.method === 'GET' && url.pathname === '/api/v1/knowledge/reading-md-kb/files') {
+			const query = (url.searchParams.get('query') ?? '').trim().toLowerCase();
+			const items = query
+				? readingMdFiles.filter((file) =>
+						String(file.meta?.name ?? file.filename).toLowerCase().includes(query)
+					)
+				: readingMdFiles;
+			event('reading-md-listing', { query });
+			send(response, 200, { items, directories: [], breadcrumbs: [], total: items.length });
+			return;
+		}
+		if (request.method === 'POST' && url.pathname === '/api/v1/notes/create') {
+			const chunks = [];
+			for await (const chunk of request) chunks.push(chunk);
+			let payload = {};
+			try {
+				payload = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+			} catch {}
+			const created = {
+				id: 'created-note',
+				user_id: userId,
+				title: String(payload.title ?? '新笔记'),
+				write_access: true,
+				data: {
+					pages: [
+						{
+							id: 'page-main',
+							title: '课程概览',
+							inherit_note_title: true,
+							content: { html: '', md: payload.data?.content?.md ?? '', json: null },
+							versions: [],
+							revision: 1,
+							generation: 1
+						}
+					],
+					pages_revision: 1
+				},
+				meta: payload.meta ?? {},
+				access_grants: [],
+				created_at: now * 1e9,
+				updated_at: now * 1e9
+			};
+			recordingNotes.set('created-note', created);
+			event('reading-note-created', { id: created.id });
+			send(response, 200, created);
+			return;
+		}
+		if (request.method === 'POST' && url.pathname === '/__fixture_bulk_recordings') {
+			bulkRecordings = url.searchParams.get('enabled') === '1';
+			send(response, 200, { bulkRecordings });
+			return;
+		}
+		if (request.method === 'POST' && url.pathname === '/__fixture_slim') {
+			slimMode = url.searchParams.get('enabled') === '1';
+			config.features.slim = slimMode;
+			send(response, 200, { slim: slimMode });
+			return;
+		}
+		if (request.method === 'POST' && url.pathname === '/api/v1/notes/reading-write-note/update') {
+			const chunks = [];
+			for await (const chunk of request) chunks.push(chunk);
+			const payload = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+			if (payload.data?.pages || payload.data?.files || payload.page_generation != null || payload.data?.pages_revision != null) {
+				return send(response, 400, { detail: 'Use page operations' });
+			}
+			if (payload.data?.content) {
+				const page = readingWriteNote.data.pages.find((item) => item.id === payload.page_id);
+				if (!page || payload.page_revision !== page.revision) {
+					return send(response, 409, { detail: 'Page changed' });
+				}
+				page.content = payload.data.content;
+				page.revision++;
+				page.generation++;
+			}
+			event('reading-note-saved', payload);
+			if (payload.title) readingWriteNote.title = payload.title;
+			send(response, 200, readingWriteNote);
+			return;
+		}
 		if (request.method === 'GET' && url.pathname === '/api/v1/knowledge/import-kb/files') {
 			const directoryId = url.searchParams.get('directory_id');
 			event('knowledge-import-listing', { directory_id: directoryId });

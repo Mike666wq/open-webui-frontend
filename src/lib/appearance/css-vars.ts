@@ -2,6 +2,7 @@ import { themeColorTokens } from './color';
 import { resolveAppearanceTheme } from './presets';
 import type {
 	AppearanceSettings,
+	ReadingFont,
 	ResolvedAppearanceTheme,
 	SurfaceOverride
 } from './schema';
@@ -30,6 +31,17 @@ export function setWallpaperLuminance(luminance: number | null) {
 
 const setVariable = (root: HTMLElement, name: string, value: string) => {
 	root.style.setProperty(name, value);
+};
+
+const READING_FONT_STACKS: Record<ReadingFont, string> = {
+	default:
+		'var(--app-font-family, ui-sans-serif), system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif',
+	serif:
+		'"Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, "Times New Roman", serif',
+	sans:
+		'"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", system-ui, -apple-system, "Segoe UI", sans-serif',
+	mono:
+		'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "PingFang SC", "Microsoft YaHei", monospace'
 };
 
 function overrideNumber(
@@ -101,6 +113,7 @@ export function applyAppearanceCss(
 	root.dataset.owuiResolvedTheme = resolvedTheme;
 	root.dataset.owuiWallpaper = mode.background.kind;
 	root.dataset.owuiCodeTone = reading.codeTone;
+	root.dataset.owuiReadingFont = reading.fontFamily;
 	root.dataset.owuiMotion = settings.motion;
 	root.dataset.owuiComposerStyle = layout.composer.style;
 	root.dataset.owuiAssistantSurface = layout.assistantMessage.surface;
@@ -226,6 +239,8 @@ export function applyAppearanceCss(
 	setVariable(root, '--owui-reading-font-size', `${reading.fontSize}px`);
 	setVariable(root, '--owui-reading-line-height', String(reading.lineHeight));
 	setVariable(root, '--owui-reading-paragraph-gap', `${reading.paragraphSpacing}em`);
+	setVariable(root, '--owui-reading-page-width', `${reading.pageWidth}px`);
+	setVariable(root, '--owui-reading-font-family', READING_FONT_STACKS[reading.fontFamily]);
 	setVariable(root, '--owui-code-font-size', `${reading.codeFontSize}px`);
 	setVariable(root, '--owui-code-white-space', reading.codeWrap ? 'pre-wrap' : 'pre');
 	setVariable(root, '--owui-code-word-break', reading.codeWrap ? 'break-word' : 'normal');

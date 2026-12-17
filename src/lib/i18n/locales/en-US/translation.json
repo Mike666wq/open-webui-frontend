@@ -5869,5 +5869,21 @@
 	"settings.admin.services.service.goToModelConnections": "Open model connections",
 	"settings.admin.services.service.mcpModel": "MCP model name",
 	"settings.admin.services.service.autoStart": "On-demand auto start",
-	"Embedding": "Embedding"
+	"Embedding": "Embedding",
+	"Search Collection": "Search Collection",
+	"Previous slide": "Previous slide",
+	"Next slide": "Next slide",
+	"Slide preview": "Slide preview",
+	"Page preview": "Page preview",
+	"Finish editing": "Finish editing",
+	"Save failed": "Save failed",
+	"Slides": "Slides",
+	"Back to tasks": "Back to tasks",
+	"Document outline": "Document outline",
+	"Collapse outline": "Collapse outline",
+	"Expand outline": "Expand outline",
+	"Voice recording requires HTTPS. Upload an audio file instead.": "Voice recording requires HTTPS. Upload an audio file instead.",
+	"Microphone permission was denied. Allow microphone access or upload an audio file instead.": "Microphone permission was denied. Allow microphone access or upload an audio file instead.",
+	"No microphone was found. Upload an audio file instead.": "No microphone was found. Upload an audio file instead.",
+	"Microphone is unavailable. Upload an audio file instead.": "Microphone is unavailable. Upload an audio file instead."
 }

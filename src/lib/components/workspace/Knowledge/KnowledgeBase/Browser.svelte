@@ -1,15 +1,13 @@
 <script lang="ts">
-	import { getContext, onDestroy } from 'svelte';
+	import { getContext, onDestroy, tick } from 'svelte';
 	import { getPageContext } from '$lib/utils/page';
 	const { goto } = getPageContext();
 	import { beforeNavigate } from '$app/navigation';
 	import { mobile } from '$lib/stores';
-	import { createFocusTrap } from 'focus-trap';
 	import Files from './Files.svelte';
 	import FileViewer from './FileViewer.svelte';
 	import AddContentMenu from './AddContentMenu.svelte';
 	import ResizableSidePanel from '$lib/components/common/ResizableSidePanel.svelte';
-	import Drawer from '$lib/components/common/Drawer.svelte';
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
 	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
 	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
@@ -28,6 +26,7 @@
 	) => void = () => {};
 	export let onSync = () => {};
 	export let onReset = () => {};
+	export let onViewerChange: (open: boolean) => void = () => {};
 	const i18n = getContext<any>('i18n');
 	let tree: Files;
 	let selected: KnowledgeFile | null = null;
@@ -44,8 +43,14 @@
 	let showDiscard = false;
 	let pendingAction: (() => void | Promise<void>) | null = null;
 	let allowNavigation = false;
+	let mobileListEl: HTMLDivElement | null = null;
+	let listScrollTop = 0;
+	let viewerOpen = false;
+	$: if (viewerOpen !== ($mobile && !!selected)) {
+		viewerOpen = $mobile && !!selected;
+		onViewerChange(viewerOpen);
+	}
 	$: dirty = state.editing && state.indexed !== null && state.draft !== state.indexed;
-	$: drawerOpen = $mobile && selected !== null;
 	$: if (!query) inputQuery = '';
 
 	export const refresh = async () => {
@@ -64,9 +69,19 @@
 			showDiscard = true;
 		} else action();
 	};
+	const captureListScroll = () => {
+		const list = mobileListEl?.querySelector<HTMLElement>('[data-files-scroll]');
+		if (list) listScrollTop = list.scrollTop;
+	};
+	const restoreListScroll = async () => {
+		await tick();
+		const list = mobileListEl?.querySelector<HTMLElement>('[data-files-scroll]');
+		if (list) list.scrollTop = listScrollTop;
+	};
 	const select = (file: KnowledgeFile) => {
 		if (file.id === selected?.id) return;
 		guard(() => {
+			captureListScroll();
 			selected = file;
 			state = newViewerState();
 		});
@@ -75,6 +90,7 @@
 		guard(() => {
 			selected = null;
 			state = newViewerState();
+			void restoreListScroll();
 		});
 	const changed = (file?: KnowledgeFile, removed?: string[]) => {
 		if (file && file.id === selected?.id) selected = file;
@@ -92,12 +108,10 @@
 				goto(navigation.to!.url.href).finally(() => (allowNavigation = false));
 			});
 	});
-	const trapFocus = (node: HTMLElement) => {
-		const trap = createFocusTrap(node, { escapeDeactivates: false });
-		trap.activate();
-		return { destroy: () => trap.deactivate() };
-	};
-	onDestroy(() => clearTimeout(debounce));
+	onDestroy(() => {
+		clearTimeout(debounce);
+		onViewerChange(false);
+	});
 </script>
 
 <ConfirmDialog
@@ -111,11 +125,21 @@
 	}}
 	on:cancel={() => (pendingAction = null)}
 />
-<div
-	class="flex h-full min-h-0 overflow-hidden rounded-2xl border border-gray-100/80 bg-gray-50/60 dark:border-white/[0.04] dark:bg-white/[0.03]"
->
-	{#if $mobile}{@render sidebar()}
-	{:else}<ResizableSidePanel
+{#if $mobile}
+	<div
+		class="flex h-full min-h-0 w-full flex-col overflow-hidden rounded-2xl border border-gray-100/80 bg-gray-50/60 dark:border-white/[0.04] dark:bg-white/[0.03]"
+	>
+		{#if selected}
+			<div class="flex h-full min-h-0 w-full">{@render viewer()}</div>
+		{:else}
+			<div class="h-full min-h-0 w-full" bind:this={mobileListEl}>{@render sidebar()}</div>
+		{/if}
+	</div>
+{:else}
+	<div
+		class="flex h-full min-h-0 overflow-hidden rounded-2xl border border-gray-100/80 bg-gray-50/60 dark:border-white/[0.04] dark:bg-white/[0.03]"
+	>
+		<ResizableSidePanel
 			open
 			side="left"
 			bind:width
@@ -124,20 +148,9 @@
 			minSiblingWidth={320}
 			className="min-h-0"
 			resizerId="knowledge-files-resizer">{@render sidebar()}</ResizableSidePanel
-		>{@render viewer()}{/if}
-</div>
-{#if $mobile}<Drawer show={drawerOpen} className="h-full" onRequestClose={close}
-		><div
-			class="h-full"
-			role="dialog"
-			aria-modal="true"
-			aria-label={$i18n.t('File preview')}
-			tabindex="-1"
-			use:trapFocus
-		>
-			{@render viewer()}
-		</div></Drawer
-	>{/if}
+		>{@render viewer()}
+	</div>
+{/if}
 
 {#snippet sidebar()}
 	<div class="flex h-full min-h-0 w-full flex-col">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_APPEARANCE } from './schema';
+import { APPEARANCE_SCHEMA_VERSION, DEFAULT_APPEARANCE } from './schema';
 import { parseThemeFile, serializeThemeFile, THEME_FILE_FORMAT } from './theme-file';
 
 const current = structuredClone(DEFAULT_APPEARANCE);
@@ -17,7 +17,7 @@ describe('theme files', () => {
 		const text = serializeThemeFile(current);
 		const parsed = JSON.parse(text);
 		expect(parsed.format).toBe(THEME_FILE_FORMAT);
-		expect(parsed.version).toBe(6);
+		expect(parsed.version).toBe(APPEARANCE_SCHEMA_VERSION);
 		expect(text).not.toContain('private-wallpaper');
 		expect(text).not.toContain('assetId');
 		expect(text).not.toContain('token');
@@ -30,6 +30,16 @@ describe('theme files', () => {
 		expect(imported.modes.dark.background).toEqual(DEFAULT_APPEARANCE.modes.dark.background);
 		expect(imported.directoryEnabled).toBe(current.directoryEnabled);
 		expect(imported.layout).toEqual(current.layout);
+	});
+
+	it('imports a version 6 theme without the newer reading width and font fields', () => {
+		const file = JSON.parse(serializeThemeFile(current));
+		file.version = 6;
+		delete file.theme.reading.pageWidth;
+		delete file.theme.reading.fontFamily;
+		const legacy = parseThemeFile(JSON.stringify(file), current);
+		expect(legacy.reading.pageWidth).toBe(DEFAULT_APPEARANCE.reading.pageWidth);
+		expect(legacy.reading.fontFamily).toBe('default');
 	});
 
 	it('rejects malformed JSON and wrong file versions', () => {

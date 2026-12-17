@@ -20,6 +20,13 @@
 	import Check from '$lib/components/icons/Check.svelte';
 	import { folders } from '$lib/stores';
 	import EditPencilIcon from '$lib/components/layout/Sidebar/icons/EditPencil.svelte';
+	import AdjustmentsHorizontal from '$lib/components/icons/AdjustmentsHorizontal.svelte';
+	import {
+		pageChromeState,
+		restorePageChrome,
+		togglePageNavigation,
+		togglePageTopbar
+	} from '$lib/utils/page-chrome';
 
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 
@@ -43,6 +50,8 @@
 	export let onCopyToClipboard = null;
 
 	export let onSaveToKnowledge: (() => void) | null = null;
+	/** Reading pages keep page-layout controls inside this menu. */
+	export let showPageLayout = false;
 
 	export let onChange = () => {};
 </script>
@@ -131,6 +140,47 @@
 						<Switch bind:state={autoFormat} ariaLabel={$i18n.t('Formatting')} />
 					</div>
 				</Tooltip>
+				<hr class="border-base-100 dark:border-base-800" />
+			{/if}
+			{#if showPageLayout}
+				<DropdownSub closeOnSelect contentClass="select-none z-50">
+					<button
+						type="button"
+						slot="trigger"
+						class="flex h-[1.6875rem] min-h-9 w-full cursor-pointer items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
+					>
+						<AdjustmentsHorizontal className="size-3.5" strokeWidth="2" />
+						<div class="flex items-center">{$i18n.t('Page layout')}</div>
+					</button>
+					<button
+						type="button"
+						class="min-h-9"
+						aria-pressed={$pageChromeState.topHidden}
+						on:click={() => {
+							togglePageTopbar();
+							show = false;
+						}}
+						>{$i18n.t($pageChromeState.topHidden ? 'Show page toolbar' : 'Hide page toolbar')}</button
+					>
+					<button
+						type="button"
+						class="min-h-9"
+						aria-pressed={$pageChromeState.sideHidden}
+						on:click={() => {
+							togglePageNavigation();
+							show = false;
+						}}
+						>{$i18n.t($pageChromeState.sideHidden ? 'Show navigation' : 'Hide navigation')}</button
+					>
+					<button
+						type="button"
+						class="min-h-9"
+						on:click={() => {
+							restorePageChrome();
+							show = false;
+						}}>{$i18n.t('Restore page layout')}</button
+					>
+				</DropdownSub>
 				<hr class="border-base-100 dark:border-base-800" />
 			{/if}
 			<DropdownSub contentClass="select-none z-50">

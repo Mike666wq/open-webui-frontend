@@ -2,11 +2,12 @@
 	import ProviderModelSelect from '$lib/components/common/ProviderModelSelect.svelte';
 	import { getProviderModels } from '$lib/apis/providers';
 	import { authorizedRecordingModel } from '$lib/utils/provider-services';
-	import { onMount, getContext } from 'svelte';
+	import { onMount, getContext, tick } from 'svelte';
 	import { v4 as uuidv4 } from 'uuid';
 	import { toast } from 'svelte-sonner';
 	import { beforeNavigate } from '$app/navigation';
-	import { models, user, showSidebar, config as backendConfig } from '$lib/stores';
+	import { models, user, showSidebar, config as backendConfig, WEBUI_NAME } from '$lib/stores';
+	import PageTitle from '$lib/components/common/PageTitle.svelte';
 	import { getNoteById, updateNoteById } from '$lib/apis/notes';
 	import {
 		getKnowledgeBases,
@@ -78,6 +79,12 @@
 	let removedTaskNotice = '';
 	let taskFilter = 'all';
 	let removedTaskIds = new Set<string>();
+	let compactLayout = false;
+	let compactListVisible = true;
+	let recordingsPageEl: HTMLDivElement;
+	let savedListScroll = 0;
+	let detailBackButton: HTMLButtonElement;
+	$: compactReading = compactLayout && !!selected && !compactListVisible;
 	$: visibleJobs = jobs.filter(
 		(job) =>
 			taskFilter === 'all' || (taskFilter === 'audio' ? job.source_present : !job.source_present)
@@ -277,7 +284,10 @@
 				pollingError = String(e instanceof Error ? e.message : e);
 			}
 			const id = new URLSearchParams(location.search).get('id');
-			if (id) await selectJob({ id } as RecordingJob);
+			if (id) {
+				await selectJob({ id } as RecordingJob);
+				compactListVisible = false;
+			}
 		}).finally(() => {
 			if (!disposed) timer = setTimeout(poll, 4000);
 		});
@@ -294,6 +304,39 @@
 			window.removeEventListener('beforeunload', unload);
 		};
 	});
+	onMount(() => {
+		const media = window.matchMedia('(max-width: 1023px)');
+		const update = () => {
+			compactLayout = media.matches;
+			if (!compactLayout) compactListVisible = true;
+		};
+		update();
+		media.addEventListener('change', update);
+		return () => media.removeEventListener('change', update);
+	});
+
+	const openTask = async (job: RecordingJob) => {
+		if (compactLayout) {
+			if (recordingsPageEl) savedListScroll = recordingsPageEl.scrollTop;
+			compactListVisible = false;
+			await tick();
+			recordingsPageEl?.scrollTo({ top: 0 });
+		}
+		if (selected?.id === job.id) return;
+		await execute(() => selectJob(job));
+		if (compactLayout) {
+			await tick();
+			detailBackButton?.focus({ preventScroll: true });
+		}
+	};
+
+	const showTaskList = async () => {
+		compactListVisible = true;
+		await tick();
+		if (recordingsPageEl) recordingsPageEl.scrollTop = savedListScroll;
+		document.querySelector<HTMLButtonElement>('.recordings-page .task[aria-pressed="true"]')?.focus({ preventScroll: true });
+	};
+
 	async function upload() {
 		if (!selectedFile || uploading) return;
 		uploading = true;
@@ -312,6 +355,11 @@
 			jobs = [job, ...jobs.filter((item) => item.id !== job.id)];
 			try {
 				await selectJob(job);
+				if (compactLayout) {
+					compactListVisible = false;
+					await tick();
+					recordingsPageEl?.scrollTo({ top: 0 });
+				}
 				await refresh();
 			} catch (e) {
 				// Upload acceptance is independent from subsequent status reads.
@@ -463,14 +511,20 @@
 	}
 </script>
 
-<svelte:head><title>{$i18n.t('Recording to document')} / Open WebUI</title></svelte:head>
+<!-- LICENSE covers this Open WebUI browser-title identifier.
+	Do not alter, remove, obscure, or replace it except as LICENSE permits:
+	https://docs.openwebui.com/license. -->
+<PageTitle title={$i18n.t('Recording to document') + ' / ' + $WEBUI_NAME} />
 <div
+	bind:this={recordingsPageEl}
 	class="recordings-page w-full min-w-0 h-full overflow-y-auto {$showSidebar
 		? 'md:max-w-[calc(100%-var(--sidebar-width))]'
 		: ''}"
 >
-	<div class="recordings-surface mx-auto min-h-full max-w-6xl px-4 py-6 md:px-8 md:py-8 space-y-6">
-		<header class="recording-header flex items-center justify-between gap-3">
+	<div class="recordings-surface mx-auto min-h-full max-w-6xl px-4 py-6 md:px-8 md:py-8 {compactReading
+		? 'recordings-detail-mode'
+		: 'space-y-6'}">
+		<header class="recording-header flex items-center justify-between gap-3 {compactReading ? 'hidden' : ''}">
 			<div>
 				<a class="text-sm underline" href="/notes">← {$i18n.t('Notes')}</a>
 				<h1 class="text-2xl md:text-3xl font-semibold tracking-tight mt-3">
@@ -478,7 +532,7 @@
 				</h1>
 			</div>
 		</header>
-		<p class="text-sm text-gray-500">
+		<p class="text-sm text-gray-500 {compactReading ? 'hidden' : ''}">
 			{$i18n.t(
 				'Upload a recording, keep the transcript, then optionally create class notes or meeting minutes.'
 			)}
@@ -662,7 +716,12 @@
 			</details>
 		{/if}
 		<div class="recording-workspace grid gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]">
-			<section aria-label={$i18n.t('Transcription tasks')} class="min-w-0 space-y-2">
+			<section
+				aria-label={$i18n.t('Transcription tasks')}
+				class="min-w-0 space-y-2 {compactLayout && selected && !compactListVisible
+					? 'hidden'
+					: ''}"
+			>
 				<div class="flex items-center justify-between gap-2">
 					<h2 class="font-semibold">{$i18n.t('Transcription tasks')}</h2>
 					<span class="task-count">{jobs.length}{more ? '+' : ''}</span>
@@ -687,7 +746,7 @@
 						aria-pressed={selected?.id === job.id}
 						class:chosen={selected?.id === job.id}
 						disabled={busy}
-						on:click={() => execute(() => selectJob(job))}
+						on:click={() => openTask(job)}
 						><span class="block truncate font-medium">{job.title}</span><span
 							class="text-xs text-gray-500"
 							>{$i18n.t(stateNames[job.state] ?? job.state)} · {timeLabel(job.duration)} · {job.completed_chunks}/{job.total_chunks}</span
@@ -713,8 +772,17 @@
 							})}>{$i18n.t('Load more')}</button
 					>{/if}
 			</section>
-			{#if selected}
+			{#if selected && (!compactLayout || !compactListVisible)}
 				<section class="document-panel min-w-0 space-y-4" aria-label={$i18n.t('Recording details')}>
+					{#if compactLayout}
+						<button
+							bind:this={detailBackButton}
+							type="button"
+							class="secondary back-to-tasks inline-flex items-center gap-1"
+							on:click={showTaskList}
+							>← {$i18n.t('Back to tasks')}</button
+						>
+					{/if}
 					<h2 class="text-lg font-semibold break-words">{selected.title}</h2>
 					<p role="status" class="text-sm">
 						{$i18n.t(stateNames[selected.state] ?? selected.state)} · {$i18n.t(
@@ -1229,6 +1297,23 @@
 </div>
 
 <style>
+	.recordings-detail-mode {
+		display: flex;
+		flex-direction: column;
+		gap: 1.5rem;
+	}
+	.recordings-detail-mode > .recording-workspace {
+		display: contents;
+	}
+	.recordings-detail-mode > .document-panel {
+		order: 1;
+	}
+	.recordings-detail-mode > .upload-panel {
+		order: 2;
+	}
+	.recordings-detail-mode > .recording-settings {
+		order: 3;
+	}
 	.recording-header a {
 		color: var(--recording-muted);
 		text-decoration: none;
@@ -1383,9 +1468,11 @@
 	}
 	.primary,
 	.secondary {
-		padding: 0.5rem 0.8rem;
+		min-height: 2.5rem;
+		padding: 0.55rem 0.9rem;
 		border-radius: 0.7rem;
-		font-size: 0.85rem;
+		font-size: 0.9rem;
+		line-height: 1.5;
 	}
 	.primary {
 		background: #2563eb;
@@ -1401,9 +1488,18 @@
 	.task {
 		border-color: var(--recording-border);
 		background: var(--recording-card);
+		line-height: 1.55;
 		transition:
 			border-color 0.15s,
 			background 0.15s;
+	}
+	.task > span {
+		line-height: 1.6;
+	}
+	@media (max-width: 640px) {
+		.back-to-tasks {
+			min-height: 2.75rem;
+		}
 	}
 	.task:hover {
 		border-color: #729be1;

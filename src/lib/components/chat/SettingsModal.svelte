@@ -27,6 +27,7 @@
 	import DataControls from './Settings/DataControls.svelte';
 	import Usage from './Settings/Usage.svelte';
 	import ArchivedChats from './Settings/ArchivedChats.svelte';
+	import { supportsChatArchive } from '$lib/utils/slim';
 	import Personalization from './Settings/Personalization.svelte';
 	import Search from '../icons/Search.svelte';
 	import ChevronRight from '../icons/ChevronRight.svelte';
@@ -342,6 +343,10 @@
 
 			if (tab.id === 'usage') {
 				return $visibleControls['settings.usage'];
+			}
+
+			if (tab.id === 'archived_chats') {
+				return supportsChatArchive($config);
 			}
 
 			if (tab.id === 'personalization') {

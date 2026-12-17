@@ -22,6 +22,7 @@
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Valves from '$lib/components/common/Valves.svelte';
 	import { getChatContext } from '$lib/components/chat/context';
+	import { isSlimBackend } from '$lib/utils/slim';
 
 	const { models } = getChatContext();
 
@@ -147,11 +148,16 @@
 	const init = async () => {
 		loading = true;
 
-		if ($functions === null) {
-			functions.set((await getFunctions(localStorage.token).catch(() => [])) ?? []);
-		}
-		if ($tools === null) {
-			tools.set((await getTools(localStorage.token).catch(() => [])) ?? []);
+		if (isSlimBackend($config)) {
+			if ($functions === null) functions.set([]);
+			if ($tools === null) tools.set([]);
+		} else {
+			if ($functions === null) {
+				functions.set((await getFunctions(localStorage.token).catch(() => [])) ?? []);
+			}
+			if ($tools === null) {
+				tools.set((await getTools(localStorage.token).catch(() => [])) ?? []);
+			}
 		}
 
 		loading = false;

@@ -1,0 +1,400 @@
+/*
+ * Shared reading typography for notes and knowledge Markdown.
+ * Appearance settings publish the variables; the fallbacks match the
+ * documented defaults (18px body, 1.85 line height, 700px page width).
+ */
+:root {
+	--owui-paper-bg: #f8f1e6;
+	--owui-paper-bg-soft: #fcf7ef;
+	--owui-paper-toolbar: #f1e9db;
+	--owui-code-bg: #f3ede3;
+	--owui-code-header-bg: #eae1d2;
+	--owui-paper-border: rgb(85 65 40 / 0.16);
+}
+html.dark {
+	--owui-paper-bg: #18191d;
+	--owui-paper-bg-soft: #1d1f24;
+	--owui-paper-toolbar: #202227;
+	--owui-code-bg: #111317;
+	--owui-code-header-bg: #1d2026;
+	--owui-paper-border: rgb(255 255 255 / 0.12);
+}
+.note-root,
+.note-reading,
+.document-reader__main {
+	background-color: var(--owui-paper-bg) !important;
+	background-image: none !important;
+}
+
+.reading-column {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: calc(var(--owui-reading-page-width, 700px) + 48px) !important;
+	margin-inline: auto;
+	padding-inline: 20px;
+	min-width: 0;
+}
+
+@media (min-width: 768px) {
+	.reading-column {
+		padding-inline: 24px;
+	}
+}
+
+.reading-prose {
+	font-family: var(--owui-reading-font-family, ui-sans-serif), system-ui, -apple-system, sans-serif !important;
+	font-size: var(--owui-reading-font-size, 18px) !important;
+	line-height: var(--owui-reading-line-height, 1.85) !important;
+	font-weight: 400;
+	color: var(--mist-ink, inherit);
+	/* Keep theme-checked ink colours readable while the wallpaper shows through. */
+	text-shadow: 0 1px 1px color-mix(in srgb, rgb(var(--mist-reading-rgb, 255 255 255)) 26%, transparent);
+	overflow-wrap: anywhere;
+	word-break: normal;
+	text-align: start;
+	-webkit-tap-highlight-color: transparent;
+}
+
+.reading-prose::selection,
+.reading-prose *::selection {
+	background: color-mix(in srgb, var(--mist-accent, #2563eb) 26%, transparent);
+	color: inherit;
+}
+html.dark .reading-prose::selection,
+html.dark .reading-prose *::selection {
+	background: color-mix(in srgb, var(--mist-accent, #7aa2ff) 44%, transparent);
+	color: inherit;
+}
+.note-title-input::selection,
+.note-title-input *::selection {
+	background: color-mix(in srgb, var(--mist-accent, #2563eb) 24%, transparent);
+	color: inherit;
+}
+
+.reading-prose :where(h1, h2, h3, h4, h5, h6) {
+	color: inherit;
+	font-weight: 650 !important;
+	line-height: 1.3 !important;
+	margin-top: 1.35em !important;
+	margin-bottom: 0.55em !important;
+	letter-spacing: 0.01em;
+	scroll-margin-top: 1rem;
+	overflow-wrap: anywhere;
+}
+
+.reading-prose :where(h1) {
+	font-size: 1.85em !important;
+	margin-top: 0.45em !important;
+}
+.reading-prose :where(h2) {
+	font-size: 1.45em !important;
+	margin-top: 1.45em !important;
+	padding-bottom: 0.22em;
+	border-bottom: 1px solid color-mix(in srgb, var(--mist-border, #cbd5e1) 62%, transparent);
+}
+.reading-prose :where(h3) {
+	font-size: 1.22em !important;
+}
+.reading-prose :where(h4) {
+	font-size: 1.08em !important;
+}
+.reading-prose :where(h5, h6) {
+	font-size: 1em !important;
+	color: var(--mist-muted, inherit);
+}
+
+.reading-prose :where(p) {
+	margin-top: var(--owui-reading-paragraph-gap, 1em) !important;
+	margin-bottom: var(--owui-reading-paragraph-gap, 1em) !important;
+	line-height: inherit !important;
+}
+.reading-prose :where(p):first-child {
+	margin-top: 0 !important;
+}
+.reading-prose :where(p):last-child {
+	margin-bottom: 0 !important;
+}
+
+.reading-prose :where(ul, ol) {
+	margin-top: var(--owui-reading-paragraph-gap, 1em) !important;
+	margin-bottom: var(--owui-reading-paragraph-gap, 1em) !important;
+	padding-inline-start: 1.45em;
+}
+.reading-prose :where(li) {
+	margin-block: 0.35em !important;
+	line-height: inherit !important;
+}
+.reading-prose :where(li > p) {
+	margin-block: 0.25em !important;
+}
+.reading-prose :where(li::marker) {
+	color: var(--mist-muted, inherit);
+}
+
+.reading-prose :where(blockquote) {
+	margin-block: 1.15em !important;
+	padding: 0.6em 1.05em !important;
+	border-inline-start: 3px solid
+		color-mix(in srgb, var(--mist-accent, #2563eb) 52%, var(--mist-border, #cbd5e1));
+	border-radius: 0 0.65rem 0.65rem 0;
+	background: var(--owui-paper-toolbar, #f1e9db);
+	color: var(--mist-ink);
+	font-style: normal !important;
+}
+.reading-prose :where(blockquote p) {
+	margin-block: 0.35em !important;
+}
+
+.reading-prose :where(a) {
+	color: var(--mist-accent-text, inherit);
+	text-decoration: underline;
+	text-decoration-thickness: 0.075em;
+	text-underline-offset: 0.2em;
+	border-radius: 0.2rem;
+	transition:
+		color var(--mist-duration-fast, 120ms) ease,
+		text-decoration-color var(--mist-duration-fast, 120ms) ease;
+}
+.reading-prose :where(a:hover) {
+	text-decoration-thickness: 0.14em;
+	text-decoration-color: var(--mist-accent, currentColor);
+}
+.reading-prose :where(a:focus-visible) {
+	outline: 2px solid var(--mist-accent, #2563eb);
+	outline-offset: 2px;
+}
+.reading-prose :where(strong) {
+	font-weight: 650 !important;
+}
+.reading-prose :where(hr) {
+	margin-block: 1.6em !important;
+	border-color: var(--mist-border, #cbd5e1);
+}
+.reading-prose :where(img) {
+	max-width: 100%;
+	height: auto;
+	border-radius: 0.65rem;
+}
+.reading-prose :where(video, iframe, svg) {
+	max-width: 100%;
+}
+
+.reading-prose :where(table) {
+	width: max-content !important;
+	min-width: 100%;
+	max-width: none !important;
+	margin-block: 1em !important;
+	border-collapse: collapse;
+}
+/* Table text follows the reading size so cells stay legible next to 18px prose. */
+.reading-prose :where(table, thead, tbody, tr, th, td) {
+	font-size: calc(var(--owui-reading-font-size, 18px) * 0.92) !important;
+	line-height: 1.65 !important;
+}
+.reading-prose :where(th, td) {
+	padding: 0.55em 0.75em !important;
+	border-bottom: 1px solid var(--owui-paper-border, rgb(85 65 40 / 0.16)) !important;
+	text-align: start;
+	vertical-align: top;
+	max-width: 18rem;
+	white-space: normal;
+	overflow-wrap: anywhere;
+	color: var(--mist-ink) !important;
+}
+.reading-prose :where(th) {
+	font-weight: 650 !important;
+	background: var(--owui-paper-toolbar, #f1e9db) !important;
+	color: var(--mist-ink) !important;
+}
+.reading-prose :where(.tableWrapper, .table-wrapper, .overflow-x-auto, .markdown-table-wrap) {
+	max-width: 100%;
+	overflow-x: auto;
+	-webkit-overflow-scrolling: touch;
+	overscroll-behavior-x: contain;
+}
+.reading-prose :where(.tableWrapper, .markdown-table-wrap) {
+	margin-block: 1.15em !important;
+	border: 1px solid var(--owui-paper-border, rgb(85 65 40 / 0.16));
+	border-radius: 0.75rem;
+	background: var(--owui-paper-bg-soft, #fcf7ef);
+	box-shadow: inset 0 1px 0 var(--mist-highlight, transparent);
+}
+.reading-prose :where(.tableWrapper, .markdown-table-wrap) table {
+	margin-block: 0 !important;
+}
+.reading-prose :where(.tableWrapper, .markdown-table-wrap) tbody tr:nth-child(even) td {
+	background: color-mix(in srgb, var(--owui-paper-toolbar, #f1e9db) 62%, transparent);
+}
+.reading-prose :where(.tableWrapper, .markdown-table-wrap) tbody tr:hover td {
+	background: color-mix(in srgb, var(--mist-accent, #2563eb) 7%, transparent);
+}
+.reading-prose :where(.tableWrapper, .markdown-table-wrap) tbody tr:last-child td {
+	border-bottom: 0 !important;
+}
+
+.reading-prose :where(pre) {
+	max-width: 100%;
+	overflow-x: auto;
+	-webkit-overflow-scrolling: touch;
+	overscroll-behavior-x: contain;
+	margin-block: 1.15em !important;
+	padding: 0.9em 1em !important;
+	border: 1px solid var(--owui-paper-border, rgb(85 65 40 / 0.16)) !important;
+	border-radius: 0.75rem !important;
+	background-color: var(--owui-code-bg, #f3ede3) !important;
+	background-image: none !important;
+	color: var(--mist-ink) !important;
+	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace !important;
+	font-size: var(--owui-code-font-size, 14px) !important;
+	line-height: 1.6 !important;
+	white-space: var(--owui-code-white-space, pre) !important;
+	word-break: var(--owui-code-word-break, normal) !important;
+	tab-size: 2;
+	font-variant-ligatures: none;
+}
+.note-code-block {
+	border: 1px solid var(--owui-paper-border, rgb(85 65 40 / 0.16));
+	border-radius: 0.75rem;
+	background-color: var(--owui-code-bg, #f3ede3);
+	overflow: hidden;
+}
+.note-code-header {
+	display: flex;
+	justify-content: flex-end;
+	align-items: center;
+	gap: 0.25rem;
+	min-height: 1.85rem;
+	padding: 0.15rem 0.45rem;
+	background-color: var(--owui-code-header-bg, #eae1d2);
+	border-bottom: 1px solid var(--owui-paper-border, rgb(85 65 40 / 0.16));
+}
+.reading-prose .note-code-block pre,
+.reading-prose .note-code-block .hljs {
+	margin: 0 !important;
+	border: 0 !important;
+	border-radius: 0 !important;
+}
+.reading-prose .document-code-block {
+	border-color: var(--owui-paper-border, rgb(85 65 40 / 0.16)) !important;
+	background-color: var(--owui-code-bg, #f3ede3) !important;
+	background-image: none !important;
+}
+.reading-prose .document-code-block > .sticky {
+	background-color: var(--owui-code-header-bg, #eae1d2) !important;
+	color: var(--mist-ink, #172334) !important;
+	border-bottom: 1px solid var(--owui-paper-border, rgb(85 65 40 / 0.16));
+}
+.reading-prose .document-code-block .document-code {
+	background-color: var(--owui-code-bg, #f3ede3) !important;
+	color: var(--mist-ink, #172334) !important;
+}
+.reading-prose .document-code-block .document-code pre {
+	background-color: var(--owui-code-bg, #f3ede3) !important;
+	background-image: none !important;
+	border-color: transparent !important;
+}
+/* Override broad app table rules inside reading prose with a stable solid paper look. */
+.owui-mist-app #main-content .reading-prose table {
+	background: transparent !important;
+}
+.owui-mist-app #main-content .reading-prose th {
+	background: var(--owui-paper-toolbar, #f1e9db) !important;
+	color: var(--mist-ink) !important;
+	border-color: var(--owui-paper-border, rgb(85 65 40 / 0.16)) !important;
+}
+.owui-mist-app #main-content .reading-prose td {
+	border-color: var(--owui-paper-border, rgb(85 65 40 / 0.16)) !important;
+	color: var(--mist-ink) !important;
+}
+.reading-prose :where(.document-code-block button) {
+	min-height: 1.75rem;
+	border-radius: 0.45rem;
+	color: var(--mist-muted, #526174);
+}
+.reading-prose :where(.document-code-block button:hover) {
+	background: color-mix(in srgb, var(--mist-accent, #2563eb) 9%, transparent);
+	color: var(--mist-ink, #172334);
+}
+.reading-prose :where(.document-code-block button:focus-visible) {
+	outline: 2px solid var(--mist-accent, #2563eb);
+	outline-offset: 1px;
+}
+.reading-prose :where(.document-code) {
+	color: var(--mist-ink, inherit);
+}
+html.dark .reading-prose :where(pre) {
+	background-color: var(--owui-code-bg, #111317) !important;
+}
+.reading-prose :where(pre code) {
+	padding: 0 !important;
+	border: 0 !important;
+	background: transparent !important;
+	color: inherit !important;
+	font-size: inherit !important;
+	white-space: inherit !important;
+	word-break: inherit !important;
+}
+.reading-prose :where(:not(pre) > code) {
+	padding: 0.14em 0.38em !important;
+	border: 1px solid color-mix(in srgb, var(--mist-border, #cbd5e1) 70%, transparent);
+	border-radius: 0.38rem;
+	background: var(--owui-paper-toolbar, #f1e9db);
+	font-size: 0.9em !important;
+	font-weight: 400 !important;
+	overflow-wrap: anywhere;
+}
+.reading-prose :where(.katex-display) {
+	max-width: 100%;
+	overflow-x: auto;
+	overflow-y: hidden;
+	padding-block: 0.35em;
+}
+.reading-prose :where(.katex) {
+	font-size: 1.04em;
+}
+
+/* The editor surface is transparent so notes share the same paper pane as knowledge Markdown. */
+.note-reading {
+	overscroll-behavior: contain;
+	-webkit-overflow-scrolling: touch;
+	scroll-padding-block: 1rem;
+}
+.document-reader__main {
+	-webkit-overflow-scrolling: touch;
+	scroll-padding-block: 1rem;
+}
+.note-reading .ProseMirror {
+	background-color: transparent !important;
+	border-radius: 0 !important;
+}
+
+/* Keep note status/controls from covering the reading column on narrow screens. */
+.note-reading-column {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: calc(var(--owui-reading-page-width, 700px) + 48px);
+	margin-inline: auto;
+	padding-inline: 20px;
+	min-width: 0;
+}
+@media (min-width: 768px) {
+	.note-reading-column {
+		padding-inline: 24px;
+	}
+}
+
+/* Long Chinese titles and filenames must wrap rather than collapse to zero width. */
+.reading-title {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	word-break: break-word;
+}
+
+@media (max-width: 640px) {
+	.reading-prose :where(h1) {
+		font-size: 1.7em !important;
+	}
+	.reading-prose :where(h2) {
+		font-size: 1.36em !important;
+	}
+}

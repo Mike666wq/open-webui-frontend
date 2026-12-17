@@ -208,7 +208,10 @@
 		addNodeView() {
 			return ({ node, editor, getPos }) => {
 				const dom = document.createElement('div');
-				dom.className = 'relative my-6';
+				dom.className = 'note-code-block relative my-6';
+				const header = document.createElement('div');
+				header.className = 'note-code-header';
+				header.contentEditable = 'false';
 				const { dom: pre, contentDOM } = DOMSerializer.renderSpec(
 					document,
 					DOMSerializer.fromSchema(editor.schema).nodes[node.type.name](node)
@@ -219,7 +222,7 @@
 				button.type = 'button';
 				button.contentEditable = 'false';
 				button.className =
-					'not-prose absolute end-2 top-2 rounded-lg px-2.5 py-1 text-xs font-normal text-base-600 hover:bg-base-100 dark:text-base-400 dark:hover:bg-base-850';
+					'not-prose rounded-lg px-2.5 py-0.5 text-xs font-normal text-base-600 hover:bg-base-100 dark:text-base-400 dark:hover:bg-base-850';
 				button.textContent = $i18n.t('Copy');
 				button.onclick = async () => {
 					const pos = getPos();
@@ -232,11 +235,12 @@
 						toast.error($i18n.t('Could not copy to clipboard. Please try again.'));
 					}
 				};
-				dom.append(button, pre);
+				header.append(button);
+				dom.append(header, pre);
 				return {
 					dom,
 					contentDOM: contentDOM as HTMLElement,
-					stopEvent: (event) => button.contains(event.target as globalThis.Node)
+					stopEvent: (event) => header.contains(event.target as globalThis.Node)
 				};
 			};
 		}
@@ -1026,7 +1030,7 @@
 							}),
 							Typography,
 							TableKit.configure({
-								table: { resizable: true }
+								table: { resizable: true, renderWrapper: true }
 							}),
 							ListKit.configure({
 								taskItem: {
@@ -1560,6 +1564,13 @@
 	$: if (value !== null && editor && !collaboration) {
 		onValueChange();
 	}
+
+	// Reading mode toggles editability without remounting the editor, so unsaved
+	// in-memory state and undo history survive the switch.
+	$: if (editor && !editor.isDestroyed && editor.isEditable !== editable) {
+		editor.setEditable(editable);
+	}
+
 
 	const onValueChange = () => {
 		if (!editor) return;

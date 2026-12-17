@@ -3,6 +3,13 @@
 	import NoteOutline from './NoteOutline.svelte';
 	import { focusLayer } from '$lib/components/common/focusLayer';
 	import { describeApiError } from '$lib/utils/api-error';
+	import { createReadingKeeper, prepareReadingLayerChange } from '$lib/reading/anchor';
+	import {
+		loadReadingAnchor,
+		loadReadingPosition,
+		saveReadingPosition
+	} from '$lib/reading/position';
+	import { microphoneAccessIssue, microphoneErrorKind, microphoneErrorKey } from '$lib/utils/media-access';
 	import { canonicalNoteTitle } from './note-knowledge';
 	import { updateFolderChatLists } from '$lib/stores/folderStates';
 	import { closeChatTabs } from '$lib/stores/chatViewStates';
@@ -41,7 +48,7 @@
 
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 
-	import { marked } from 'marked';
+	import { markdownToHtml } from '$lib/utils/tiptap-markdown';
 	import { toast } from 'svelte-sonner';
 	import { equalEditorJSON } from '$lib/utils/editorJson';
 
@@ -202,7 +209,13 @@
 		const target = note?.data?.pages?.find((p) => p.id === requested);
 		if (!target || target.id === activePageId) return;
 		const body = noteContent;
-		if (body && activePageId) pageScroll[activePageId] = body.scrollTop;
+		if (body && activePageId) {
+			pageScroll[activePageId] = body.scrollTop;
+			rememberScrollPosition(true);
+		}
+		readingKeeper.cancel();
+		compactReadingHeader = false;
+		compactHeaderBusy = false;
 		cursorTarget = null;
 		activePageId = target.id;
 		selectedContent = null;
@@ -210,18 +223,35 @@
 		revealedSearch = '';
 		localStorage.setItem(`note-page:${$user?.id}:${id}`, target.id);
 		tick().then(() => {
-			const container = noteContent;
-			if (container) container.scrollTop = pageScroll[target.id] ?? 0;
-			noteRoot
-				?.querySelector(`[id="note-page-tab-${target.id}"]`)
-				?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+			requestAnimationFrame(() => {
+				const container = noteContent;
+				if (!container || activePageId !== target.id) return;
+				readingKeeper.setKey(readingPositionKey(target.id));
+				readingKeeper.connect();
+				const stored = loadReadingPosition(localStorage, readingPositionKey(target.id));
+				const anchor = loadReadingAnchor(localStorage, readingPositionKey(target.id));
+				if (anchor || stored !== null || pageScroll[target.id] !== undefined) {
+					readingKeeper.restore(anchor, stored ?? pageScroll[target.id] ?? 0);
+				} else {
+					container.scrollTop = 0;
+				}
+				resizeTitleInput();
+				noteRoot
+					?.querySelector(`[id="note-page-tab-${target.id}"]`)
+					?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+			});
 		});
 	}
 
 	async function flushActivePage() {
 		while (pendingFileUploads.size) await Promise.all([...pendingFileUploads]);
-		if (note?.write_access && versionIdx === null && inputElement) await inputElement.flush();
-		if (debounceTimeout || titleInputFocused) {
+		if (note?.write_access && versionIdx === null && editMode && inputElement)
+			await inputElement.flush();
+		// Reading mode never edits the persisted body: the read-only editor may
+		// normalize Markdown on mount, which must not turn into a save (or block
+		// navigation when the backend rejects an unchanged note).
+		if (!editMode) return;
+		if (savingPage || debounceTimeout || titleInputFocused || note.title !== savedTitle || hasUnsavedContent()) {
 			if (debounceTimeout) clearTimeout(debounceTimeout);
 			debounceTimeout = null;
 			await saveHandler(true);
@@ -307,6 +337,8 @@
 		note.data.pages = incoming.map((remote) => {
 			savedCommentHashes[remote.id] = contentHash(noteCommentText(remote.content));
 			const local = previous.find((p) => p.id === remote.id);
+			if (local && editMode && remote.id === activePageId &&
+				(savingPage || savedPageSnapshots[local.id] !== pageContentSnapshot(local))) return local;
 			if (local && local.generation > remote.generation)
 				return {
 					...local,
@@ -325,9 +357,14 @@
 				if (remote.id === activePageId && note.write_access)
 					return { ...remote, content: local.content, versions: local.versions };
 			}
+			savedPageSnapshots[remote.id] = pageContentSnapshot(remote);
 			return remote;
 		});
 		note.data.pages_revision = revision;
+		for (const page of note.data.pages) {
+			if (!(page.id in savedPageSnapshots))
+				savedPageSnapshots[page.id] = pageContentSnapshot(page);
+		}
 		if (!note.data.pages.some((p) => p.id === activePageId)) {
 			activatePage(note.data.pages[Math.max(0, Math.min(oldIndex, note.data.pages.length - 1))].id);
 			const url = new URL($pageUrl);
@@ -386,8 +423,11 @@
 	};
 	let noteChatId = null;
 	let noteChatExpanded = false;
-	let noteChatExpandButtonElement: HTMLButtonElement;
 	let noteChatMessageInput = null;
+	let noteAssistantButtonElement: HTMLButtonElement;
+	let noteAssistantCompactButtonElement: HTMLButtonElement;
+	let compactReadingHeader = false;
+	let compactHeaderBusy = false;
 	// The chat composer records audio; in a note chat it lands in the note instead of the message.
 	$: noteAudioHandler = note?.write_access ? (file: File) => inputFileHandler(file) : null;
 	// The note toolbar records audio straight into the note (server-side transcription).
@@ -398,7 +438,7 @@
 	const focusOpenedNote = (instance) => {
 		if (!instance || instance.isDestroyed || !note?.id || note.id === focusedNoteId) return;
 		focusedNoteId = note.id;
-		if (note.write_access && !$mobile && document.activeElement === document.body)
+		if (note.write_access && editMode && !$mobile && document.activeElement === document.body)
 			instance.commands.focus('start', { scrollIntoView: false });
 	};
 	let noteChatNoteId = '';
@@ -425,18 +465,124 @@
 	let ignoreBlur = false;
 	let titleInputFocused = false;
 	let titleGenerating = false;
-	let titleInputElement: HTMLInputElement;
+	let titleInputElement: HTMLTextAreaElement;
 	let pagesToggleElement: HTMLButtonElement;
 
 	let dragged = false;
 	let loading = false;
 
 	let inputElement = null;
+	let editMode = false;
+	let saveState: 'saved' | 'saving' | 'dirty' | 'error' = 'saved';
+	let savedPageSnapshots: Record<string, string> = {};
+	let noteScrollFrame = 0;
+	let notePositionTimer: ReturnType<typeof setTimeout> | null = null;
+
+	// Markdown is the persisted page body. HTML/JSON are derived editor
+	// representations and normalize on first render, so comparing them would
+	// schedule a save merely for opening a note.
+	const pageContentSnapshot = (page: any) => String(page?.content?.md ?? '');
+	const rememberPageSnapshots = (pages: any[] = note?.data?.pages ?? []) =>
+		Object.fromEntries(pages.map((page: any) => [page.id, pageContentSnapshot(page)]));
+	const hasUnsavedContent = () =>
+		!!note &&
+		note.data.pages.some((page: any) => savedPageSnapshots[page.id] !== pageContentSnapshot(page));
+	const readingPositionKey = (pageId: string) =>
+		`note:${$user?.id ?? 'anon'}:${note?.id ?? id}:${pageId}`;
+	const readingKeeper = createReadingKeeper({
+		getContainer: () => noteContent,
+		getContent: () =>
+			noteContent?.querySelector<HTMLElement>('.ProseMirror') ?? noteContent,
+		getKey: () => readingPositionKey(activePageId),
+		onSettled: () => {
+			rememberScrollPosition(false);
+			// Restored deep positions should immediately regain the compact phone
+			// header without shifting the restored sentence.
+			updateCompactReadingHeader();
+		}
+	});
+	const rememberScrollPosition = (captureAnchor = false) => {
+		if (!noteContent || !activePageId) return;
+		const anchor = captureAnchor ? readingKeeper.capture() : readingKeeper.lastAnchor();
+		saveReadingPosition(
+			localStorage,
+			readingPositionKey(activePageId),
+			noteContent.scrollTop,
+			anchor ?? undefined
+		);
+	};
+	const updateCompactReadingHeader = () => {
+		if (!$mobile || !noteContent || readingKeeper.isRestoring()) {
+			if (!$mobile) {
+				compactReadingHeader = false;
+				compactHeaderBusy = false;
+			}
+			return;
+		}
+		// Keep the current compact/full header state while editing so the edit
+		// switch never reflows the reading viewport.
+		if (editMode) return;
+		if (compactHeaderBusy) return;
+		const top = noteContent.scrollTop;
+		if (!compactReadingHeader) {
+			const headerEl = noteRoot?.querySelector<HTMLElement>('.note-header');
+			const barEl = headerEl?.querySelector<HTMLElement>('.note-header__bar');
+			const collapsible =
+				headerEl && barEl
+					? Math.max(0, headerEl.getBoundingClientRect().height - barEl.getBoundingClientRect().height - 8)
+					: 0;
+			if (top > Math.max(160, collapsible + 24)) {
+				compactHeaderBusy = true;
+				const beforeTop = noteContent.getBoundingClientRect().top;
+				const beforeScroll = noteContent.scrollTop;
+				compactReadingHeader = true;
+				void tick().then(() => {
+					compactHeaderBusy = false;
+					if (!compactReadingHeader || !noteContent) return;
+					const afterTop = noteContent.getBoundingClientRect().top;
+					const delta = afterTop - beforeTop;
+					if (Math.abs(delta) > 0.5) {
+						const max = Math.max(0, noteContent.scrollHeight - noteContent.clientHeight);
+						noteContent.scrollTop = Math.max(0, Math.min(max, beforeScroll + delta));
+					}
+				});
+			}
+		} else if (top <= 4) {
+			compactHeaderBusy = true;
+			compactReadingHeader = false;
+			void tick().then(() => {
+				compactHeaderBusy = false;
+			});
+		}
+	};
+	const handleNoteScroll = () => {
+		if (noteScrollFrame) return;
+		noteScrollFrame = requestAnimationFrame(() => {
+			noteScrollFrame = 0;
+			updateCompactReadingHeader();
+			if (readingKeeper.isRestoring()) return;
+			if (notePositionTimer) clearTimeout(notePositionTimer);
+			notePositionTimer = setTimeout(() => {
+				notePositionTimer = null;
+				rememberScrollPosition();
+			}, 180);
+		});
+	};
+	$: if (noteContent) readingKeeper.connect();
+	$: if (!$mobile) {
+		if (compactReadingHeader) compactReadingHeader = false;
+		compactHeaderBusy = false;
+	}
+	const resizeTitleInput = () => {
+		if (!titleInputElement) return;
+		titleInputElement.style.height = 'auto';
+		titleInputElement.style.height = `${Math.min(Math.max(titleInputElement.scrollHeight, 44), 320)}px`;
+	};
 
 	// Computed HTML for editor: fall back to markdown if HTML is missing
 	$: editorHtml =
 		activePage?.content?.html ||
-		(activePage?.content?.md ? marked.parse(activePage.content.md) : '');
+		(activePage?.content?.md ? markdownToHtml(activePage.content.md) : '');
 
 	const init = async () => {
 		const generation = ++loadGeneration;
@@ -453,9 +599,17 @@
 			if (note?.id && note.id !== res.id) $socket?.emit('note:leave', { note_id: note.id });
 			previousPage = null;
 			note = res;
+			savedTitle = note.title;
+			compactReadingHeader = false;
+			compactHeaderBusy = false;
 			savedCommentHashes = Object.fromEntries(
 				res.data.pages.map((p: NotePage) => [p.id, contentHash(noteCommentText(p.content))])
 			);
+			savedPageSnapshots = rememberPageSnapshots(note.data.pages);
+			saveState = 'saved';
+			editMode = !!note.write_access && $pageUrl.searchParams.get('edit') === '1';
+			await tick();
+			resizeTitleInput();
 			const requested = $pageUrl.searchParams.get('page');
 			const remembered = localStorage.getItem(`note-page:${$user?.id}:${id}`);
 			activePageId = '';
@@ -499,6 +653,10 @@
 	let debounceTimeout: NodeJS.Timeout | null = null;
 	let showKnowledgeModal = false;
 	let expandedNote = false;
+	const toggleExpandedNote = () => {
+		prepareReadingLayerChange();
+		expandedNote = !expandedNote;
+	};
 	let knowledgeNamesLoaded = false;
 
 	const openKnowledgeModal = async () => {
@@ -511,33 +669,114 @@
 		showKnowledgeModal = true;
 	};
 
-	const saveHandler = async (propagateError = false) => {
-		if (!note) return;
-		const res = await updateNoteById(localStorage.token, id, {
-			title: canonicalNoteTitle(note?.title === '' ? $i18n.t('Untitled') : note.title)
-		}).catch((e) => {
-			toast.error(`${e}`);
-			if (propagateError) throw e;
-		});
+	let savingPage: Promise<void> | null = null;
+	let savedTitle = '';
+	const persistEdits = async () => {
+		const target = note;
+		const noteId = id;
+		const pageId = activePageId;
+		while (note === target && id === noteId && editMode && note?.write_access) {
+			const page = note.data.pages.find((item: NotePage) => item.id === pageId);
+			if (!page) throw new Error($i18n.t('This page no longer exists'));
+			const title = canonicalNoteTitle(note.title || $i18n.t('Untitled'));
+			const snapshot = pageContentSnapshot(page);
+			const changed = snapshot !== savedPageSnapshots[pageId];
+			if (!changed && title === savedTitle) break;
+			const revision = page.revision ?? 0;
+			const payload = {
+				...(title !== savedTitle ? { title } : {}),
+				...(changed ? {
+					page_id: pageId,
+					page_revision: revision,
+					data: { content: { ...page.content } }
+				} : {})
+			};
+			saveState = 'saving';
+			const res = await updateNoteById(localStorage.token, noteId, payload);
+			if (!res) throw new Error($i18n.t('Save failed'));
+			if (note !== target || noteId !== id) return;
+			if (changed) {
+				const ack = res.data?.pages?.find((item: NotePage) => item.id === pageId);
+				const local = note.data.pages.find((item: NotePage) => item.id === pageId);
+				if (!local || ack?.revision !== revision + 1 || ack.content?.md !== snapshot)
+					throw new Error($i18n.t('Save failed'));
+				// Keep any edits typed during the request and send them against the new revision.
+				local.revision = ack.revision;
+				local.generation = ack.generation;
+				savedPageSnapshots = { ...savedPageSnapshots, [pageId]: snapshot };
+			}
+			if (payload.title !== undefined) savedTitle = title;
+		}
+		if (note === target) {
+			saveState = hasUnsavedContent() ? 'dirty' : 'saved';
+			void getPinnedNoteList(localStorage.token).then((items) => pinnedNotes.set(items)).catch(() => {});
+		}
+	};
 
-		if (res) {
-			pinnedNotes.set(await getPinnedNoteList(localStorage.token).catch(() => []));
+	const saveHandler = async (propagateError = false) => {
+		if (!note?.write_access || !editMode) return;
+		if (debounceTimeout) clearTimeout(debounceTimeout);
+		debounceTimeout = null;
+		try {
+			savingPage ??= persistEdits().finally(() => { savingPage = null; });
+			await savingPage;
+		} catch (e) {
+			saveState = 'error';
+			toast.error(describeApiError(e));
+			if (propagateError) throw e;
 		}
 	};
 
 	const changeDebounceHandler = () => {
+		if (!note?.write_access || !editMode) return;
+		saveState = 'dirty';
 		if (debounceTimeout) {
 			clearTimeout(debounceTimeout);
 		}
 
 		debounceTimeout = setTimeout(() => {
 			debounceTimeout = null;
-			saveHandler();
-		}, 200);
+			void saveHandler();
+		}, 700);
+	};
+
+	const enterEditing = async () => {
+		if (!note?.write_access) return;
+		const anchor = readingKeeper.capture();
+		const keepTitleFocus = document.activeElement === titleInputElement;
+		editMode = true;
+		saveState = hasUnsavedContent() ? 'dirty' : 'saved';
+		await tick();
+		resizeTitleInput();
+		if (keepTitleFocus) {
+			titleInputFocused = true;
+			readingKeeper.restore(anchor);
+			return;
+		}
+		// Keep the current reading position; focusing the DOM does not scroll to the end.
+		if (editor && !editor.isDestroyed) editor.view?.focus();
+		else titleInputElement?.focus({ preventScroll: true });
+		readingKeeper.restore(anchor);
+	};
+
+	const finishEditing = async () => {
+		if (!editMode) return;
+		try {
+			await flushActivePage();
+			const anchor = readingKeeper.capture();
+			editMode = false;
+			saveState = hasUnsavedContent() ? 'dirty' : 'saved';
+			await tick();
+			readingKeeper.restore(anchor);
+		} catch {
+			saveState = 'error';
+		}
 	};
 
 	const flushBeforeLeave = async () => {
 		if (!note || !inputElement || loading || pageBusy) return;
+		// Persist the current viewport before Svelte detaches the editor DOM.
+		rememberScrollPosition(true);
 		try {
 			await flushActivePage();
 		} catch (error) {
@@ -551,6 +790,7 @@
 	$: if (id) {
 		init();
 	}
+
 
 	function areContentsEqual(a, b) {
 		return equalEditorJSON(a, b);
@@ -897,10 +1137,22 @@ ${content}
 		noteChatExpanded = true;
 	};
 
-	// Text-bearing entry to the note assistant (0.13.5 docked composer).
+	const focusNoteAssistantButton = () => {
+		if (compactReadingHeader) noteAssistantCompactButtonElement?.focus({ preventScroll: true });
+		else noteAssistantButtonElement?.focus({ preventScroll: true });
+	};
+
+	// Text-bearing entry to the note assistant (hidden until explicitly opened).
 	const openNoteChat = async () => {
+		if (!note?.id) return;
+		const anchor = readingKeeper.capture();
 		noteChatExpanded = true;
-		await createNoteChat();
+		if (!noteChatId && !noteChatDraftKey) {
+			if (noteChatLoading) noteChatDraftKey = `${Date.now()}`;
+			else await createNoteChat();
+		}
+		await tick();
+		readingKeeper.restore(anchor);
 	};
 
 	const createNoteChatOnFirstMessage = async () => {
@@ -1063,14 +1315,20 @@ ${content}
 				note.data.pages = note.data.pages.map((p) => (p.id === remote.id ? remote : p));
 				if (remote.id === activePageId && !note.write_access)
 					editor?.commands.setContent(
-						remote.content.json || remote.content.html || marked.parse(remote.content.md)
+						remote.content.json || remote.content.html || markdownToHtml(remote.content.md)
 					);
 			}
 			return;
 		}
-		if (_note.data?.pages) mergePages(_note.data.pages, _note.data.pages_revision);
+		if (_note.data?.pages) {
+			mergePages(_note.data.pages, _note.data.pages_revision);
+			if (!note.write_access) savedPageSnapshots = rememberPageSnapshots(note.data.pages);
+		}
 		if (_note.access_grants) note.access_grants = _note.access_grants;
-		if (_note.title && !titleInputFocused && !debounceTimeout) note.title = _note.title;
+		if (_note.title && !titleInputFocused && !debounceTimeout && !savingPage && note.title === savedTitle) {
+			note.title = _note.title;
+			savedTitle = _note.title;
+		}
 
 		if (_note.updated_at) note.updated_at = _note.updated_at;
 	};
@@ -1097,8 +1355,12 @@ ${content}
 
 	onDestroy(() => {
 		loadGeneration++;
+		if (noteContent?.isConnected && noteContent.scrollHeight > 0) rememberScrollPosition(true);
+		readingKeeper.destroy();
 		if (note?.id) $socket?.emit('note:leave', { note_id: note.id });
 		if (debounceTimeout) clearTimeout(debounceTimeout);
+		if (notePositionTimer) clearTimeout(notePositionTimer);
+		if (noteScrollFrame) cancelAnimationFrame(noteScrollFrame);
 		$socket?.off('events', noteEventHandler);
 		$socket?.off('disconnect', clearPresence);
 		$socket?.off('connect', joinNote);
@@ -1168,10 +1430,21 @@ ${content}
 </DeleteConfirmDialog>
 
 <svelte:window
-	on:keydown={(e) => {
+	on:keydown|capture={(e) => {
 		if (expandedNote && e.key === 'Escape') {
 			e.preventDefault();
-			expandedNote = false;
+			e.stopPropagation();
+			e.stopImmediatePropagation();
+			toggleExpandedNote();
+		}
+	}}
+	on:resize={() => {
+		if (titleInputElement) resizeTitleInput();
+	}}
+	on:beforeunload={(e) => {
+		if (editMode && hasUnsavedContent()) {
+			e.preventDefault();
+			e.returnValue = '';
 		}
 	}}
 />
@@ -1182,7 +1455,7 @@ ${content}
 	aria-modal={expandedNote ? true : undefined}
 	aria-label={expandedNote ? note?.title : undefined}
 	class:note-expanded={expandedNote}
-	class="w-full h-full flex"
+	class="note-root w-full h-full flex"
 >
 	<div class="h-full flex flex-col min-w-0 flex-1 relative">
 		{#if note?.meta?.recording_id && note?.user_id === $user?.id}
@@ -1201,234 +1474,101 @@ ${content}
 				</div>
 			{:else if note && activePage}
 				<div class=" w-full flex flex-col {loading ? 'opacity-20' : ''}">
-					<div class="shrink-0 w-full flex justify-between items-center px-1.5 md:px-3">
-						<div class="w-full min-w-0 flex items-center">
+					<header
+						class="note-header shrink-0 w-full min-w-0 px-1 md:px-2"
+						class:note-header--compact={compactReadingHeader}
+						class:note-header--edit-compact={compactReadingHeader && editMode}
+					>
+						<div class="note-header__bar flex min-w-0 items-center gap-1">
 							{#if $mobile && !pageTab}
 								<Tooltip
 									content={$showSidebar ? $i18n.t('Close Sidebar') : $i18n.t('Open Sidebar')}
 								>
 									<button
 										id="sidebar-toggle-button"
-										class=" cursor-pointer flex rounded-lg hover:bg-base-100 dark:hover:bg-base-850 transition cursor-"
+										class="flex shrink-0 items-center justify-center rounded-lg p-1.5 transition hover:bg-base-100 dark:hover:bg-base-850"
 										aria-label={$showSidebar ? $i18n.t('Close Sidebar') : $i18n.t('Open Sidebar')}
 										type="button"
 										on:click={() => {
 											showSidebar.set(!$showSidebar);
 										}}
 									>
-										<div class=" self-center p-1.5">
-											<Sidebar className="size-4" />
-										</div>
+										<Sidebar className="size-4" />
 									</button>
 								</Tooltip>
 							{/if}
 
-							<Tooltip content={$i18n.t('Back')} className="flex shrink-0 ml-px md:-ml-1">
+							<Tooltip content={$i18n.t('Back')} className="flex shrink-0">
 								<button
-									class="flex h-6 w-4 items-center justify-center rounded-md text-base-400 transition-colors hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
+									class="flex size-8 items-center justify-center rounded-lg text-base-500 transition-colors hover:bg-base-100 hover:text-base-800 dark:hover:bg-base-850 dark:hover:text-base-100"
 									aria-label={$i18n.t('Back')}
 									type="button"
 									on:click={() => goto('/notes')}
 								>
-									<ChevronLeft className="size-3" strokeWidth="2" />
+									<ChevronLeft className="size-4" strokeWidth="2" />
 								</button>
 							</Tooltip>
 
-							<input
-								class="w-full min-w-0 ml-0.5 text-sm font-normal bg-transparent outline-hidden"
-								type="text"
-								bind:this={titleInputElement}
-								bind:value={note.title}
-								placeholder={titleGenerating ? $i18n.t('Generating...') : $i18n.t('Title')}
-								aria-label={$i18n.t('Title')}
-								disabled={(note?.user_id !== $user?.id && $user?.role !== 'admin') ||
-									titleGenerating}
-								required
-								on:focus={() => {
-									titleInputFocused = true;
-								}}
-								on:blur={(e) => {
-									// check if target is generate button
-									if (ignoreBlur) {
-										ignoreBlur = false;
-										return;
-									}
-
-									if (
-										e.relatedTarget instanceof HTMLElement &&
-										e.relatedTarget.id === 'generate-title-button'
-									) {
-										return;
-									}
-
-									titleInputFocused = false;
-									changeDebounceHandler();
-								}}
-							/>
-
-							{#if titleInputFocused && !titleGenerating}
-								<div
-									class="flex self-center items-center space-x-1.5 z-10 translate-y-[0.5px] -translate-x-[0.5px] pl-2 pr-0.5"
-								>
-									<Tooltip content={$i18n.t('Generate')}>
-										<button
-											class="flex size-5 items-center justify-center self-center dark:hover:text-base-0 transition disabled:cursor-not-allowed"
-											id="generate-title-button"
-											aria-label={$i18n.t('Generate')}
-											disabled={(note?.user_id !== $user?.id && $user?.role !== 'admin') ||
-												titleGenerating}
-											on:mouseenter={() => {
-												ignoreBlur = true;
-											}}
-											on:blur={() => {
-												titleInputFocused = false;
-												changeDebounceHandler();
-											}}
-											on:click={(e) => {
-												e.preventDefault();
-												e.stopImmediatePropagation();
-												e.stopPropagation();
-
-												generateTitleHandler();
-												titleInputFocused = false;
-											}}
-										>
-											<Sparkles strokeWidth="1.5" />
-										</button>
-									</Tooltip>
-								</div>
-							{/if}
-
-							<div class="flex items-center gap-0.5 shrink-0">
+							<div class="note-header__actions ml-auto flex min-w-0 shrink-0 items-center gap-0.5">
 								{#if note?.write_access}
-									{#if editor}
-										<div>
-											<div class="flex items-center gap-0.5 self-center min-w-fit" dir="ltr">
-												<button
-													class="self-center p-1 hover:enabled:bg-base-1000/5 dark:hover:enabled:bg-base-0/5 dark:hover:enabled:text-base-0 hover:enabled:text-base-1000 rounded-md transition disabled:cursor-not-allowed disabled:text-base-500 disabled:hover:text-base-500"
-													aria-label={$i18n.t('Undo')}
-													on:click={() => {
-														editor.chain().focus().undo().run();
-														// versionNavigateHandler('prev');
-													}}
-													disabled={!editor.can().undo()}
-												>
-													<ArrowUturnLeft className="size-4" />
-												</button>
-
-												<button
-													class="self-center p-1 hover:enabled:bg-base-1000/5 dark:hover:enabled:bg-base-0/5 dark:hover:enabled:text-base-0 hover:enabled:text-base-1000 rounded-md transition disabled:cursor-not-allowed disabled:text-base-500 disabled:hover:text-base-500"
-													aria-label={$i18n.t('Redo')}
-													on:click={() => {
-														editor.chain().focus().redo().run();
-														// versionNavigateHandler('next');
-													}}
-													disabled={!editor.can().redo()}
-												>
-													<ArrowUturnRight className="size-4" />
-												</button>
-											</div>
-										</div>
+									{#if editMode}
+										<button
+											type="button"
+											class="note-mode-button note-mode-button--active"
+											aria-pressed="true"
+											on:click={finishEditing}
+											>{$i18n.t('Finish editing')}</button
+										>
+									{:else}
+										<button
+											type="button"
+											class="note-mode-button note-mode-button--primary"
+											aria-pressed="false"
+											on:click={enterEditing}
+											>{$i18n.t('Edit')}</button
+										>
 									{/if}
 								{/if}
-
-							<NoteOutline {editor} />
-							<button
-								type="button"
-								class="shrink-0 rounded-lg border px-2 py-1 text-xs"
-								aria-pressed={expandedNote}
-								on:click={() => (expandedNote = !expandedNote)}
-								>{$i18n.t(expandedNote ? 'Exit full screen' : 'Full screen')}</button
-							>
-
-								{#if commentsEnabled}
-									<Dropdown
-										show={!!currentNoteComments}
-										align="end"
-										maxHeight="min(36rem, calc(100dvh - 6rem))"
-										contentClass="w-[min(24rem,calc(100vw-2rem))] h-[min(36rem,calc(100dvh-6rem))] rounded-3xl border border-base-100/50 dark:border-base-800/50 bg-base-0 dark:bg-base-900 shadow-lg overflow-hidden! z-50"
-										onOpenChange={(open) => {
-											if (!open) currentNoteComments = null;
-											else currentNoteComments ??= { resource_type: 'note', resource_id: note.id };
-										}}
-									>
-										<CommentButton
-											className="flex items-center justify-center p-1 bg-transparent hover:bg-base-0/5 transition rounded-lg"
-											onComment={(request) =>
-												(currentNoteComments = currentNoteComments ? null : request)}
-											resource={{ resource_type: 'note', resource_id: note.id }}
-										/>
-										<div slot="content" class="h-full">
-											{#if currentNoteComments}
-												{#key `${$user.id}:${note.id}:${currentNoteComments.comment_id ?? ''}`}
-													<CommentsPanel
-														bind:view={currentNoteComments}
-														onClose={() => (currentNoteComments = null)}
-													/>
-												{/key}
-											{/if}
-										</div>
-									</Dropdown>
+								<NoteOutline {editor} />
+								<button
+									type="button"
+									class="note-header__action note-header__fullscreen shrink-0 rounded-lg border px-2 py-1 text-xs"
+									aria-pressed={expandedNote}
+									on:click={toggleExpandedNote}
+									>{$i18n.t(expandedNote ? 'Exit full screen' : 'Full screen')}</button
+								>
+								{#if compactReadingHeader && !editMode}
+									<Tooltip content={$i18n.t('AI assistant')}>
+										<button
+											type="button"
+											class="note-header__action note-header__assistant-compact shrink-0 rounded-lg border"
+											aria-label={$i18n.t('AI assistant: summarise or rewrite this note')}
+											bind:this={noteAssistantCompactButtonElement}
+											on:click={openNoteChat}
+										>
+											<Sparkles className="size-4" strokeWidth="1.6" />
+										</button>
+									</Tooltip>
 								{/if}
-
-								{#if note?.write_access}
-									<RecordMenu
-										onRecord={async () => {
-											displayMediaRecord = false;
-
-											try {
-												let stream = await navigator.mediaDevices
-													.getUserMedia({ audio: true })
-													.catch(function (err) {
-														toast.error(
-															$i18n.t(`Permission denied when accessing microphone: {{error}}`, {
-																error: err
-															})
-														);
-														return null;
-													});
-
-												if (stream) {
-													recording = true;
-													const tracks = stream.getTracks();
-													tracks.forEach((track) => track.stop());
-												}
-												stream = null;
-											} catch {
-												toast.error($i18n.t('Permission denied when accessing microphone'));
-											}
-										}}
-										onCaptureAudio={async () => {
-											displayMediaRecord = true;
-
-											recording = true;
-										}}
-										onUpload={async () => {
-											const input = document.createElement('input');
-											input.type = 'file';
-											input.accept = 'audio/*';
-											input.multiple = false;
-											input.click();
-
-											input.onchange = async (e: Event) => {
-												const files = (e.target as HTMLInputElement | null)?.files;
-
-												if (files && files.length > 0) {
-													await inputFileHandler(files[0]);
-												}
-											};
-										}}
-									>
-										<Tooltip content={$i18n.t('Record')} placement="top">
-											<div class="p-1 bg-transparent hover:bg-white/5 transition rounded-lg">
-												<Mic className="size-4" />
-											</div>
-										</Tooltip>
-									</RecordMenu>
+								{#if compactReadingHeader && editMode}
+									<Tooltip content={$i18n.t('Expand')}>
+										<button
+											type="button"
+											class="note-header__action note-header__assistant-compact shrink-0 rounded-lg border"
+											aria-label={$i18n.t('Expand')}
+											on:click={() => {
+												compactReadingHeader = false;
+												compactHeaderBusy = false;
+											}}
+										>
+											<ChevronDown className="size-4" strokeWidth="2" />
+										</button>
+									</Tooltip>
 								{/if}
 
 								<NoteMenu
 									bind:autoFormat
+									showPageLayout
 									showAutoFormat={note?.write_access ?? false}
 									onUploadFiles={note?.write_access ? uploadNoteFilesHandler : null}
 									folderId={note?.folder_id}
@@ -1472,128 +1612,324 @@ ${content}
 								>
 									<button
 										type="button"
-										class="p-1 bg-transparent hover:bg-base-0/5 transition rounded-lg"
+										class="flex size-8 items-center justify-center rounded-lg text-base-500 transition hover:bg-base-100 hover:text-base-800 dark:hover:bg-base-850 dark:hover:text-base-100"
 										aria-label={$i18n.t('Note Menu')}
 									>
 										<EllipsisHorizontal className="size-5" />
 									</button>
 								</NoteMenu>
+							</div>
+						</div>
 
-								{#if liveParticipants.length > 0}
-									<div class="ms-1 me-0.5">
-										<ChatParticipants
-											participants={liveParticipants}
-											onSelect={goToParticipant}
-											mode="presence"
-											avatarClass="size-5"
-										/>
-									</div>
-								{/if}
+						<div class="note-title-row flex min-w-0 items-start gap-1 px-0.5">
+							<textarea
+								class="reading-title note-title-input min-w-0 flex-1 resize-none overflow-hidden bg-transparent px-0 py-1 outline-hidden"
+								rows="1"
+								spellcheck="false"
+								bind:this={titleInputElement}
+								bind:value={note.title}
+								placeholder={titleGenerating ? $i18n.t('Generating...') : $i18n.t('Title')}
+								aria-label={$i18n.t('Title')}
+								readOnly={!editMode || !note?.write_access}
+								disabled={(note?.user_id !== $user?.id && $user?.role !== 'admin') ||
+									titleGenerating}
+								required
+								on:focus={() => {
+									if (!editMode && note?.write_access) {
+										void enterEditing();
+									} else {
+										titleInputFocused = true;
+									}
+								}}
+								on:input={() => {
+									resizeTitleInput();
+									if (editMode) changeDebounceHandler();
+								}}
+								on:keydown={(e) => {
+									if (e.key === 'Enter' && !e.isComposing) {
+										e.preventDefault();
+										titleInputElement?.blur();
+									}
+								}}
+								on:blur={(e) => {
+									// check if target is generate button
+									if (ignoreBlur) {
+										ignoreBlur = false;
+										return;
+									}
 
-								{#if note?.write_access}
-									{#if $user?.permissions?.sharing?.notes || $user?.role === 'admin'}
-										<div class="ml-1.5">
-											<AccessButton
-												on:click={() => {
-													savedAccessGrants = structuredClone(note.access_grants ?? []);
-													showAccessControlModal = true;
-												}}
-												disabled={note?.user_id !== $user?.id && $user?.role !== 'admin'}
-											/>
-										</div>
-									{/if}
+									if (
+										e.relatedTarget instanceof HTMLElement &&
+										e.relatedTarget.id === 'generate-title-button'
+									) {
+										return;
+									}
+
+									titleInputFocused = false;
+									if (editMode) changeDebounceHandler();
+									void tick().then(resizeTitleInput);
+								}}
+							></textarea>
+
+							{#if editMode && titleInputFocused && !titleGenerating}
+								<div class="flex shrink-0 items-center self-center">
+									<Tooltip content={$i18n.t('Generate')}>
+										<button
+											class="flex size-7 items-center justify-center self-center transition disabled:cursor-not-allowed dark:hover:text-base-0"
+											id="generate-title-button"
+											aria-label={$i18n.t('Generate')}
+											disabled={(note?.user_id !== $user?.id && $user?.role !== 'admin') ||
+												titleGenerating}
+											on:mouseenter={() => {
+												ignoreBlur = true;
+											}}
+											on:blur={() => {
+												titleInputFocused = false;
+												changeDebounceHandler();
+											}}
+											on:click={(e) => {
+												e.preventDefault();
+												e.stopImmediatePropagation();
+												e.stopPropagation();
+
+												generateTitleHandler();
+												titleInputFocused = false;
+											}}
+										>
+											<Sparkles strokeWidth="1.5" />
+										</button>
+									</Tooltip>
+								</div>
+							{/if}
+						</div>
+
+						<div class="note-meta-row flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 px-0.5 pb-1 text-xs text-base-500 dark:text-base-400">
+							<div class="min-w-0 max-w-48">
+								<button
+									class="flex max-w-full items-center gap-1 bg-transparent text-xs text-base-500 transition hover:text-base-900 dark:hover:text-base-100"
+									aria-expanded={showNoteTabs}
+									aria-controls="note-tabs-panel"
+									bind:this={pagesToggleElement}
+									on:click={() => {
+										showNoteTabs = !showNoteTabs;
+									}}
+									><span class="sr-only">{$i18n.t('Toggle pages')}</span><span class="truncate"
+										>{activePage?.id === 'main' && activePage.inherit_note_title !== false
+											? note.title || $i18n.t('Untitled')
+											: activePage?.title}</span
+									><ChevronDown className="size-3 shrink-0" /></button
+								>
+							</div>
+
+							<span class="shrink-0">
+								{#if dayjs(note.created_at / 1000000)
+									.locale($i18n.language)
+									.isSame(dayjs().locale($i18n.language), 'day')}
+									{dayjs(note.created_at / 1000000)
+										.locale($i18n.language)
+										.format($i18n.t('[Today at] h:mm A'))}
+								{:else if dayjs(note.created_at / 1000000)
+									.locale($i18n.language)
+									.isSame(dayjs().locale($i18n.language).subtract(1, 'day'), 'day')}
+									{dayjs(note.created_at / 1000000)
+										.locale($i18n.language)
+										.format($i18n.t('[Yesterday at] h:mm A'))}
+								{:else if dayjs(note.created_at / 1000000)
+									.locale($i18n.language)
+									.isSame(dayjs().locale($i18n.language).subtract(1, 'week'), 'week')}
+									{dayjs(note.created_at / 1000000)
+										.locale($i18n.language)
+										.format($i18n.t('[Last] dddd [at] h:mm A'))}
 								{:else}
-									<div class="shrink-0 text-xs text-base-500 px-2 py-1">
-										{$i18n.t('Read-Only Access')}
-									</div>
+									{dayjs(note.created_at / 1000000)
+										.locale($i18n.language)
+										.format($i18n.t('DD/MM/YYYY'))}
 								{/if}
-							</div>
-						</div>
-					</div>
+							</span>
 
-					<div class="  px-1.5">
-						<div
-							class=" flex w-full bg-transparent overflow-x-auto scrollbar-none"
-							on:wheel={(e) => {
-								if (e.deltaY !== 0) {
-									e.preventDefault();
-									e.currentTarget.scrollLeft += e.deltaY;
-								}
-							}}
-						>
-							<div
-								class="flex gap-0.5 items-center text-xs font-normal text-base-500 dark:text-base-500 w-full"
-							>
-								<div class="min-w-0 max-w-40 pl-2 pr-1">
-									<button
-										class="flex max-w-full items-center gap-1 bg-transparent text-xs text-base-500 hover:text-base-900 dark:hover:text-base-100 transition"
-										aria-expanded={showNoteTabs}
-										aria-controls="note-tabs-panel"
-										bind:this={pagesToggleElement}
-										on:click={() => {
-											showNoteTabs = !showNoteTabs;
-										}}
-										><span class="sr-only">{$i18n.t('Toggle pages')}</span><span class="truncate"
-											>{activePage?.id === 'main' && activePage.inherit_note_title !== false
-												? note.title || $i18n.t('Untitled')
-												: activePage?.title}</span
-										><ChevronDown className="size-3 shrink-0" /></button
-									>
-								</div>
-								<div class=" flex items-center gap-1 w-fit py-1 px-1.5 rounded-lg min-w-fit">
-									<!-- check for same date, yesterday, last week, and other -->
+							{#if editor}
+								<span class="shrink-0">
+									{$i18n.t('{{COUNT}} words', { COUNT: wordCount })} ·
+									{$i18n.t('{{COUNT}} characters', { COUNT: charCount })}
+								</span>
+							{/if}
 
-									{#if dayjs(note.created_at / 1000000)
-										.locale($i18n.language)
-										.isSame(dayjs().locale($i18n.language), 'day')}
-										<span
-											>{dayjs(note.created_at / 1000000)
-												.locale($i18n.language)
-												.format($i18n.t('[Today at] h:mm A'))}</span
-										>
-									{:else if dayjs(note.created_at / 1000000)
-										.locale($i18n.language)
-										.isSame(dayjs().locale($i18n.language).subtract(1, 'day'), 'day')}
-										<span
-											>{dayjs(note.created_at / 1000000)
-												.locale($i18n.language)
-												.format($i18n.t('[Yesterday at] h:mm A'))}</span
-										>
-									{:else if dayjs(note.created_at / 1000000)
-										.locale($i18n.language)
-										.isSame(dayjs().locale($i18n.language).subtract(1, 'week'), 'week')}
-										<span
-											>{dayjs(note.created_at / 1000000)
-												.locale($i18n.language)
-												.format($i18n.t('[Last] dddd [at] h:mm A'))}</span
-										>
-									{:else}
-										<span
-											>{dayjs(note.created_at / 1000000)
-												.locale($i18n.language)
-												.format($i18n.t('DD/MM/YYYY'))}</span
-										>
-									{/if}
-								</div>
-
+							{#if editMode && note?.write_access}
 								{#if editor}
-									<div class="flex items-center gap-1 px-1 min-w-fit">
-										<div>
-											{$i18n.t('{{COUNT}} words', {
-												COUNT: wordCount
-											})}
-										</div>
-										<div>
-											{$i18n.t('{{COUNT}} characters', {
-												COUNT: charCount
-											})}
-										</div>
+									<div class="flex shrink-0 items-center gap-0.5" dir="ltr">
+										<button
+											type="button"
+											class="flex size-7 items-center justify-center rounded-md transition hover:enabled:bg-base-1000/5 disabled:cursor-not-allowed disabled:text-base-400 dark:hover:enabled:bg-base-0/10 dark:hover:enabled:text-base-0"
+											aria-label={$i18n.t('Undo')}
+											on:click={() => {
+												editor.chain().focus().undo().run();
+											}}
+											disabled={!editor.can().undo()}
+										>
+											<ArrowUturnLeft className="size-4" />
+										</button>
+										<button
+											type="button"
+											class="flex size-7 items-center justify-center rounded-md transition hover:enabled:bg-base-1000/5 disabled:cursor-not-allowed disabled:text-base-400 dark:hover:enabled:bg-base-0/10 dark:hover:enabled:text-base-0"
+											aria-label={$i18n.t('Redo')}
+											on:click={() => {
+												editor.chain().focus().redo().run();
+											}}
+											disabled={!editor.can().redo()}
+										>
+											<ArrowUturnRight className="size-4" />
+										</button>
 									</div>
 								{/if}
-							</div>
-						</div>
-					</div>
+								<button
+									type="button"
+									class="note-save-button shrink-0 rounded-lg border px-2 py-0.5 text-xs transition disabled:opacity-55"
+									aria-label={$i18n.t('Save')}
+									disabled={saveState === 'saving' || saveState === 'saved'}
+									on:click={() => void saveHandler()}
+								>
+									{$i18n.t(
+										saveState === 'saving'
+											? 'Saving…'
+											: saveState === 'error'
+												? 'Save failed'
+												: saveState === 'dirty'
+													? 'Save'
+													: 'Saved'
+									)}
+								</button>
+							{/if}
 
+							{#if commentsEnabled}
+								<Dropdown
+									show={!!currentNoteComments}
+									align="end"
+									maxHeight="min(36rem, calc(100dvh - 6rem))"
+									contentClass="w-[min(24rem,calc(100vw-2rem))] h-[min(36rem,calc(100dvh-6rem))] rounded-3xl border border-base-100/50 dark:border-base-800/50 bg-base-0 dark:bg-base-900 shadow-lg overflow-hidden! z-50"
+									onOpenChange={(open) => {
+										if (!open) currentNoteComments = null;
+										else currentNoteComments ??= { resource_type: 'note', resource_id: note.id };
+									}}
+								>
+									<CommentButton
+										className="flex items-center justify-center p-1 bg-transparent hover:bg-base-0/5 transition rounded-lg"
+										onComment={(request) =>
+											(currentNoteComments = currentNoteComments ? null : request)}
+										resource={{ resource_type: 'note', resource_id: note.id }}
+									/>
+									<div slot="content" class="h-full">
+										{#if currentNoteComments}
+											{#key `${$user.id}:${note.id}:${currentNoteComments.comment_id ?? ''}`}
+												<CommentsPanel
+													bind:view={currentNoteComments}
+													onClose={() => (currentNoteComments = null)}
+												/>
+											{/key}
+										{/if}
+									</div>
+								</Dropdown>
+							{/if}
+
+							{#if note?.write_access}
+								<RecordMenu
+									onRecord={async () => {
+										displayMediaRecord = false;
+										const issue = microphoneAccessIssue();
+										if (issue) {
+											toast.error($i18n.t(microphoneErrorKey(issue)));
+											return;
+										}
+										try {
+											const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+											if (stream) {
+												recording = true;
+												stream.getTracks().forEach((track) => track.stop());
+											}
+										} catch (err) {
+											toast.error($i18n.t(microphoneErrorKey(microphoneErrorKind(err))));
+										}
+									}}
+									onCaptureAudio={async () => {
+										displayMediaRecord = true;
+
+										recording = true;
+									}}
+									onUpload={async () => {
+										const input = document.createElement('input');
+										input.type = 'file';
+										input.accept = 'audio/*';
+										input.multiple = false;
+										input.click();
+
+										input.onchange = async (e: Event) => {
+											const files = (e.target as HTMLInputElement | null)?.files;
+
+											if (files && files.length > 0) {
+												await inputFileHandler(files[0]);
+											}
+										};
+									}}
+								>
+									<Tooltip content={$i18n.t('Record')} placement="top">
+										<button
+											type="button"
+											class="flex size-7 items-center justify-center rounded-lg bg-transparent transition hover:bg-white/5"
+											aria-label={$i18n.t('Record')}
+										>
+											<Mic className="size-4" />
+										</button>
+									</Tooltip>
+								</RecordMenu>
+							{/if}
+
+							{#if liveParticipants.length > 0}
+								<div class="shrink-0">
+									<ChatParticipants
+										participants={liveParticipants}
+										onSelect={goToParticipant}
+										mode="presence"
+										avatarClass="size-5"
+									/>
+								</div>
+							{/if}
+
+							{#if note?.write_access}
+								<button
+									type="button"
+									class="note-meta-action shrink-0 rounded-lg px-1.5 py-0.5 text-xs transition hover:bg-base-100 dark:hover:bg-base-850"
+									on:click={note?.write_access ? openKnowledgeModal : null}
+								>
+									<span>{$i18n.t('Save to knowledge base')}</span>
+								</button>
+							{/if}
+							<button
+								type="button"
+								class="note-meta-action shrink-0 rounded-lg px-1.5 py-0.5 text-xs transition hover:bg-base-100 dark:hover:bg-base-850"
+								aria-label={$i18n.t('AI assistant: summarise or rewrite this note')}
+								title={$i18n.t('Summarise or rewrite this note with AI')}
+								bind:this={noteAssistantButtonElement}
+								on:click={openNoteChat}
+							>
+								<span>{$i18n.t('AI assistant')}</span>
+							</button>
+
+							{#if note?.write_access}
+								{#if $user?.permissions?.sharing?.notes || $user?.role === 'admin'}
+									<AccessButton
+										on:click={() => {
+											savedAccessGrants = structuredClone(note.access_grants ?? []);
+											showAccessControlModal = true;
+										}}
+										disabled={note?.user_id !== $user?.id && $user?.role !== 'admin'}
+									/>
+								{/if}
+							{:else}
+								<span class="shrink-0 rounded px-1 py-0.5 text-xs text-base-500">
+									{$i18n.t('Read-Only Access')}
+								</span>
+							{/if}
+						</div>
+					</header>
 					{#if previousPage}
 						<div
 							role="status"
@@ -1662,15 +1998,18 @@ ${content}
 						</NotePanel>
 						<div class="relative min-w-0 flex-1 h-full flex flex-col">
 							<div
-								class="min-w-0 flex-1 h-full overflow-auto px-3 pb-32 relative flex flex-col"
+								class="note-reading min-w-0 flex-1 h-full overflow-auto relative flex flex-col"
+								class:note-reading--assistant-open={noteChatExpanded}
 								id="note-content-container"
 								bind:this={noteContent}
 								role="tabpanel"
 								aria-label={activePage?.id === 'main' && activePage.inherit_note_title !== false
 									? note.title || $i18n.t('Untitled')
 									: activePage?.title}
+								on:scroll={handleNoteScroll}
 							>
 								<div
+									class="note-reading-column flex min-h-full w-full flex-1 flex-col"
 									use:commentSurface={{
 										resource_type: 'note',
 										resource_id: note.id,
@@ -1698,9 +2037,13 @@ ${content}
 											on:editor={(event) => {
 												editor = event.detail;
 												focusOpenedNote(event.detail);
+												requestAnimationFrame(() => {
+													readingKeeper.connect();
+													readingKeeper.refresh();
+												});
 											}}
 											id={`note-${note.id}-${renderedPage.id}`}
-											className="input-prose-sm ps-4 pe-0.5 pt-2 flex-1 min-h-[12rem]"
+											className="reading-prose input-prose-sm flex-1 min-h-[12rem] py-2"
 											json={true}
 											bind:value={renderedPage.content.json}
 											html={editorHtml}
@@ -1718,7 +2061,7 @@ ${content}
 											image={true}
 											attachments={true}
 											placeholder={$i18n.t('Write something...')}
-											editable={versionIdx === null && note?.write_access}
+											editable={versionIdx === null && note?.write_access && editMode}
 											onComment={selectionCommentsEnabled ? commentOnSelection : null}
 											onSelectionUpdate={({ editor }) => {
 												const { from, to } = editor.state.selection;
@@ -1738,6 +2081,23 @@ ${content}
 												renderedPage.content.json = content.json;
 												renderedPage.content.html = content.html;
 												renderedPage.content.md = content.md;
+												if (!editMode || !note?.write_access) {
+													// Read-only mounts may normalize Markdown; that is not a user edit.
+													if (note?.write_access && renderedPage.id in savedPageSnapshots) {
+														savedPageSnapshots[renderedPage.id] =
+															pageContentSnapshot(renderedPage);
+													}
+													saveState = 'saved';
+													return;
+												}
+												if (
+													savedPageSnapshots[renderedPage.id] !==
+													pageContentSnapshot(renderedPage)
+												) {
+													changeDebounceHandler();
+												} else {
+													saveState = hasUnsavedContent() ? 'dirty' : 'saved';
+												}
 											}}
 											fileHandler={true}
 											onFileDrop={(currentEditor, files, pos) =>
@@ -1757,22 +2117,6 @@ ${content}
 							</div>
 						</div>
 						{#if note}
-							<button
-								type="button"
-								class="pointer-events-auto absolute bottom-2 left-24 z-40 flex items-center gap-1.5 rounded-lg border border-base-200 bg-base-0/90 px-2 py-1 text-xs dark:border-base-800 dark:bg-base-900/90"
-								on:click={note?.write_access ? openKnowledgeModal : null}
-							>
-								<span>{$i18n.t('Save to knowledge base')}</span>
-							</button>
-							<button
-								type="button"
-								class="pointer-events-auto absolute bottom-2 left-2 z-40 flex items-center gap-1.5 rounded-lg border border-base-200 bg-base-0/90 px-2 py-1 text-xs dark:border-base-800 dark:bg-base-900/90"
-								aria-label={$i18n.t('AI assistant: summarise or rewrite this note')}
-								title={$i18n.t('Summarise or rewrite this note with AI')}
-								on:click={openNoteChat}
-							>
-								<span>{$i18n.t('AI assistant')}</span>
-							</button>
 							{#if recording}
 								<div class="pointer-events-auto absolute bottom-14 right-2 z-40 flex w-[min(24rem,calc(100%-1rem))] select-none">
 									<div class="flex-1 w-full">
@@ -1799,13 +2143,11 @@ ${content}
 									</div>
 								</div>
 							{/if}
-							<!-- The composer keeps its position; expanding only grows the conversation above it. -->
-							<!-- Collapsed, it floats over the page on the same fade as the folder composer. -->
-							<!-- It sits on the whole row, so the pages panel doesn't shift it. -->
+							<!-- The note assistant stays mounted but hidden until explicitly opened. -->
 							<div
-								class="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex flex-col {noteChatExpanded
-									? ''
-									: 'bg-linear-to-t from-base-0 from-40% to-transparent pt-8 dark:from-base-900'}"
+								class="note-assistant-dock pointer-events-none absolute inset-x-0 bottom-0 z-30 flex flex-col"
+								class:note-assistant-hidden={!noteChatExpanded}
+								aria-hidden={!noteChatExpanded}
 							>
 								{#if noteChatExpanded}
 									<!-- The fade stays at the composer's height, so text beside the open chat stays readable. -->
@@ -1816,31 +2158,8 @@ ${content}
 								<div class="relative flex justify-center">
 									<!-- Side padding lives on the column so the composer keeps its box in both states. -->
 									<div
-										class="pointer-events-auto flex w-full max-w-3xl flex-col rounded-t-3xl border border-b-0 {noteChatExpanded
-											? 'h-[min(60dvh,36rem)] border-base-100/40 bg-base-0 pt-1.5 dark:border-base-800/25 dark:bg-base-900'
-											: 'border-transparent'}"
+										class="pointer-events-auto flex h-[min(60dvh,36rem)] w-full max-w-3xl flex-col rounded-t-3xl border border-b-0 border-base-100/40 bg-base-0 pt-1.5 dark:border-base-800/25 dark:bg-base-900"
 									>
-										{#if !noteChatExpanded}
-											<button
-												type="button"
-												class="mb-0.5 ml-3 flex max-w-full items-center gap-1 self-start rounded-lg px-1.5 py-0.5 text-xs text-base-500 transition hover:text-base-800 dark:text-base-400 dark:hover:text-base-100"
-												aria-label={$i18n.t('Expand')}
-												aria-expanded="false"
-												bind:this={noteChatExpandButtonElement}
-												on:click={async () => {
-													noteChatExpanded = true;
-													await tick();
-													if (!$mobile && document.activeElement === document.body)
-														noteChatMessageInput?.focus({ preventScroll: true });
-												}}
-											>
-												<ChevronUp className="size-3 shrink-0" strokeWidth="2" />
-												<span class="truncate"
-													>{noteChats.find((chat) => chat.id === noteChatId)?.title ||
-														$i18n.t('Chat')}</span
-												>
-											</button>
-										{/if}
 										<div class="flex min-h-0 flex-1 flex-col">
 											{#if !noteChatLoading && (noteChatId || noteChatDraftKey)}
 												{#key note.id}
@@ -1858,10 +2177,12 @@ ${content}
 														onRecordedAudio={noteAudioHandler}
 														bind:messageInput={noteChatMessageInput}
 														onCollapseEmbedded={async () => {
+															const anchor = readingKeeper.capture();
 															noteChatExpanded = false;
 															await tick();
+															readingKeeper.restore(anchor);
 															if (document.activeElement === document.body)
-																noteChatExpandButtonElement?.focus();
+																focusNoteAssistantButton();
 														}}
 														onBeforeNoteSubmit={async () => {
 															noteChatExpanded = true;
@@ -1915,13 +2236,188 @@ ${content}
 {/if}
 
 <style>
+	.note-header {
+		display: flex;
+		flex-direction: column;
+		gap: 0.15rem;
+		padding-top: 0.2rem;
+	}
+	.note-header--compact {
+		gap: 0;
+		padding-top: 0.2rem;
+		padding-bottom: 0.1rem;
+	}
+	.note-header--compact .note-title-row,
+	.note-header--compact .note-meta-row {
+		display: none;
+	}
+	.note-header__assistant-compact {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 2rem;
+		min-width: 2rem;
+		padding: 0;
+	}
+	.note-header--edit-compact :global(.outline-control),
+	.note-header--edit-compact .note-header__fullscreen {
+		display: none;
+	}
+	.note-title-row {
+		padding-top: 0.15rem;
+	}
+	.note-title-input {
+		display: block;
+		width: 100%;
+		min-height: 2.75rem;
+		font-family: var(
+			--owui-reading-font-family,
+			ui-sans-serif
+		), system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+		font-size: clamp(1.45rem, 4.6vw, 2rem);
+		font-weight: 650;
+		line-height: 1.32;
+		letter-spacing: 0.01em;
+		color: var(--mist-ink, #172334) !important;
+		background-color: transparent !important;
+		border: 0 !important;
+		box-shadow: none !important;
+		border-radius: 0.35rem;
+		caret-color: var(--mist-accent, #2563eb);
+	}
+	.note-title-input:focus-visible {
+		outline: 2px solid color-mix(in srgb, var(--mist-accent, #2563eb) 45%, transparent);
+		outline-offset: 2px;
+	}
+	.note-title-input[readonly] {
+		cursor: text;
+	}
+	.note-title-input::placeholder {
+		color: var(--mist-muted, #526174);
+		font-weight: 500;
+	}
+	.note-mode-button {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-height: 2rem;
+		padding: 0 0.65rem;
+		border: 1px solid var(--mist-border, #cbd5e1);
+		border-radius: 0.6rem;
+		font-size: 0.78rem;
+		font-weight: 550;
+		color: var(--mist-ink, #172334);
+		background: transparent;
+		white-space: nowrap;
+		transition:
+			background-color 120ms ease,
+			border-color 120ms ease,
+			color 120ms ease;
+	}
+	.note-mode-button:hover {
+		background: color-mix(in srgb, var(--mist-accent, #2563eb) 9%, transparent);
+		border-color: color-mix(in srgb, var(--mist-accent, #2563eb) 35%, var(--mist-border, #cbd5e1));
+	}
+	.note-mode-button:focus-visible,
+	.note-header__action:focus-visible,
+	.note-meta-row button:focus-visible {
+		outline: 2px solid var(--mist-accent, #2563eb);
+		outline-offset: 2px;
+	}
+	.note-mode-button--primary {
+		border-color: color-mix(in srgb, var(--mist-accent, #2563eb) 55%, var(--mist-border, #cbd5e1));
+		background: color-mix(in srgb, var(--mist-accent, #2563eb) 12%, transparent);
+	}
+	.note-mode-button--active {
+		border-color: color-mix(in srgb, var(--mist-accent, #2563eb) 45%, var(--mist-border, #cbd5e1));
+	}
+	.note-header__action {
+		min-height: 2rem;
+		border-color: var(--mist-border, #cbd5e1);
+		color: var(--mist-ink, #172334);
+		white-space: nowrap;
+		transition:
+			background-color 120ms ease,
+			border-color 120ms ease;
+	}
+	.note-header__action:hover {
+		background: color-mix(in srgb, var(--mist-accent, #2563eb) 9%, transparent);
+		border-color: color-mix(in srgb, var(--mist-accent, #2563eb) 35%, var(--mist-border, #cbd5e1));
+	}
+	.note-header__action[aria-pressed='true'] {
+		border-color: color-mix(in srgb, var(--mist-accent, #2563eb) 45%, var(--mist-border, #cbd5e1));
+		background: color-mix(in srgb, var(--mist-accent, #2563eb) 11%, transparent);
+	}
+	.note-meta-row {
+		line-height: 1.6;
+		color: var(--mist-muted, #526174);
+	}
+	.note-meta-row button {
+		border-radius: 0.5rem;
+		transition:
+			background-color 120ms ease,
+			color 120ms ease;
+	}
+	.note-meta-action {
+		color: var(--mist-muted, #526174);
+		white-space: nowrap;
+	}
+	.note-meta-action:hover {
+		color: var(--mist-ink, #172334);
+		background: color-mix(in srgb, var(--mist-accent, #2563eb) 7%, transparent);
+	}
+	.note-save-button {
+		border-color: var(--mist-border, #cbd5e1);
+		color: var(--mist-ink, #172334);
+	}
+	@media (max-width: 640px) {
+		.note-mode-button,
+		.note-header__action,
+		.note-header__bar :global(button[aria-label]),
+		.note-meta-row button {
+			min-height: 2.25rem;
+		}
+		.note-header__bar :global(button[aria-label]) {
+			min-width: 2.25rem;
+		}
+		.note-title-input {
+			font-size: clamp(1.25rem, 5.8vw, 1.5rem);
+			padding-block: 0.3rem;
+		}
+		.note-header {
+			gap: 0.05rem;
+		}
+		.note-meta-row {
+			padding-bottom: 0.15rem;
+			gap: 0.15rem 0.45rem;
+		}
+		:global(.note-meta-row button) {
+			min-height: 2.25rem;
+		}
+		:global(.note-assistant-dock button[aria-label]) {
+			min-height: 36px !important;
+			min-width: 36px !important;
+		}
+	}
+	/* ProseMirror is rendered by RichTextInput, so target it through :global. */
+	:global(.note-reading .ProseMirror) {
+		padding-bottom: calc(7rem + env(safe-area-inset-bottom)) !important;
+	}
+	:global(.note-reading--assistant-open .ProseMirror) {
+		padding-bottom: calc(9rem + env(safe-area-inset-bottom)) !important;
+	}
+	.note-assistant-hidden {
+		display: none !important;
+	}
 	.note-expanded {
 		position: fixed;
 		inset: 0;
-		z-index: 100;
+		z-index: 999;
+		box-sizing: border-box;
 		height: 100dvh !important;
-		background: rgb(var(--mist-surface-rgb, 255 255 255) / var(--mist-reading-alpha, 0.5));
-		backdrop-filter: blur(var(--mist-reading-blur, 12px));
+		padding-top: env(safe-area-inset-top);
+		padding-bottom: env(safe-area-inset-bottom);
+		background-color: var(--owui-paper-bg, #f8f1e6) !important;
 		color: var(--mist-ink, #172334);
 	}
 </style>

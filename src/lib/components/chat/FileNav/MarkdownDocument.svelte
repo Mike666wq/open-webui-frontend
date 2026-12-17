@@ -40,8 +40,15 @@
 <script lang="ts">
 	import type { MachineTarget } from '$lib/apis/machines';
 	export let target: MachineTarget | null = null;
-	import { getAllContexts, mount, unmount, setContext, onDestroy } from 'svelte';
+	import { getAllContexts, getContext, mount, unmount, setContext, onDestroy, tick } from 'svelte';
 	import { writable } from 'svelte/store';
+	import { createReadingKeeper } from '$lib/reading/anchor';
+	import {
+		activeHeadingIndex,
+		loadReadingAnchor,
+		loadReadingPosition,
+		saveReadingPosition
+	} from '$lib/reading/position';
 	import DOMPurify from 'dompurify';
 	import { v4 as uuidv4 } from 'uuid';
 	import { downloadFileBlob } from '$lib/apis/machines';
@@ -57,6 +64,133 @@
 	export let chatId: string | null = null;
 	export let resourceVersion = 0;
 	export let onLocalLink: (path: string) => void = () => {};
+	/** Stable per-user/document key for remembering the reading position. */
+	export let readingKey = '';
+
+	const i18n = getContext<any>('i18n');
+	let scrollEl: HTMLDivElement;
+	let articleEl: HTMLElement;
+	let outline: { text: string; level: number; el: HTMLElement }[] = [];
+	let activeHeading = -1;
+	let outlineOpen = true;
+	let mobileOutlineOpen = false;
+	let mobileOutlineButton: HTMLButtonElement;
+	let scrollFrame = 0;
+	let positionTimer: ReturnType<typeof setTimeout> | null = null;
+	let collectTicket = 0;
+	let restoredKey = '';
+	let previousReadingKey = '';
+
+	const collectOutline = () => {
+		if (!articleEl) {
+			outline = [];
+			activeHeading = -1;
+			return;
+		}
+		const nodes = Array.from(
+			articleEl.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6')
+		);
+		nodes.forEach((node, index) => {
+			node.dataset.readingHeading = String(index);
+		});
+		outline = nodes.map((node, index) => ({
+			text: (node.textContent ?? '').replace(/\s+/g, ' ').trim() || `#${index + 1}`,
+			level: Number(node.tagName.slice(1)) || 1,
+			el: node
+		}));
+		if (!outline.length) activeHeading = -1;
+		else if (activeHeading < 0 || activeHeading >= outline.length) activeHeading = 0;
+		updateActiveHeading();
+	};
+
+	const updateActiveHeading = () => {
+		if (!scrollEl || !outline.length) {
+			activeHeading = -1;
+			return;
+		}
+		const containerTop = scrollEl.getBoundingClientRect().top;
+		const rows = outline.map((item) => {
+			const rect = item.el.getBoundingClientRect();
+			return { top: rect.top, bottom: rect.bottom };
+		});
+		const next = activeHeadingIndex(rows, containerTop);
+		if (next !== activeHeading) activeHeading = next;
+	};
+
+	const readingKeeper = createReadingKeeper({
+		getContainer: () => scrollEl,
+		getContent: () => articleEl,
+		getKey: () => readingKey,
+		onSettled: () => {
+			updateActiveHeading();
+			savePosition();
+		}
+	});
+
+	const restorePosition = () => {
+		if (!scrollEl || !readingKey || restoredKey === readingKey) return;
+		restoredKey = readingKey;
+		readingKeeper.connect();
+		readingKeeper.setKey(readingKey);
+		const stored = loadReadingPosition(window.localStorage, readingKey);
+		const anchor = loadReadingAnchor(window.localStorage, readingKey);
+		if (stored === null && !anchor) return;
+		readingKeeper.restore(anchor, stored);
+	};
+
+	const savePosition = () => {
+		if (!scrollEl || !readingKey || readingKeeper.isRestoring()) return;
+		const anchor = readingKeeper.lastAnchor();
+		saveReadingPosition(
+			window.localStorage,
+			readingKey,
+			scrollEl.scrollTop,
+			anchor ?? undefined
+		);
+	};
+
+	const scheduleCollect = () => {
+		const ticket = ++collectTicket;
+		void tick().then(() => {
+			if (ticket !== collectTicket) return;
+			readingKeeper.connect();
+			collectOutline();
+			restorePosition();
+		});
+	};
+
+	const handleScroll = () => {
+		if (scrollFrame) return;
+		scrollFrame = requestAnimationFrame(() => {
+			scrollFrame = 0;
+			updateActiveHeading();
+			if (readingKeeper.isRestoring()) return;
+			if (positionTimer) clearTimeout(positionTimer);
+			positionTimer = setTimeout(() => {
+				positionTimer = null;
+				savePosition();
+			}, 180);
+		});
+	};
+
+	const jumpToHeading = async (index: number) => {
+		const item = outline[index];
+		if (!item || !scrollEl) return;
+		readingKeeper.cancel();
+		const top =
+			item.el.getBoundingClientRect().top -
+			scrollEl.getBoundingClientRect().top +
+			scrollEl.scrollTop -
+			16;
+		scrollEl.scrollTo({ top: Math.max(0, top), behavior: 'auto' });
+		activeHeading = index;
+		mobileOutlineOpen = false;
+		await tick();
+		readingKeeper.capture();
+		if (mobileOutlineButton && window.matchMedia('(max-width: 899px)').matches) {
+			mobileOutlineButton.focus({ preventScroll: true });
+		}
+	};
 
 	let generation = 0;
 	let urls = new Map<string, Promise<string | null>>();
@@ -67,7 +201,10 @@
 		objectUrls = [];
 		urls.clear();
 	};
-	onDestroy(release);
+	onDestroy(() => {
+		release();
+		readingKeeper.destroy();
+	});
 	const resolveImage = (reference: string): Promise<string | null> => {
 		const file = resolveDocumentPath(path, reference);
 		if (!file || !target?.baseUrl) return Promise.resolve(null);
@@ -213,6 +350,16 @@
 		tokens = documentMarkdown.lexer(content);
 		parsedContent = content;
 	}
+	$: if (readingKey !== previousReadingKey) {
+		previousReadingKey = readingKey;
+		restoredKey = '';
+		readingKeeper.setKey(readingKey);
+	}
+	$: if (scrollEl && articleEl) readingKeeper.connect();
+	$: if (articleEl && parsedContent !== undefined) {
+		readingKey;
+		scheduleCollect();
+	}
 	const resolveHtmlImages = (node: HTMLElement) => {
 		let alive = true;
 		const update = () => {
@@ -249,13 +396,291 @@
 	};
 </script>
 
-{#key resourceVersion}
-	<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+<svelte:window
+	on:keydown={(event) => {
+		if (mobileOutlineOpen && event.key === 'Escape') {
+			event.preventDefault();
+			mobileOutlineOpen = false;
+			mobileOutlineButton?.focus({ preventScroll: true });
+		}
+	}}
+/>
+
+<div class="document-reader relative flex h-full min-h-0 w-full min-w-0">
+	{#if outline.length}
+		<div class="document-reader__mobile-head">
+			<button
+				bind:this={mobileOutlineButton}
+				type="button"
+				class="document-outline-trigger"
+				aria-label={$i18n.t('Document outline')}
+				aria-expanded={mobileOutlineOpen}
+				aria-controls="document-outline-mobile"
+				on:click={() => (mobileOutlineOpen = !mobileOutlineOpen)}
+			>
+				☷ <span>{$i18n.t('Contents')}</span>
+			</button>
+		</div>
+	{/if}
 	<div
-		use:resolveHtmlImages
-		on:click|capture={openLink}
-		class="document-markdown prose prose-sm dark:prose-invert min-w-0 max-w-none p-3"
+		bind:this={scrollEl}
+		class="document-reader__main relative min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain"
+		on:scroll={handleScroll}
 	>
-		<MarkdownTokens {id} {tokens} editCodeBlock={false} />
+		<article
+			bind:this={articleEl}
+			use:resolveHtmlImages
+			on:click|capture={openLink}
+			class="document-markdown reading-prose reading-column prose dark:prose-invert min-w-0 max-w-none"
+		>
+			{#key resourceVersion}
+				<MarkdownTokens {id} {tokens} editCodeBlock={false} />
+			{/key}
+		</article>
 	</div>
-{/key}
+
+	{#if outline.length}
+		<aside
+			class="document-outline shrink-0 border-s border-base-100 dark:border-base-800"
+			class:is-collapsed={!outlineOpen}
+			aria-label={$i18n.t('Document outline')}
+		>
+			{#if outlineOpen}
+				<div class="document-outline__inner">
+					<div class="document-outline__head">
+						<span>{$i18n.t('Contents')}</span>
+						<button
+							type="button"
+							class="document-outline__collapse"
+							aria-label={$i18n.t('Collapse outline')}
+							title={$i18n.t('Collapse outline')}
+							on:click={() => (outlineOpen = false)}
+						>
+							×
+						</button>
+					</div>
+					<nav class="document-outline__nav" aria-label={$i18n.t('Document outline')}>
+						{#each outline as item, index (index)}
+							<button
+								type="button"
+								class="document-outline__item"
+								class:active={activeHeading === index}
+								aria-current={activeHeading === index ? 'location' : undefined}
+								style:padding-inline-start={`${0.55 + (item.level - 1) * 0.65}rem`}
+								on:click={() => jumpToHeading(index)}
+							>
+								{item.text}
+							</button>
+						{/each}
+					</nav>
+				</div>
+			{:else}
+				<button
+					type="button"
+					class="document-outline__expand"
+					aria-label={$i18n.t('Expand outline')}
+					title={$i18n.t('Expand outline')}
+					on:click={() => (outlineOpen = true)}
+				>
+					☷
+				</button>
+			{/if}
+		</aside>
+	{/if}
+
+	{#if mobileOutlineOpen && outline.length}
+		<nav
+			id="document-outline-mobile"
+			class="document-outline-popover"
+			aria-label={$i18n.t('Document outline')}
+		>
+			<div class="document-outline__head">
+				<strong>{$i18n.t('Contents')}</strong>
+				<button
+					type="button"
+					class="document-outline__collapse"
+					aria-label={$i18n.t('Close')}
+					on:click={() => {
+						mobileOutlineOpen = false;
+						mobileOutlineButton?.focus({ preventScroll: true });
+					}}
+				>
+					×
+				</button>
+			</div>
+			{#each outline as item, index (index)}
+				<button
+					type="button"
+					class="document-outline__item"
+					class:active={activeHeading === index}
+					aria-current={activeHeading === index ? 'location' : undefined}
+					style:padding-inline-start={`${0.65 + (item.level - 1) * 0.7}rem`}
+					on:click={() => jumpToHeading(index)}
+				>
+					{item.text}
+				</button>
+			{/each}
+		</nav>
+	{/if}
+</div>
+
+<style>
+	.document-outline {
+		display: flex;
+		width: 13.5rem;
+		max-width: 40vw;
+		flex-direction: column;
+		color: var(--mist-muted, #526174);
+		background: color-mix(in srgb, rgb(var(--mist-surface-rgb, 246 249 253)) 36%, transparent);
+	}
+	.document-outline.is-collapsed {
+		width: 2.4rem;
+		align-items: center;
+		padding-top: 0.5rem;
+	}
+	.document-outline__inner {
+		display: flex;
+		flex-direction: column;
+		min-height: 0;
+		height: 100%;
+	}
+	.document-outline__head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		min-height: 2.25rem;
+		padding: 0.35rem 0.5rem 0.35rem 0.8rem;
+		font-size: 0.75rem;
+		font-weight: 600;
+		color: var(--mist-ink, #172334);
+	}
+	.document-outline__collapse,
+	.document-outline__expand,
+	.document-outline-trigger {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-width: 2rem;
+		min-height: 2rem;
+		border: 1px solid var(--mist-border, #cbd5e1);
+		border-radius: 0.55rem;
+		background: transparent;
+		color: inherit;
+		transition:
+			background-color 120ms ease,
+			border-color 120ms ease,
+			color 120ms ease;
+	}
+	.document-outline__collapse:hover,
+	.document-outline__expand:hover,
+	.document-outline-trigger:hover {
+		background: color-mix(in srgb, var(--mist-accent, #2563eb) 9%, transparent);
+		border-color: color-mix(in srgb, var(--mist-accent, #2563eb) 35%, var(--mist-border, #cbd5e1));
+		color: var(--mist-ink, #172334);
+	}
+	.document-outline__collapse:focus-visible,
+	.document-outline__expand:focus-visible,
+	.document-outline-trigger:focus-visible,
+	.document-outline__item:focus-visible {
+		outline: 2px solid var(--mist-accent, #2563eb);
+		outline-offset: 2px;
+	}
+	.document-outline__expand {
+		border-color: transparent;
+		font-size: 1rem;
+	}
+	.document-outline__nav {
+		display: flex;
+		flex-direction: column;
+		gap: 0.1rem;
+		min-height: 0;
+		flex: 1;
+		overflow-y: auto;
+		padding: 0.25rem 0.45rem 1rem;
+	}
+	.document-outline__item {
+		display: block;
+		width: 100%;
+		padding-block: 0.45rem;
+		padding-inline-end: 0.55rem;
+		border-inline-start: 2px solid transparent;
+		border-radius: 0 0.45rem 0.45rem 0;
+		font-size: 0.78rem;
+		line-height: 1.5;
+		text-align: start;
+		color: var(--mist-muted, #526174);
+		overflow-wrap: anywhere;
+		transition:
+			background-color 120ms ease,
+			color 120ms ease;
+	}
+	.document-outline__item:hover {
+		background: color-mix(in srgb, var(--mist-accent, #2563eb) 8%, transparent);
+		color: var(--mist-ink, #172334);
+	}
+	.document-outline__item.active {
+		border-inline-start-color: var(--mist-accent, #2563eb);
+		background: color-mix(in srgb, var(--mist-accent, #2563eb) 10%, transparent);
+		color: var(--mist-ink, #172334);
+		font-weight: 600;
+	}
+	.document-reader__mobile-head {
+		display: none;
+	}
+	.document-outline-trigger {
+		gap: 0.35rem;
+		padding-inline: 0.65rem;
+		font-size: 0.8rem;
+		color: var(--mist-ink, #172334);
+		border-color: color-mix(in srgb, var(--mist-border, #cbd5e1) 82%, transparent);
+		background: color-mix(in srgb, rgb(var(--mist-surface-rgb, 246 249 253)) 82%, transparent);
+		box-shadow: 0 1px 2px color-mix(in srgb, var(--mist-shadow, #000) 55%, transparent);
+	}
+	.document-outline-popover {
+		position: absolute;
+		top: 0.35rem;
+		right: 0.75rem;
+		z-index: 40;
+		display: flex;
+		flex-direction: column;
+		width: min(19rem, calc(100% - 1.5rem));
+		max-height: min(62dvh, 28rem);
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		padding: 0.35rem;
+		border: 1px solid var(--mist-border, #cbd5e1);
+		border-radius: 0.85rem;
+		background: rgb(var(--mist-surface-rgb, 255 255 255) / 0.97);
+		box-shadow: 0 12px 34px color-mix(in srgb, var(--mist-shadow, #000) 90%, transparent);
+		backdrop-filter: blur(var(--mist-reading-blur, 18px));
+		-webkit-backdrop-filter: blur(var(--mist-reading-blur, 18px));
+		color: var(--mist-ink, #172334);
+	}
+	@media (max-width: 640px) {
+		.document-reader .document-outline-trigger {
+			min-height: 2.25rem;
+			min-width: 2.25rem;
+		}
+		.document-outline-popover .document-outline__item {
+			min-height: 2.25rem;
+		}
+	}
+	.document-markdown {
+		padding-bottom: calc(7rem + env(safe-area-inset-bottom));
+	}
+	@media (max-width: 899px) {
+		.document-outline {
+			display: none;
+		}
+		.document-reader {
+			flex-direction: column;
+		}
+		.document-reader__mobile-head {
+			display: flex;
+			flex-shrink: 0;
+			justify-content: flex-end;
+			padding: 0.35rem 0.75rem 0;
+		}
+	}
+</style>

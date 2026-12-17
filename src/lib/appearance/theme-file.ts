@@ -214,23 +214,35 @@ const validateLayout = (value: unknown): AppearanceLayout => {
 	};
 };
 
-const validateReading = (value: unknown): AppearanceReading => {
+const validateReading = (value: unknown, legacy = false): AppearanceReading => {
 	const reading = requireRecord(value, 'theme.reading');
 	return {
-		fontSize: requireNumber(reading.fontSize, 14, 19, 'reading.fontSize'),
-		lineHeight: requireNumber(reading.lineHeight, 1.45, 1.9, 'reading.lineHeight'),
+		fontSize: requireNumber(reading.fontSize, 14, 24, 'reading.fontSize'),
+		lineHeight: requireNumber(reading.lineHeight, 1.45, 2.2, 'reading.lineHeight'),
 		paragraphSpacing: requireNumber(
 			reading.paragraphSpacing,
 			0.5,
-			1.2,
+			1.6,
 			'reading.paragraphSpacing'
 		),
+		pageWidth:
+			legacy && reading.pageWidth === undefined
+				? 700
+				: requireNumber(reading.pageWidth, 560, 960, 'reading.pageWidth'),
+		fontFamily:
+			legacy && reading.fontFamily === undefined
+				? 'default'
+				: requireEnum(
+						reading.fontFamily,
+						['default', 'serif', 'sans', 'mono'] as const,
+						'reading.fontFamily'
+					),
 		codeTone: requireEnum(
 			reading.codeTone,
 			['auto', 'glass', 'solid'] as const,
 			'reading.codeTone'
 		),
-		codeFontSize: requireNumber(reading.codeFontSize, 12, 16, 'reading.codeFontSize'),
+		codeFontSize: requireNumber(reading.codeFontSize, 12, 18, 'reading.codeFontSize'),
 		codeWrap: requireBoolean(reading.codeWrap, 'reading.codeWrap')
 	};
 };
@@ -266,8 +278,11 @@ export function parseThemeFile(text: string, current: AppearanceSettings): Appea
 	if (root.format !== THEME_FILE_FORMAT) {
 		throw new ThemeFileError('This is not an Open WebUI Mist Glass theme file');
 	}
-	if (root.version !== APPEARANCE_SCHEMA_VERSION) {
-		throw new ThemeFileError(`Only theme version ${APPEARANCE_SCHEMA_VERSION} is supported`);
+	const legacyVersion = root.version === 6;
+	if (root.version !== APPEARANCE_SCHEMA_VERSION && !legacyVersion) {
+		throw new ThemeFileError(
+			`Only theme versions 6 and ${APPEARANCE_SCHEMA_VERSION} are supported`
+		);
 	}
 
 	const theme = requireRecord(root.theme, 'theme');
@@ -296,7 +311,7 @@ export function parseThemeFile(text: string, current: AppearanceSettings): Appea
 		glass: importGlass,
 		components: validateComponents(theme.components),
 		layout: validateLayout(theme.layout),
-		reading: validateReading(theme.reading),
+		reading: validateReading(theme.reading, legacyVersion),
 		motion: requireEnum(theme.motion, ['off', 'gentle', 'fluid'] as const, 'theme.motion')
 	};
 

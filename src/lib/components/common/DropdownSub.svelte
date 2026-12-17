@@ -14,6 +14,9 @@
 	/** Side offset from the trigger in px (visual gap, bridged by invisible padding) */
 	export let sideOffset = 8;
 
+	/** Close this submenu after one of its buttons is activated. */
+	export let closeOnSelect = false;
+
 	let open = false;
 	let triggerEl: HTMLElement | null = null;
 	let contentEl: HTMLElement | null = null;
@@ -226,6 +229,11 @@
 		tabindex="-1"
 		on:mouseleave={handleContentMouseLeave}
 		on:keydown={handleContentKeydown}
+		on:click={(event) => {
+			if (!closeOnSelect) return;
+			const target = event.target;
+			if (target instanceof Element && target.closest('button')) open = false;
+		}}
 	>
 		<!-- Inner content: visual styles and transition -->
 		<div transition:flyAndScale>

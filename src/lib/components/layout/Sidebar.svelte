@@ -82,6 +82,7 @@
 	import { createNewNote, getPinnedNoteList, toggleNotePinnedStatusById } from '$lib/apis/notes';
 	import { updateUserSettings } from '$lib/apis/users';
 	import { createNoteHandler } from '$lib/components/notes/utils';
+	import { supportsChatArchive } from '$lib/utils/slim';
 	import { WEBUI_API_BASE_URL, WEBUI_BASE_URL } from '$lib/constants';
 
 	import InboxButton from './InboxButton.svelte';
@@ -273,7 +274,9 @@ import Tooltip from '../common/Tooltip.svelte';
 			key: 'status',
 			choices: [
 				{ value: 'active', label: $i18n.t('Active') },
-				{ value: 'archived', label: $i18n.t('Archived') },
+				...(supportsChatArchive($config)
+					? [{ value: 'archived', label: $i18n.t('Archived') }]
+					: []),
 				{ value: 'all', label: $i18n.t('All') }
 			]
 		},
@@ -1465,7 +1468,7 @@ import Tooltip from '../common/Tooltip.svelte';
 							onAdd={async () => {
 								const note = await createNoteHandler('New Note');
 								if (note) {
-									if (!openSidebarPage(`/notes/${note.id}`, note.title)) goto(`/notes/${note.id}`);
+									if (!openSidebarPage(`/notes/${note.id}?edit=1`, note.title)) goto(`/notes/${note.id}?edit=1`);
 								}
 							}}
 							onAddLabel={$i18n.t('New Note')}

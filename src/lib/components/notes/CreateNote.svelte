@@ -19,7 +19,7 @@
 		const res = await createNoteHandler(title, content);
 
 		if (res) {
-			goto(`/notes/${res.id}`, { replaceState: true });
+			goto(`/notes/${res.id}?edit=1`, { replaceState: true });
 		} else {
 			showConfirm = true;
 		}

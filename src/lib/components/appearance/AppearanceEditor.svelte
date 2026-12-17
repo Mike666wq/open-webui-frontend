@@ -1432,7 +1432,7 @@
 			copy('正文字号', 'Body size'),
 			draft.reading.fontSize,
 			14,
-			19,
+			24,
 			1,
 			'px',
 			(value) => setReading('fontSize', value)
@@ -1441,7 +1441,7 @@
 			copy('正文行距', 'Line height'),
 			draft.reading.lineHeight,
 			1.45,
-			1.9,
+			2.2,
 			0.05,
 			'',
 			(value) => setReading('lineHeight', value)
@@ -1450,10 +1450,30 @@
 			copy('段落间距', 'Paragraph gap'),
 			draft.reading.paragraphSpacing,
 			0.5,
-			1.2,
+			1.6,
 			0.1,
 			'em',
 			(value) => setReading('paragraphSpacing', value)
+		)}
+		{@render rangeRow(
+			copy('阅读页宽', 'Reading width'),
+			draft.reading.pageWidth,
+			560,
+			960,
+			20,
+			'px',
+			(value) => setReading('pageWidth', value)
+		)}
+		{@render selectRow(
+			copy('正文字体', 'Reading font'),
+			draft.reading.fontFamily,
+			[
+				{ value: 'default', label: copy('系统默认', 'Default') },
+				{ value: 'serif', label: copy('衬线', 'Serif') },
+				{ value: 'sans', label: copy('无衬线', 'Sans') },
+				{ value: 'mono', label: copy('等宽', 'Mono') }
+			],
+			(value) => setReading('fontFamily', value as AppearanceSettings['reading']['fontFamily'])
 		)}
 		{@render selectRow(
 			copy('代码块背景', 'Code block surface'),
@@ -1469,7 +1489,7 @@
 			copy('代码字号', 'Code size'),
 			draft.reading.codeFontSize,
 			12,
-			16,
+			18,
 			1,
 			'px',
 			(value) => setReading('codeFontSize', value)

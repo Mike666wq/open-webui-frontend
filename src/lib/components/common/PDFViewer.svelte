@@ -811,7 +811,7 @@
 		class={singlePage ? 'overflow-hidden h-full overscroll-contain' : 'overflow-y-auto h-full'}
 		bind:this={outerContainer}
 		role="application"
-		aria-label={`${itemLabel} viewer`}
+		aria-label={$i18n.t('Page preview')}
 		tabindex="0"
 		on:scroll={handleScroll}
 		on:wheel|nonpassive={handleWheel}
@@ -837,7 +837,7 @@
 					class="shrink-0 min-w-7 h-7 inline-flex items-center justify-center p-1.5 rounded-md hover:bg-base-100 dark:hover:bg-base-800 transition text-base-500 dark:text-base-400 disabled:opacity-30"
 					disabled={selectedPage === 1}
 					on:click={() => selectPage(selectedPage - 1)}
-					aria-label={`Previous ${itemLabel.toLowerCase()}`}
+					aria-label={$i18n.t('Previous page')}
 				>
 					<svg
 						xmlns="http://www.w3.org/2000/svg"
@@ -861,7 +861,7 @@
 					class="shrink-0 min-w-7 h-7 inline-flex items-center justify-center p-1.5 rounded-md hover:bg-base-100 dark:hover:bg-base-800 transition text-base-500 dark:text-base-400 disabled:opacity-30"
 					disabled={selectedPage === pageCount}
 					on:click={() => selectPage(selectedPage + 1)}
-					aria-label={`Next ${itemLabel.toLowerCase()}`}
+					aria-label={$i18n.t('Next page')}
 				>
 					<svg
 						xmlns="http://www.w3.org/2000/svg"

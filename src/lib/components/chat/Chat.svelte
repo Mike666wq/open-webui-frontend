@@ -168,6 +168,7 @@
 	import { getTools } from '$lib/apis/tools';
 	import { getSkills } from '$lib/apis/skills';
 	import { loadChatCollection } from '$lib/components/chat/chatCollectionDefaults';
+	import { isSlimBackend } from '$lib/utils/slim';
 	import { uploadFile } from '$lib/apis/files';
 	import { createOpenAITextStream } from '$lib/apis/streaming';
 	import { getFunctions } from '$lib/apis/functions';
@@ -1496,12 +1497,19 @@
 		settingDefaults = new Promise<void>((resolve) => (resolveDefaults = resolve));
 
 		try {
-			// A minimal backend omits tools/functions/skills; treat a failed load as empty so
-			// chat setup still finishes instead of throwing before loading is cleared.
-			if (!$tools) tools.set((await loadChatCollection(getTools, localStorage.token)) ?? []);
-			if (!$functions)
-				functions.set((await loadChatCollection(getFunctions, localStorage.token)) ?? []);
-			if (!$skills) skills.set((await loadChatCollection(getSkills, localStorage.token)) ?? []);
+			// A minimal backend advertises features.slim and omits tools/functions/skills;
+			// skip those guaranteed 404 routes. Full backends still attempt every load and
+			// treat an unexpected failure as empty so chat setup still finishes.
+			if (isSlimBackend($config)) {
+				if (!$tools) tools.set([]);
+				if (!$functions) functions.set([]);
+				if (!$skills) skills.set([]);
+			} else {
+				if (!$tools) tools.set((await loadChatCollection(getTools, localStorage.token)) ?? []);
+				if (!$functions)
+					functions.set((await loadChatCollection(getFunctions, localStorage.token)) ?? []);
+				if (!$skills) skills.set((await loadChatCollection(getSkills, localStorage.token)) ?? []);
+			}
 			if ($tools === null || $functions === null || $skills === null) return;
 			if (
 				signal.aborted ||
