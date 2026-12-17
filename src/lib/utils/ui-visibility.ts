@@ -1,3 +1,5 @@
+import { supportsChatArchive } from './slim';
+
 // Stable control IDs describe user actions or preferences, not component locations.
 export const CONTROL_LABELS = {
 	'model_editor.capabilities.vision': 'settings.admin.models.capabilities.vision.label',
@@ -107,7 +109,7 @@ export type ControlId = keyof typeof CONTROL_LABELS;
 export type Visibility = Partial<Record<ControlId, boolean>>;
 export type VisibilityContext = {
 	user?: { role?: string } | null;
-	config?: { ui?: { visibility?: Visibility }; features?: { slim?: boolean } } | null;
+	config?: { ui?: { visibility?: Visibility }; features?: { minimal?: boolean; slim?: boolean } } | null;
 };
 
 export const CONTROL_GROUPS = [
@@ -120,6 +122,6 @@ export const CONTROL_GROUPS = [
 ] as const;
 
 export const isControlVisible = (id: ControlId, { user, config }: VisibilityContext) => {
-	if (id === 'chat.archive' && config?.features?.slim === true) return false;
+	if (id === 'chat.archive' && !supportsChatArchive(config)) return false;
 	return user?.role === 'admin' || config?.ui?.visibility?.[id] !== false;
 };

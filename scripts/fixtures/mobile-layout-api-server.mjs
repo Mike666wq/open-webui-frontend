@@ -1175,9 +1175,20 @@ const server = createServer(async (request, response) => {
 			const chunks = [];
 			for await (const chunk of request) chunks.push(chunk);
 			const payload = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+			if (payload.data?.pages || payload.data?.files || payload.page_generation != null || payload.data?.pages_revision != null) {
+				return send(response, 400, { detail: 'Use page operations' });
+			}
+			if (payload.data?.content) {
+				const page = readingWriteNote.data.pages.find((item) => item.id === payload.page_id);
+				if (!page || payload.page_revision !== page.revision) {
+					return send(response, 409, { detail: 'Page changed' });
+				}
+				page.content = payload.data.content;
+				page.revision++;
+				page.generation++;
+			}
 			event('reading-note-saved', payload);
 			if (payload.title) readingWriteNote.title = payload.title;
-			if (payload.data?.pages) readingWriteNote.data.pages = payload.data.pages;
 			send(response, 200, readingWriteNote);
 			return;
 		}

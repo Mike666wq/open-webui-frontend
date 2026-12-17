@@ -592,12 +592,27 @@ for (const width of [768, 1366]) {
 	});
 	await scrollToText(page, reader, '利用频域卷积定理可以分析调制与滤波', 48);
 	const before = await snapshot(page, reader);
-	await page.locator('[data-testid="page-chrome-controls"] .chrome-trigger').click();
-	await page.waitForTimeout(150);
-	await page
-		.locator('[data-testid="page-chrome-controls"] .chrome-menu button')
-		.filter({ hasText: '收起侧边导航' })
-		.click();
+	assert.equal(
+		await page.evaluate(() => {
+			const dock = document.querySelector('[data-testid="page-chrome-controls"]');
+			return dock ? getComputedStyle(dock).display : 'missing';
+		}),
+		'none',
+		`focus-mode-${width}: floating dock must not cover the reader`
+	);
+	const openLayoutMenu = async () => {
+		await page.locator('.file-reader button[aria-label="文件操作"]').click();
+		await page.waitForTimeout(200);
+		await page.locator('[role="menu"] button').filter({ hasText: '页面布局' }).first().click();
+		await page.waitForTimeout(200);
+	};
+	const clickLayoutItem = async (text) => {
+		const item = page.locator('[role="menu"] button').filter({ hasText: text }).first();
+		if (!(await item.isVisible().catch(() => false))) await openLayoutMenu();
+		await page.locator('[role="menu"] button').filter({ hasText: text }).first().click();
+	};
+	await openLayoutMenu();
+	await clickLayoutItem('收起侧边导航');
 	await page.waitForTimeout(650);
 	const afterNav = await verifySameCharacter(page, reader, before);
 	assert.ok(
@@ -606,17 +621,11 @@ for (const width of [768, 1366]) {
 		`focus-mode-${width}: layout did not change`
 	);
 	assertPreserved(`focus-mode-nav-${width}`, before, afterNav, 70);
-	await page
-		.locator('[data-testid="page-chrome-controls"] .chrome-menu button')
-		.filter({ hasText: '收起顶部栏' })
-		.click();
+	await clickLayoutItem('收起顶部栏');
 	await page.waitForTimeout(650);
 	const afterBar = await verifySameCharacter(page, reader, before);
 	assertPreserved(`focus-mode-topbar-${width}`, before, afterBar, 70);
-	await page
-		.locator('[data-testid="page-chrome-controls"] .chrome-menu button')
-		.filter({ hasText: '恢复页面布局' })
-		.click();
+	await clickLayoutItem('恢复页面布局');
 	await page.waitForTimeout(650);
 	const restored = await verifySameCharacter(page, reader, before);
 	assertPreserved(`focus-mode-restore-${width}`, before, restored, 70);

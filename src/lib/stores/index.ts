@@ -482,6 +482,7 @@ type Config = {
 		enable_recording_documents: boolean;
 		enable_provider_connections: boolean;
 		enable_direct_connections: boolean;
+		minimal?: boolean;
 		slim?: boolean;
 		auth: boolean;
 		auth_trusted_header: boolean;

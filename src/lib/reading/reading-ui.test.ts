@@ -27,7 +27,11 @@ describe('notes reading experience', () => {
 	});
 
 	it('persists page content and keeps undo, save state, permissions, recording and assistant', () => {
-		expect(editor).toContain('payload.data = {');
+		expect(editor).toContain('page_revision: revision');
+		expect(editor).toContain('page_id: pageId');
+		expect(editor).toContain('ack?.revision !== revision + 1');
+		expect(editor).toContain('local.revision = ack.revision');
+		expect(editor).toContain('await savingPage');
 		expect(editor).toContain('savedPageSnapshots[page.id] !== pageContentSnapshot(page)');
 		expect(editor).toContain("aria-label={$i18n.t('Undo')}");
 		expect(editor).toContain("aria-label={$i18n.t('Redo')}");
@@ -185,8 +189,31 @@ describe('fullscreen and focus reflow keep the visible text anchor', () => {
 		expect(layer).toContain("notifyReadingLayer(node, 'after')");
 		expect(layer).toContain('inerted');
 		const chrome = read('lib/components/layout/PageChromeControls.svelte');
-		expect(chrome).toContain('prepareReadingLayerChange');
-		expect(chrome).toContain('completeReadingLayerChange');
+		expect(chrome).toContain('initPageChrome');
+		const store = read('lib/utils/page-chrome.ts');
+		expect(store).toContain('prepareReadingLayerChange');
+		expect(store).toContain('completeReadingLayerChange');
+	});
+	it('keeps reading page-layout controls in the existing top menus instead of over the text', () => {
+		const chrome = read('lib/components/layout/PageChromeControls.svelte');
+		expect(chrome).toContain(':global(html:has(.note-root, .file-reader)) .chrome-dock');
+		const noteMenu = read('lib/components/notes/Notes/NoteMenu.svelte');
+		expect(noteMenu).toContain('showPageLayout');
+		expect(noteMenu).toContain('togglePageTopbar');
+		expect(noteMenu).toContain('togglePageNavigation');
+		const editor = read('lib/components/notes/NoteEditor.svelte');
+		expect(editor).toContain('showPageLayout');
+		const viewer = read('lib/components/workspace/Knowledge/KnowledgeBase/FileViewer.svelte');
+		expect(viewer).toContain('togglePageTopbar');
+		expect(viewer).toContain('restorePageChrome');
+	});
+	it('gives the note code copy button its own header row instead of overlapping code', () => {
+		const input = read('lib/components/common/RichTextInput.svelte');
+		expect(input).toContain("header.className = 'note-code-header'");
+		expect(input).toContain('dom.append(header, pre)');
+		expect(input).not.toContain('absolute end-2 top-2');
+		const css = read('lib/styles/mist-reading.css');
+		expect(css).toContain('.note-code-header');
 	});
 	it('captures before the fullscreen class change and restores in both note and knowledge readers', () => {
 		const editor = read('lib/components/notes/NoteEditor.svelte');

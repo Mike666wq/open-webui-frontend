@@ -358,7 +358,7 @@ export const createNoteChatById = async (token: string, id: string) => {
 export const updateNoteById = async (
 	token: string,
 	id: string,
-	note: Omit<NoteItem, 'access_grants'> & { page_id?: string }
+	note: Partial<Omit<NoteItem, 'access_grants'>> & { page_id?: string; page_revision?: number }
 ) => {
 	let error = null;
 

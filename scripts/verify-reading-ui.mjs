@@ -358,11 +358,14 @@ try {
 		await page.waitForTimeout(800);
 		const provenance = await (await fetch(`${origin}/__fixture_provenance`)).json();
 		const saved = [...provenance.events].reverse().find((event) => event.kind === 'reading-note-saved');
-		assert.equal(saved?.title, '阅读编辑保存验收标题');
-		assert.ok(
-			saved?.data?.pages?.[0]?.content?.md?.includes('新增保存内容'),
-			'saved page content includes edit'
-		);
+		assert.equal(saved?.page_id, 'page-main');
+		assert.ok(Number.isInteger(saved.page_revision));
+		assert.equal(saved.data.pages, undefined);
+		assert.ok(saved.data.content.md.includes('新增保存内容'));
+		const fetched = await (await fetch(`${origin}/api/v1/notes/reading-write-note`)).json();
+		assert.equal(fetched.title, '阅读编辑保存验收标题');
+		assert.equal(fetched.data.pages[0].revision, saved.page_revision + 1);
+		assert.ok(fetched.data.pages[0].content.md.includes('新增保存内容'));
 		await page.locator('#note-editor button').filter({ hasText: /^完成编辑$/ }).click();
 		await page.waitForTimeout(250);
 		assert.equal(await toolbarEditable(), 'false');

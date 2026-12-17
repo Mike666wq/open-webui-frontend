@@ -252,6 +252,28 @@ html.dark .reading-prose *::selection {
 	tab-size: 2;
 	font-variant-ligatures: none;
 }
+.note-code-block {
+	border: 1px solid var(--owui-paper-border, rgb(85 65 40 / 0.16));
+	border-radius: 0.75rem;
+	background-color: var(--owui-code-bg, #f3ede3);
+	overflow: hidden;
+}
+.note-code-header {
+	display: flex;
+	justify-content: flex-end;
+	align-items: center;
+	gap: 0.25rem;
+	min-height: 1.85rem;
+	padding: 0.15rem 0.45rem;
+	background-color: var(--owui-code-header-bg, #eae1d2);
+	border-bottom: 1px solid var(--owui-paper-border, rgb(85 65 40 / 0.16));
+}
+.reading-prose .note-code-block pre,
+.reading-prose .note-code-block .hljs {
+	margin: 0 !important;
+	border: 0 !important;
+	border-radius: 0 !important;
+}
 .reading-prose .document-code-block {
 	border-color: var(--owui-paper-border, rgb(85 65 40 / 0.16)) !important;
 	background-color: var(--owui-code-bg, #f3ede3) !important;

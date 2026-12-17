@@ -1,56 +1,23 @@
 <script lang="ts">
 	import { onMount, getContext } from 'svelte';
-	import { showSidebar } from '$lib/stores';
 	import {
-		completeReadingLayerChange,
-		prepareReadingLayerChange
-	} from '$lib/reading/anchor';
+		initPageChrome,
+		pageChromeState,
+		restorePageChrome,
+		setPageChromeReposition,
+		togglePageNavigation,
+		togglePageTopbar,
+		detachPageChrome
+	} from '$lib/utils/page-chrome';
 	const i18n = getContext<any>('i18n');
 	let open = false;
-	let topHidden = false;
-	let sideHidden = false;
-	let ready = false;
-	let previousSidebar = false;
 	let dock: HTMLDivElement;
 	let dockBottom = 'calc(4rem + env(safe-area-inset-bottom))';
 	let reposition = () => {};
-	function apply() {
-		document.documentElement.toggleAttribute('data-topbar-hidden', topHidden);
-		document.documentElement.toggleAttribute('data-sidebar-hidden', sideHidden);
-		reposition();
-		if (ready)
-			localStorage.setItem(
-				'owui:page-chrome',
-				JSON.stringify({ topHidden, sideHidden, previousSidebar })
-			);
-	}
-	function toggleSidebar() {
-		sideHidden = !sideHidden;
-		if (sideHidden) {
-			previousSidebar = $showSidebar;
-			showSidebar.set(false);
-		} else showSidebar.set(previousSidebar);
-	}
-	function changeLayout(mutate: () => void) {
-		prepareReadingLayerChange();
-		mutate();
-		apply();
-		completeReadingLayerChange();
-	}
 	onMount(() => {
 		// Keep the layout control above mobile page-tab drawers (portaled to body).
 		if (dock && dock.parentElement !== document.body) document.body.append(dock);
-		previousSidebar = $showSidebar;
-		try {
-			const saved = JSON.parse(localStorage.getItem('owui:page-chrome') || '{}');
-			topHidden = saved.topHidden === true;
-			sideHidden = saved.sideHidden === true;
-			if (sideHidden && typeof saved.previousSidebar === 'boolean')
-				previousSidebar = saved.previousSidebar;
-		} catch {}
-		if (sideHidden) showSidebar.set(false);
-		ready = true;
-		apply();
+		initPageChrome();
 		let frame = 0;
 		let composer: HTMLElement | null = null;
 		const resize = new ResizeObserver(schedule);
@@ -85,6 +52,7 @@
 			if (!frame) frame = requestAnimationFrame(measure);
 		}
 		reposition = schedule;
+		setPageChromeReposition(schedule);
 		const changes = new MutationObserver(schedule);
 		const content = document.querySelector('.owui-app-shell') ?? document.body;
 		changes.observe(content, { childList: true, subtree: true });
@@ -98,8 +66,7 @@
 			if (frame) cancelAnimationFrame(frame);
 			window.removeEventListener('resize', schedule);
 			window.visualViewport?.removeEventListener('resize', schedule);
-			document.documentElement.removeAttribute('data-topbar-hidden');
-			document.documentElement.removeAttribute('data-sidebar-hidden');
+			detachPageChrome();
 		};
 	});
 </script>
@@ -113,21 +80,18 @@
 	{#if open}<div class="chrome-menu" role="group" aria-label={$i18n.t('Page layout')}>
 			<strong>{$i18n.t('Page layout')}</strong>
 			<button
-				aria-pressed={topHidden}
-				on:click={() =>
-					changeLayout(() => {
-						topHidden = !topHidden;
-					})}>{$i18n.t(topHidden ? 'Show page toolbar' : 'Hide page toolbar')}</button
+				aria-pressed={$pageChromeState.topHidden}
+				on:click={togglePageTopbar}
+				>{$i18n.t($pageChromeState.topHidden ? 'Show page toolbar' : 'Hide page toolbar')}</button
 			>
-			<button aria-pressed={sideHidden} on:click={() => changeLayout(toggleSidebar)}
-				>{$i18n.t(sideHidden ? 'Show navigation' : 'Hide navigation')}</button
+			<button
+				aria-pressed={$pageChromeState.sideHidden}
+				on:click={togglePageNavigation}
+				>{$i18n.t($pageChromeState.sideHidden ? 'Show navigation' : 'Hide navigation')}</button
 			>
 			<button
 				on:click={() => {
-					changeLayout(() => {
-						topHidden = false;
-						if (sideHidden) toggleSidebar();
-					});
+					restorePageChrome();
 					open = false;
 				}}>{$i18n.t('Restore page layout')}</button
 			>
@@ -149,7 +113,8 @@
 		pointer-events: auto;
 	}
 	:global(html:has(.note-expanded, .reader-expanded)) .chrome-dock,
-	:global(html:has(.note-assistant-dock:not(.note-assistant-hidden))) .chrome-dock {
+	:global(html:has(.note-assistant-dock:not(.note-assistant-hidden))) .chrome-dock,
+	:global(html:has(.note-root, .file-reader)) .chrome-dock {
 		display: none !important;
 	}
 	.chrome-trigger,

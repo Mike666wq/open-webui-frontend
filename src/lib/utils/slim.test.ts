@@ -11,7 +11,13 @@ const read = (path: string) => readFileSync(join(lib, path), 'utf8');
 const readSrc = (path: string) => readFileSync(join(src, path), 'utf8');
 
 describe('minimal backend capability detection', () => {
-	it('only treats an explicit slim feature flag as minimal', () => {
+	it('uses the router flag independently of the Docker dependency profile', () => {
+		expect(isSlimBackend({ features: { minimal: true, slim: false } })).toBe(true);
+		expect(supportsChatArchive({ features: { minimal: true, slim: false } })).toBe(false);
+		expect(isSlimBackend({ features: { minimal: false, slim: true } })).toBe(false);
+	});
+
+	it('retains compatibility with servers that only advertise slim', () => {
 		expect(isSlimBackend({ features: { slim: true } })).toBe(true);
 		expect(isSlimBackend({ features: { slim: false } })).toBe(false);
 		expect(isSlimBackend({ features: {} })).toBe(false);

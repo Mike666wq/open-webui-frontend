@@ -807,7 +807,59 @@ for (const [kind, reader] of [
 					pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
 					containerOverflow: container.scrollWidth - container.clientWidth,
 					codePre: style(container.querySelector('.document-code-block pre') || container.querySelector('pre')),
-					codeBlock: style(container.querySelector('.document-code-block'))
+					codeBlock: style(container.querySelector('.document-code-block')),
+					codeGeometry: (() => {
+						const block =
+							container.querySelector('.note-code-block') ||
+							container.querySelector('.document-code-block');
+						const pre = block?.querySelector('pre');
+						const header = block?.querySelector('.note-code-header, :scope > .sticky');
+						const copy = [...(block?.querySelectorAll('button') || [])].find((b) =>
+							['复制', 'Copy'].includes(b.textContent.trim())
+						);
+						if (!block || !pre) return null;
+						const rect = (el) => (el ? el.getBoundingClientRect().toJSON() : null);
+						const preRect = pre.getBoundingClientRect();
+						const copyRect = copy?.getBoundingClientRect();
+						const lineRects = () => {
+							const range = document.createRange();
+							range.selectNodeContents(pre);
+							return [...range.getClientRects()].filter((r) => r.width > 0);
+						};
+						pre.scrollLeft = 0;
+						const firstLines = lineRects();
+						const first = firstLines.length
+							? Math.min(...firstLines.map((r) => r.left))
+							: null;
+						pre.scrollLeft = pre.scrollWidth;
+						const lastLines = lineRects();
+						const last = lastLines.length
+							? Math.max(...lastLines.map((r) => r.right))
+							: null;
+						const lastReadable = last !== null && last <= preRect.right + 1 && last >= preRect.left;
+						pre.scrollLeft = 0;
+						return {
+							block: rect(block),
+							header: rect(header),
+							pre: rect(pre),
+							copy: copyRect ? copyRect.toJSON() : null,
+							headerAbovePre: header
+								? header.getBoundingClientRect().bottom <= preRect.top + 0.5
+								: null,
+							copyClearsPre:
+								copyRect === undefined || copyRect === null
+									? null
+									: copyRect.bottom <= preRect.top + 0.5 ||
+										copyRect.top >= preRect.bottom - 0.5 ||
+										copyRect.right <= preRect.left ||
+										copyRect.left >= preRect.right,
+							scrollWidth: pre.scrollWidth,
+							clientWidth: pre.clientWidth,
+							firstReadable: first !== null && first >= preRect.left - 1 && first < preRect.right,
+							lastReadable,
+							overflowsLocally: pre.scrollWidth > pre.clientWidth
+						};
+					})()
 				};
 			},
 			{ containerSelector: reader.container, kind }
@@ -830,6 +882,15 @@ for (const [kind, reader] of [
 		if (kind === 'kb') {
 			assert.equal(table.codeBlock.background, 'rgb(243, 237, 227)');
 			assert.equal(table.codePre.background, 'rgb(243, 237, 227)');
+		}
+		const code = table.codeGeometry;
+		assert.ok(code, `${kind}-${width}: code block geometry missing`);
+		assert.equal(code.headerAbovePre, true, `${kind}-${width}: code header overlaps the first code line`);
+		assert.equal(code.copyClearsPre, true, `${kind}-${width}: copy button covers code text`);
+		assert.equal(code.firstReadable, true, `${kind}-${width}: first code column not readable`);
+		assert.equal(code.lastReadable, true, `${kind}-${width}: last code column not readable after scrolling`);
+		if (width <= 390) {
+			assert.equal(code.overflowsLocally, true, `${kind}-${width}: long code should scroll inside its block`);
 		}
 		await shot(page, `${kind}-table-code-${width}`);
 		await context.close();
@@ -888,7 +949,17 @@ for (const theme of ['light', 'dark']) {
 	results.checks.push(`${theme} solid warm paper unified across note/KB/fullscreen`);
 }
 
-// Mobile touch targets and layout dock reachability.
+// Mobile touch targets and reading page-layout entry inside existing top menus.
+const openTopLayoutMenu = async (page, kind) => {
+	if (kind === 'note') {
+		await page.locator('#note-editor button[aria-label="笔记菜单"]').click();
+	} else {
+		await page.locator('.file-reader button[aria-label="文件操作"]').click();
+	}
+	await page.waitForTimeout(250);
+	await page.locator('[role="menu"] button').filter({ hasText: '页面布局' }).first().click();
+	await page.waitForTimeout(250);
+};
 for (const kind of ['note', 'kb']) {
 	for (const width of [320, 390]) {
 		const context = await newContext({ width, height: 844, mobile: true });
@@ -918,7 +989,8 @@ for (const kind of ['note', 'kb']) {
 				outlineButtons: outline ? pick(outline.closest('.document-reader, .note-header, .note-editor') || document, '.document-outline-trigger, .outline-control > button') : [],
 				dockButtons: dock ? pick(dock, 'button') : [],
 				dockParent: dock?.parentElement?.tagName,
-				dockDisplay: dock ? getComputedStyle(dock).display : 'missing'
+				dockDisplay: dock ? getComputedStyle(dock).display : 'missing',
+				dockRect: dock ? dock.getBoundingClientRect().toJSON() : null
 			};
 		}, kind);
 		results.measurements[`touch-${kind}-${width}`] = sizes;
@@ -926,36 +998,37 @@ for (const kind of ['note', 'kb']) {
 			header: sizes.headerButtons,
 			meta: sizes.metaButtons,
 			toolbar: sizes.toolbarButtons,
-			outline: sizes.outlineButtons,
-			dock: sizes.dockButtons
+			outline: sizes.outlineButtons
 		})) {
 			for (const button of list) {
 				assert.ok(button.h >= 35.5, `${kind}-${width}: ${group} ${button.label} height ${button.h}`);
 			}
 		}
 		assert.equal(sizes.dockParent, 'BODY', `${kind}-${width}: dock should live on body`);
-		const trigger = page.locator('[data-testid="page-chrome-controls"] .chrome-trigger');
-		assert.equal(await trigger.isVisible(), true, `${kind}-${width}: layout trigger hidden`);
-		await trigger.click();
-		await page.waitForTimeout(200);
-		assert.equal(await page.locator('.chrome-menu').isVisible(), true, `${kind}-${width}: layout menu not open`);
+		assert.equal(sizes.dockDisplay, 'none', `${kind}-${width}: floating layout dock must not cover reading text`);
+		assert.equal(sizes.dockRect.width, 0, `${kind}-${width}: hidden floating dock has width`);
+		await openTopLayoutMenu(page, kind);
 		const menuButtons = await page.evaluate(() =>
-			[...document.querySelectorAll('.chrome-menu button')].map((b) => ({
-				text: b.textContent.trim(),
-				h: +b.getBoundingClientRect().height.toFixed(1),
-				inViewport: (() => {
-					const r = b.getBoundingClientRect();
-					return r.top >= 0 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight;
-				})()
-			}))
+			[...document.querySelectorAll('[role="menu"] button')]
+				.filter((b) => ['收起顶部栏', '展开顶部栏', '收起侧边导航', '展开侧边导航', '恢复页面布局'].includes(b.textContent.trim()))
+				.map((b) => ({
+					text: b.textContent.trim(),
+					h: +b.getBoundingClientRect().height.toFixed(1),
+					inViewport: (() => {
+						const r = b.getBoundingClientRect();
+						return r.top >= 0 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight;
+					})()
+				}))
 		);
 		results.measurements[`layoutMenu-${kind}-${width}`] = menuButtons;
+		assert.equal(menuButtons.length, 3, `${kind}-${width}: layout submenu items missing`);
 		for (const button of menuButtons) {
-			assert.ok(button.h >= 39.5, `${kind}-${width}: layout menu button ${button.text} ${button.h}px`);
+			assert.ok(button.h >= 35.5, `${kind}-${width}: layout menu button ${button.text} ${button.h}px`);
 			assert.equal(button.inViewport, true, `${kind}-${width}: menu button outside viewport`);
 		}
+		await shot(page, `${kind}-layout-menu-${width}`);
 		const beforeHide = await snapshot(page, kind === 'note' ? '#note-content-container' : '.document-reader__main', kind === 'note' ? '.ProseMirror' : 'article');
-		await page.locator('.chrome-menu button').filter({ hasText: '收起侧边导航' }).click();
+		await page.locator('[role="menu"] button').filter({ hasText: '收起侧边导航' }).first().click();
 		await page.waitForTimeout(500);
 		assert.equal(await page.evaluate(() => document.documentElement.hasAttribute('data-sidebar-hidden')), true);
 		const afterHide = await verifySnapshot(
@@ -966,13 +1039,14 @@ for (const kind of ['note', 'kb']) {
 		);
 		assert.equal(afterHide.visible, true, `${kind}-${width}: layout hide lost reading line`);
 		assert.ok(Math.abs(afterHide.delta) <= 70, `${kind}-${width}: layout reflow moved line ${afterHide.delta}`);
-		await page.locator('.chrome-menu button').filter({ hasText: '恢复页面布局' }).click();
+		const restore = page.locator('[role="menu"] button').filter({ hasText: '恢复页面布局' });
+		if (!(await restore.first().isVisible().catch(() => false))) await openTopLayoutMenu(page, kind);
+		await page.locator('[role="menu"] button').filter({ hasText: '恢复页面布局' }).first().click();
 		await page.waitForTimeout(450);
 		assert.equal(await page.evaluate(() => document.documentElement.hasAttribute('data-sidebar-hidden')), false);
-		await shot(page, `${kind}-layout-menu-${width}`);
 		await context.close();
 	}
-	results.checks.push(`${kind} touch targets and reachable layout menu`);
+	results.checks.push(`${kind} touch targets and reachable top-menu layout controls`);
 }
 
 // 4. Exact-position anchor retention and formula/duplicate safeguards.

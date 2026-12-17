@@ -1,8 +1,10 @@
-export type SlimCapabilityConfig = { features?: { slim?: boolean } } | null | undefined;
+export type SlimCapabilityConfig =
+	| { features?: { minimal?: boolean; slim?: boolean } }
+	| null
+	| undefined;
 
-/** The minimal backend advertises `features.slim: true`; fuller deployments omit or false it. */
+/** Minimal images omit optional routers. Older servers only advertised slim. */
 export const isSlimBackend = (config: SlimCapabilityConfig): boolean =>
-	config?.features?.slim === true;
+	(config?.features?.minimal ?? config?.features?.slim) === true;
 
-/** Archive routes are not part of the minimal deploy; leave full deployments unchanged. */
 export const supportsChatArchive = (config: SlimCapabilityConfig): boolean => !isSlimBackend(config);

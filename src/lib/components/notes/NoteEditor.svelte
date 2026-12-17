@@ -48,7 +48,7 @@
 
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 
-	import { marked } from 'marked';
+	import { markdownToHtml } from '$lib/utils/tiptap-markdown';
 	import { toast } from 'svelte-sonner';
 	import { equalEditorJSON } from '$lib/utils/editorJson';
 
@@ -251,7 +251,7 @@
 		// normalize Markdown on mount, which must not turn into a save (or block
 		// navigation when the backend rejects an unchanged note).
 		if (!editMode) return;
-		if (debounceTimeout || titleInputFocused || hasUnsavedContent()) {
+		if (savingPage || debounceTimeout || titleInputFocused || note.title !== savedTitle || hasUnsavedContent()) {
 			if (debounceTimeout) clearTimeout(debounceTimeout);
 			debounceTimeout = null;
 			await saveHandler(true);
@@ -337,6 +337,8 @@
 		note.data.pages = incoming.map((remote) => {
 			savedCommentHashes[remote.id] = contentHash(noteCommentText(remote.content));
 			const local = previous.find((p) => p.id === remote.id);
+			if (local && editMode && remote.id === activePageId &&
+				(savingPage || savedPageSnapshots[local.id] !== pageContentSnapshot(local))) return local;
 			if (local && local.generation > remote.generation)
 				return {
 					...local,
@@ -355,6 +357,7 @@
 				if (remote.id === activePageId && note.write_access)
 					return { ...remote, content: local.content, versions: local.versions };
 			}
+			savedPageSnapshots[remote.id] = pageContentSnapshot(remote);
 			return remote;
 		});
 		note.data.pages_revision = revision;
@@ -579,7 +582,7 @@
 	// Computed HTML for editor: fall back to markdown if HTML is missing
 	$: editorHtml =
 		activePage?.content?.html ||
-		(activePage?.content?.md ? marked.parse(activePage.content.md) : '');
+		(activePage?.content?.md ? markdownToHtml(activePage.content.md) : '');
 
 	const init = async () => {
 		const generation = ++loadGeneration;
@@ -596,6 +599,7 @@
 			if (note?.id && note.id !== res.id) $socket?.emit('note:leave', { note_id: note.id });
 			previousPage = null;
 			note = res;
+			savedTitle = note.title;
 			compactReadingHeader = false;
 			compactHeaderBusy = false;
 			savedCommentHashes = Object.fromEntries(
@@ -665,44 +669,57 @@
 		showKnowledgeModal = true;
 	};
 
-	const saveHandler = async (propagateError = false) => {
-		if (!note) return;
-		if (!note.write_access) return;
-		if (debounceTimeout) {
-			clearTimeout(debounceTimeout);
-			debounceTimeout = null;
-		}
-		const pages = note.data.pages;
-		const dirtyPages = pages.filter(
-			(page: any) => savedPageSnapshots[page.id] !== pageContentSnapshot(page)
-		);
-		const payload: any = {
-			title: canonicalNoteTitle(note?.title === '' ? $i18n.t('Untitled') : note.title)
-		};
-		if (dirtyPages.length) {
-			// Persist the page snapshot with the title; without collaboration the
-			// editor has no other route to the server. Only dirty pages are sent
-			// back, so unchanged remote pages stay untouched.
-			payload.data = {
-				pages: pages.map((page: any) =>
-					dirtyPages.some((dirty: any) => dirty.id === page.id)
-						? {
-								...page,
-								content: { ...page.content }
-							}
-						: page
-				)
+	let savingPage: Promise<void> | null = null;
+	let savedTitle = '';
+	const persistEdits = async () => {
+		const target = note;
+		const noteId = id;
+		const pageId = activePageId;
+		while (note === target && id === noteId && editMode && note?.write_access) {
+			const page = note.data.pages.find((item: NotePage) => item.id === pageId);
+			if (!page) throw new Error($i18n.t('This page no longer exists'));
+			const title = canonicalNoteTitle(note.title || $i18n.t('Untitled'));
+			const snapshot = pageContentSnapshot(page);
+			const changed = snapshot !== savedPageSnapshots[pageId];
+			if (!changed && title === savedTitle) break;
+			const revision = page.revision ?? 0;
+			const payload = {
+				...(title !== savedTitle ? { title } : {}),
+				...(changed ? {
+					page_id: pageId,
+					page_revision: revision,
+					data: { content: { ...page.content } }
+				} : {})
 			};
-		}
-		saveState = 'saving';
-		try {
-			const res = await updateNoteById(localStorage.token, id, payload);
+			saveState = 'saving';
+			const res = await updateNoteById(localStorage.token, noteId, payload);
 			if (!res) throw new Error($i18n.t('Save failed'));
-			const snapshots = { ...savedPageSnapshots };
-			for (const page of dirtyPages) snapshots[page.id] = pageContentSnapshot(page);
-			savedPageSnapshots = snapshots;
+			if (note !== target || noteId !== id) return;
+			if (changed) {
+				const ack = res.data?.pages?.find((item: NotePage) => item.id === pageId);
+				const local = note.data.pages.find((item: NotePage) => item.id === pageId);
+				if (!local || ack?.revision !== revision + 1 || ack.content?.md !== snapshot)
+					throw new Error($i18n.t('Save failed'));
+				// Keep any edits typed during the request and send them against the new revision.
+				local.revision = ack.revision;
+				local.generation = ack.generation;
+				savedPageSnapshots = { ...savedPageSnapshots, [pageId]: snapshot };
+			}
+			if (payload.title !== undefined) savedTitle = title;
+		}
+		if (note === target) {
 			saveState = hasUnsavedContent() ? 'dirty' : 'saved';
-			pinnedNotes.set(await getPinnedNoteList(localStorage.token).catch(() => []));
+			void getPinnedNoteList(localStorage.token).then((items) => pinnedNotes.set(items)).catch(() => {});
+		}
+	};
+
+	const saveHandler = async (propagateError = false) => {
+		if (!note?.write_access || !editMode) return;
+		if (debounceTimeout) clearTimeout(debounceTimeout);
+		debounceTimeout = null;
+		try {
+			savingPage ??= persistEdits().finally(() => { savingPage = null; });
+			await savingPage;
 		} catch (e) {
 			saveState = 'error';
 			toast.error(describeApiError(e));
@@ -1298,7 +1315,7 @@ ${content}
 				note.data.pages = note.data.pages.map((p) => (p.id === remote.id ? remote : p));
 				if (remote.id === activePageId && !note.write_access)
 					editor?.commands.setContent(
-						remote.content.json || remote.content.html || marked.parse(remote.content.md)
+						remote.content.json || remote.content.html || markdownToHtml(remote.content.md)
 					);
 			}
 			return;
@@ -1308,7 +1325,10 @@ ${content}
 			if (!note.write_access) savedPageSnapshots = rememberPageSnapshots(note.data.pages);
 		}
 		if (_note.access_grants) note.access_grants = _note.access_grants;
-		if (_note.title && !titleInputFocused && !debounceTimeout) note.title = _note.title;
+		if (_note.title && !titleInputFocused && !debounceTimeout && !savingPage && note.title === savedTitle) {
+			note.title = _note.title;
+			savedTitle = _note.title;
+		}
 
 		if (_note.updated_at) note.updated_at = _note.updated_at;
 	};
@@ -1548,6 +1568,7 @@ ${content}
 
 								<NoteMenu
 									bind:autoFormat
+									showPageLayout
 									showAutoFormat={note?.write_access ?? false}
 									onUploadFiles={note?.write_access ? uploadNoteFilesHandler : null}
 									folderId={note?.folder_id}
