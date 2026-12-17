@@ -122,14 +122,14 @@
 				className="w-full flex justify-start mb-0.5"
 				placement="top"
 			>
-				<div class="flex items-center gap-1.5 text-base-500 text-xs mt-1 w-fit">
+				<div class="owui-home-notice flex items-center gap-1.5 text-base-500 text-xs mt-1 w-fit">
 					<EyeSlash strokeWidth="2" className="size-3.5" />{$i18n.t('Temporary Chat')}
 				</div>
 			</Tooltip>
 		{/if}
 
 		<div
-			class=" mt-2 mb-4 text-3xl text-base-800 dark:text-base-100 text-left flex items-center gap-4"
+			class="owui-home-hero mt-2 mb-4 text-3xl text-base-800 dark:text-base-100 text-left flex items-center gap-4"
 		>
 			<div>
 				<h2 class="line-clamp-1" class:capitalize={!showGreeting} in:fade={{ duration: 200 }}>
@@ -179,7 +179,10 @@
 		</div>
 
 		<!-- Held at the height of either list, so the centred block doesn't jump when it arrives. -->
-		<div class=" w-full min-h-[10.5rem]" in:fade={{ duration: 200, delay: 300 }}>
+		<div
+			class="owui-home-suggestions w-full min-h-[10.5rem]"
+			in:fade={{ duration: 200, delay: 300 }}
+		>
 			{#if showRecentChats}
 				<div in:fade={{ duration: 150 }}>
 					<RecentChats chats={$recentChats} showIdentifier={!selectedSuggestionPrompts?.length} />

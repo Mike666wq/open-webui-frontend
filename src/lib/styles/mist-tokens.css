@@ -28,6 +28,24 @@
 	--mist-reading-floor: 0;
 	--mist-wallpaper-luminance: 0.5;
 	--mist-effective-surface-rgb: 246 249 253;
+	--owui-shell-surface-rgb: 246 249 253;
+	--owui-shell-canvas-rgb: 220 232 243;
+	--owui-shell-ink: #0b1118;
+	--owui-shell-muted: #4d5d6e;
+	--owui-shell-link: #1d4ed8;
+	--owui-shell-link-hover: #1e3a8a;
+	--owui-shell-border: rgb(11 17 24 / 0.24);
+	--owui-shell-border-strong: rgb(11 17 24 / 0.4);
+	--owui-shell-highlight: rgb(255 255 255 / 0.5);
+	--owui-shell-shadow: rgb(0 0 0 / 0.12);
+	--owui-shell-selection-bg: #c1cce7;
+	--owui-shell-selection-ink: #0b1118;
+	--owui-shell-backing-alpha: 0.8;
+	--owui-shell-navigation-alpha: 0.5;
+	--owui-shell-composer-alpha: 0.5;
+	--owui-shell-overlay-alpha: 0.5;
+	--owui-shell-reading-alpha: 0.5;
+	--owui-shell-home-alpha: 0.5;
 
 	/*
 	 * Fluid text steps. Follow the user's --app-text-scale preference
@@ -66,8 +84,9 @@
 	--owui-reading-line-height: 1.85;
 	--owui-reading-paragraph-gap: 1em;
 	--owui-reading-page-width: 700px;
-	--owui-reading-font-family: var(--app-font-family, ui-sans-serif), system-ui, -apple-system,
-		'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
+	--owui-reading-font-family:
+		var(--app-font-family, ui-sans-serif), system-ui, -apple-system, 'Segoe UI', 'PingFang SC',
+		'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
 	--owui-code-font-size: 14px;
 	--owui-code-white-space: pre;
 	--owui-code-word-break: normal;
