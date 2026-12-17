@@ -142,8 +142,7 @@
 			(key) => $i18n.t(key)
 		);
 
-	onMount(() => {
-	});
+	onMount(() => {});
 
 	// True when viewing a shared folder the current user doesn't own AND lacks write access
 	$: folderReadOnly =
@@ -221,7 +220,7 @@
 			className="w-full flex justify-center mb-0.5"
 			placement="top"
 		>
-			<div class="flex items-center gap-1.5 text-base-500 text-xs my-1 w-fit">
+			<div class="owui-home-notice flex items-center gap-1.5 text-base-500 text-xs my-1 w-fit">
 				<EyeSlash strokeWidth="2" className="size-3.5" />{$i18n.t('Temporary Chat')}
 			</div>
 		</Tooltip>
@@ -259,7 +258,7 @@
 		</div>
 	{:else}
 		<div
-			class="w-full shrink-0 text-3xl text-base-800 dark:text-base-100 text-center flex items-center gap-4"
+			class="owui-home-hero w-full shrink-0 text-3xl text-base-800 dark:text-base-100 text-center flex items-center gap-4"
 		>
 			<div class="w-full flex flex-col justify-center items-center">
 				{#if showGreeting}
@@ -374,7 +373,7 @@
 		</div>
 
 		<div
-			class="relative text-base font-normal mx-auto @md:max-w-3xl py-3 w-full {atSelectedModel
+			class="owui-home-composer relative text-base font-normal mx-auto @md:max-w-3xl py-3 w-full {atSelectedModel
 				? 'mt-2'
 				: ''}"
 		>
@@ -388,7 +387,10 @@
 			</div>
 		</div>
 
-		<div class="mx-auto max-w-2xl mt-3" in:fade={{ duration: 200, delay: 200 }}>
+		<div
+			class="owui-home-suggestions mx-auto max-w-2xl mt-3"
+			in:fade={{ duration: 200, delay: 200 }}
+		>
 			<!-- Held at the height of either list, so the centred composer doesn't jump when it arrives. -->
 			<div class="mx-5 min-h-[10.5rem]">
 				{#if !$temporary}

@@ -1,4 +1,9 @@
-import { readerColorTokens, themeColorTokens } from './color';
+import {
+	readerColorTokens,
+	shellColorTokens,
+	SHELL_BACKING_ALPHA,
+	themeColorTokens
+} from './color';
 import { resolveAppearanceTheme } from './presets';
 import type {
 	AppearanceSettings,
@@ -21,9 +26,10 @@ let lastApply: (() => void) | null = null;
  * settings change.
  */
 export function setWallpaperLuminance(luminance: number | null) {
-	const next = typeof luminance === 'number' && Number.isFinite(luminance)
-		? Math.min(1, Math.max(0, luminance))
-		: null;
+	const next =
+		typeof luminance === 'number' && Number.isFinite(luminance)
+			? Math.min(1, Math.max(0, luminance))
+			: null;
 	if (next === wallpaperLuminance) return;
 	wallpaperLuminance = next;
 	lastApply?.();
@@ -38,10 +44,8 @@ const READING_FONT_STACKS: Record<ReadingFont, string> = {
 		'var(--app-font-family, ui-sans-serif), system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif',
 	serif:
 		'"Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, "Times New Roman", serif',
-	sans:
-		'"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", system-ui, -apple-system, "Segoe UI", sans-serif',
-	mono:
-		'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "PingFang SC", "Microsoft YaHei", monospace'
+	sans: '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", system-ui, -apple-system, "Segoe UI", sans-serif',
+	mono: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "PingFang SC", "Microsoft YaHei", monospace'
 };
 
 function overrideNumber(
@@ -71,8 +75,7 @@ export function applyAppearanceCss(
 		typeof window !== 'undefined' &&
 		typeof window.matchMedia === 'function' &&
 		window.matchMedia('(prefers-color-scheme: dark)').matches;
-	const resolvedTheme =
-		forcedTheme ?? resolveAppearanceTheme(settings.theme, prefersDark);
+	const resolvedTheme = forcedTheme ?? resolveAppearanceTheme(settings.theme, prefersDark);
 	const mode = settings.modes[resolvedTheme];
 	const { glass, components, layout, reading } = settings;
 	const alpha = glass.opacity / 100;
@@ -87,21 +90,19 @@ export function applyAppearanceCss(
 	const wallpaperActive =
 		settings.enabled &&
 		(mode.background.kind === 'local-image' || mode.background.kind === 'official-video');
-	const scrim = mode.background.mask / 100;
 	// Conservative smallest surface alpha across the slots that carry body
 	// text: whatever the user dialed down, this is the least opaque surface
 	// text can sit on while a wallpaper is behind it.
-	const contentAlpha = Math.min(
-		overrideNumber(user, 'opacity', glass.opacity),
-		overrideNumber(assistant, 'opacity', glass.opacity),
-		overrideNumber(readingSurface, 'opacity', glass.opacity)
-	) / 100;
-	const tokens = themeColorTokens(
-		mode.colors,
-		wallpaperActive
-			? { glassAlpha: contentAlpha, scrim, wallpaperLuminance }
-			: undefined
-	);
+	const contentAlpha =
+		Math.min(
+			overrideNumber(user, 'opacity', glass.opacity),
+			overrideNumber(assistant, 'opacity', glass.opacity),
+			overrideNumber(readingSurface, 'opacity', glass.opacity)
+		) / 100;
+	// Shared chrome must not inherit a foreground that flips with the whole
+	// wallpaper's average brightness. Keep the global theme tokens anchored to
+	// the palette and publish dedicated local shell tokens below.
+	const tokens = themeColorTokens(mode.colors);
 	// Minimum opaque floor for reading surfaces. Only raised while a
 	// wallpaper is actually active; without a wallpaper the floor stays 0 so
 	// fully transparent themes still behave exactly as before.
@@ -153,7 +154,7 @@ export function applyAppearanceCss(
 
 	// Reader paper/toolbar/code/menu surfaces keep their own local backgrounds,
 	// so their foreground tokens are derived from those backgrounds rather than
-	// from the wallpaper-aware global --mist-ink above.
+	// from the theme palette above.
 	const readerTokens = readerColorTokens(
 		resolvedTheme,
 		mode.colors.accent,
@@ -162,6 +163,25 @@ export function applyAppearanceCss(
 	for (const [name, value] of Object.entries(readerTokens)) {
 		setVariable(root, name, value);
 	}
+
+	// Shared home/sidebar/topbar/tab/composer/list chrome uses a reliable local
+	// theme plate while a wallpaper is active. No-wallpaper behaviour keeps the
+	// configured alpha values untouched.
+	const shellTokens = shellColorTokens(resolvedTheme, mode.colors, mode.colors.borderStrength);
+	for (const [name, value] of Object.entries(shellTokens)) {
+		setVariable(root, name, value);
+	}
+	const localAlpha = (value: number) =>
+		wallpaperActive ? Math.max(value, SHELL_BACKING_ALPHA) : value;
+	const globalAlpha = glass.opacity / 100;
+	const navigationAlpha = overrideNumber(navigation, 'opacity', glass.opacity) / 100;
+	const composerAlpha = overrideNumber(composer, 'opacity', glass.opacity) / 100;
+	const overlayAlpha = overrideNumber(overlay, 'opacity', glass.opacity) / 100;
+	setVariable(root, '--owui-shell-navigation-alpha', String(localAlpha(navigationAlpha)));
+	setVariable(root, '--owui-shell-composer-alpha', String(localAlpha(composerAlpha)));
+	setVariable(root, '--owui-shell-overlay-alpha', String(localAlpha(overlayAlpha)));
+	setVariable(root, '--owui-shell-reading-alpha', String(localAlpha(contentAlpha)));
+	setVariable(root, '--owui-shell-home-alpha', String(localAlpha(globalAlpha)));
 
 	// Fluid text scale steps. These follow the user's --app-text-scale
 	// preference without ever overriding it (scale default is 1).
@@ -203,29 +223,21 @@ export function applyAppearanceCss(
 	setVariable(root, '--owui-assistant-surface-alpha', `var(--mist-assistant-alpha)`);
 	setVariable(root, '--owui-composer-surface-alpha', `var(--mist-composer-alpha)`);
 	setVariable(root, '--owui-user-tint-percent', `${overrideNumber(user, 'tint', 0)}%`);
+	setVariable(root, '--owui-assistant-tint-percent', `${overrideNumber(assistant, 'tint', 0)}%`);
+	setVariable(root, '--owui-user-max-width', `${layout.userMessage.maxWidth}%`);
 	setVariable(
 		root,
-		'--owui-assistant-tint-percent',
-		`${overrideNumber(assistant, 'tint', 0)}%`
+		'--owui-user-align',
+		layout.userMessage.alignment === 'left' ? 'flex-start' : 'flex-end'
 	);
-	setVariable(root, '--owui-user-max-width', `${layout.userMessage.maxWidth}%`);
-	setVariable(root, '--owui-user-align', layout.userMessage.alignment === 'left' ? 'flex-start' : 'flex-end');
 	setVariable(
 		root,
 		'--owui-user-radius',
 		`${shapeRadius(layout.userMessage.shape, overrideNumber(user, 'radius', glass.radius))}px`
 	);
 	setVariable(root, '--owui-user-avatar-display', layout.userMessage.showAvatar ? 'flex' : 'none');
-	setVariable(
-		root,
-		'--owui-assistant-width',
-		`${layout.assistantMessage.readingWidth}px`
-	);
-	setVariable(
-		root,
-		'--owui-assistant-surface-mode',
-		layout.assistantMessage.surface
-	);
+	setVariable(root, '--owui-assistant-width', `${layout.assistantMessage.readingWidth}px`);
+	setVariable(root, '--owui-assistant-surface-mode', layout.assistantMessage.surface);
 	setVariable(
 		root,
 		'--owui-assistant-avatar-display',
@@ -257,8 +269,7 @@ export function applyAppearanceCss(
 	setVariable(root, '--owui-code-white-space', reading.codeWrap ? 'pre-wrap' : 'pre');
 	setVariable(root, '--owui-code-word-break', reading.codeWrap ? 'break-word' : 'normal');
 
-	const motionScale =
-		settings.motion === 'off' ? 0 : settings.motion === 'fluid' ? 1.25 : 1;
+	const motionScale = settings.motion === 'off' ? 0 : settings.motion === 'fluid' ? 1.25 : 1;
 	setVariable(root, '--mist-motion-scale', String(motionScale));
 	setVariable(root, '--mist-duration-fast', `${Math.round(120 * motionScale)}ms`);
 	setVariable(root, '--mist-duration-base', `${Math.round(180 * motionScale)}ms`);

@@ -1034,24 +1034,40 @@ html[data-owui-motion-reduced='true'] .owui-message-listitem {
 	);
 }
 
-/* Improve the text, without replacing the configured wallpaper or glass. */
+/* Improve list readability with local theme tokens instead of text shadows. */
 html[data-owui-appearance='on'] {
 	--mist-document-ink: #142235;
 	--mist-document-muted: #243b55;
-	--mist-document-shadow: 0 1px 1px rgb(255 255 255 / 0.95), 0 0 3px rgb(255 255 255 / 0.9);
+	--mist-document-shadow: none;
 }
 html.dark[data-owui-appearance='on'] {
 	--mist-document-ink: #f7faff;
 	--mist-document-muted: #e2ebf7;
-	--mist-document-shadow: 0 1px 2px rgb(0 0 0 / 0.95), 0 0 3px rgb(0 0 0 / 0.85);
+	--mist-document-shadow: none;
+}
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	) {
+	--mist-document-ink: var(--owui-shell-ink, #142235);
+	--mist-document-muted: var(--owui-shell-muted, #243b55);
 }
 html[data-owui-appearance='on'] :is(#workspace-container, #notes-container, #note-editor) {
 	color: var(--mist-document-ink) !important;
-	text-shadow: var(--mist-document-shadow);
+	text-shadow: none;
 }
 html[data-owui-appearance='on']
 	:is(#workspace-container, #notes-container, #note-editor)
-	:is(.text-gray-300, .text-gray-400, .text-gray-500, .text-gray-600) {
+	:is(
+		.text-base-300,
+		.text-base-400,
+		.text-base-500,
+		.text-base-600,
+		.text-gray-300,
+		.text-gray-400,
+		.text-gray-500,
+		.text-gray-600
+	) {
 	color: var(--mist-document-muted) !important;
 }
 html[data-owui-appearance='on']
@@ -1118,4 +1134,794 @@ html[data-owui-appearance='on']
  */
 .owui-mist-app a[href^='/workspace/']:not([aria-current='page']) {
 	color: var(--mist-muted) !important;
+}
+
+/*
+ * Shared-shell wallpaper plates.
+ *
+ * Home, sidebar, top bar, page tabs, composer, notes/knowledge navigation and
+ * menus sit directly over the wallpaper. While a wallpaper is active, give
+ * them a theme-coloured local plate with an alpha floor and foregrounds
+ * derived from that actual plate (see shellColorTokens). The main canvas keeps
+ * the wallpaper untouched and gradient/no-wallpaper rendering is unchanged.
+ */
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	) {
+	--owui-shell-nav-plate: rgb(
+		var(--owui-shell-surface-rgb, var(--mist-surface-rgb))/var(
+				--owui-shell-navigation-alpha,
+				var(--mist-navigation-alpha)
+			)
+	);
+	--owui-shell-home-plate: rgb(
+		var(--owui-shell-surface-rgb, var(--mist-surface-rgb))/var(
+				--owui-shell-home-alpha,
+				var(--mist-glass-alpha)
+			)
+	);
+	--owui-shell-composer-plate: rgb(
+		var(--owui-shell-surface-rgb, var(--mist-surface-rgb))/var(
+				--owui-shell-composer-alpha,
+				var(--mist-composer-alpha)
+			)
+	);
+	--owui-shell-reading-plate: rgb(
+		var(--owui-shell-surface-rgb, var(--mist-surface-rgb))/var(
+				--owui-shell-reading-alpha,
+				var(--mist-reading-alpha)
+			)
+	);
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	#sidebar {
+	--mist-ink: var(--owui-shell-ink, var(--mist-ink));
+	--mist-muted: var(--owui-shell-muted, var(--mist-muted));
+	--mist-border: var(--owui-shell-border, var(--mist-border));
+	--mist-border-strong: var(--owui-shell-border-strong, var(--mist-border-strong));
+	--mist-highlight: var(--owui-shell-highlight, var(--mist-highlight));
+	--mist-shadow: var(--owui-shell-shadow, var(--mist-shadow));
+	background-color: var(--owui-shell-nav-plate) !important;
+	color: var(--owui-shell-ink) !important;
+	border-inline-end: 1px solid var(--owui-shell-border) !important;
+	backdrop-filter: blur(var(--mist-navigation-blur, 18px)) saturate(1.08);
+	-webkit-backdrop-filter: blur(var(--mist-navigation-blur, 18px)) saturate(1.08);
+	box-shadow: inset -1px 0 0 var(--owui-shell-highlight);
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	#sidebar
+	:where(.sidebar-bg-gradient-to-b, .sidebar-bg-gradient-to-t) {
+	display: none !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	#sidebar
+	:where(a, button) {
+	color: var(--owui-shell-ink) !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	#sidebar
+	:where(
+		#sidebar-webui-name,
+		h1,
+		h2,
+		.text-base-700,
+		.text-base-800,
+		.text-base-900,
+		.text-base-1000
+	) {
+	color: var(--owui-shell-ink) !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	#sidebar
+	:where(
+		.text-base-300,
+		.text-base-400,
+		.text-base-500,
+		.text-base-600,
+		.text-gray-400,
+		.text-gray-500,
+		.mist-text-muted
+	) {
+	color: var(--owui-shell-muted) !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	#sidebar
+	:where(a, button):hover {
+	background-color: color-mix(in srgb, var(--owui-shell-link) 12%, transparent) !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	:is(.owui-mist-app #main-content, #controls-container, .modal)
+	nav.drag-region {
+	background-color: var(--owui-shell-nav-plate) !important;
+	border-bottom: 1px solid var(--owui-shell-border) !important;
+	color: var(--owui-shell-ink) !important;
+	backdrop-filter: blur(var(--mist-navigation-blur, 18px)) saturate(1.06);
+	-webkit-backdrop-filter: blur(var(--mist-navigation-blur, 18px)) saturate(1.06);
+	box-shadow: inset 0 1px 0 var(--owui-shell-highlight);
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	:is(.owui-mist-app #main-content, #controls-container, .modal)
+	nav.drag-region
+	:where(h1, h2, button, a, [class*='text-[0.9375rem]']) {
+	color: var(--owui-shell-ink) !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	:is(.owui-mist-app #main-content, #controls-container, .modal)
+	nav.drag-region
+	:where(
+		.text-base-300,
+		.text-base-400,
+		.text-base-500,
+		.text-base-600,
+		.text-gray-400,
+		.text-gray-500,
+		.text-xs
+	) {
+	color: var(--owui-shell-muted) !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	:is(.owui-mist-app #main-content, #controls-container, .modal)
+	[data-panel-tab-bar] {
+	background-color: var(--owui-shell-nav-plate) !important;
+	border-bottom: 1px solid var(--owui-shell-border) !important;
+	color: var(--owui-shell-ink) !important;
+	backdrop-filter: blur(var(--mist-navigation-blur, 18px)) saturate(1.06);
+	-webkit-backdrop-filter: blur(var(--mist-navigation-blur, 18px)) saturate(1.06);
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	:is(.owui-mist-app #main-content, #controls-container, .modal)
+	[data-panel-tab-bar]
+	.panel-tab {
+	color: var(--owui-shell-muted) !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	:is(.owui-mist-app #main-content, #controls-container, .modal)
+	[data-panel-tab-bar]
+	.panel-tab:has([role='tab'][aria-selected='true']) {
+	background-color: color-mix(in srgb, var(--owui-shell-link) 16%, transparent) !important;
+	color: var(--owui-shell-ink) !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	:is(.owui-mist-app #main-content, #controls-container, .modal)
+	[data-panel-tab-bar]
+	:where(button, a, svg, span) {
+	color: inherit !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	:is(.owui-mist-app #main-content, #controls-container, .modal)
+	[data-panel-tab-bar]
+	:where(button, a):hover {
+	background-color: color-mix(in srgb, var(--owui-shell-link) 14%, transparent) !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	.owui-home-hero {
+	width: fit-content;
+	max-width: 100%;
+	margin-inline: auto;
+	padding: 14px 20px;
+	border: 1px solid var(--owui-shell-border) !important;
+	border-radius: min(var(--mist-radius, 20px), 24px);
+	background-color: var(--owui-shell-home-plate) !important;
+	color: var(--owui-shell-ink) !important;
+	backdrop-filter: blur(var(--mist-navigation-blur, 18px)) saturate(1.08);
+	-webkit-backdrop-filter: blur(var(--mist-navigation-blur, 18px)) saturate(1.08);
+	box-shadow: inset 0 1px 0 var(--owui-shell-highlight);
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	.owui-home-hero
+	:where(
+		h2,
+		.text-base-700,
+		.text-base-800,
+		.text-base-900,
+		.text-base-1000,
+		.dark\:text-base-100
+	) {
+	color: var(--owui-shell-ink) !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	.owui-home-hero
+	:where(
+		.text-base-400,
+		.text-base-500,
+		.text-base-600,
+		.text-gray-400,
+		.text-gray-500,
+		p,
+		.dark\:text-base-400,
+		.dark\:text-base-500
+	) {
+	color: var(--owui-shell-muted) !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	.owui-home-suggestions {
+	padding: 10px 14px;
+	border: 1px solid var(--owui-shell-border) !important;
+	border-radius: min(var(--mist-radius, 20px), 22px);
+	background-color: var(--owui-shell-home-plate) !important;
+	color: var(--owui-shell-ink) !important;
+	backdrop-filter: blur(var(--mist-navigation-blur, 18px)) saturate(1.08);
+	-webkit-backdrop-filter: blur(var(--mist-navigation-blur, 18px)) saturate(1.08);
+	box-shadow: inset 0 1px 0 var(--owui-shell-highlight);
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	.owui-home-suggestions
+	:where(button, [role='list'] button, .text-sm) {
+	color: var(--owui-shell-ink) !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	.owui-home-suggestions
+	:where(.text-base-400, .text-base-500, .text-base-600, .text-gray-400, .text-gray-500, .text-xs) {
+	color: var(--owui-shell-muted) !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	.owui-home-suggestions
+	#suggestions-heading {
+	color: var(--owui-shell-ink) !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	.owui-home-suggestions
+	button:hover {
+	background-color: color-mix(in srgb, var(--owui-shell-link) 12%, transparent) !important;
+	color: var(--owui-shell-ink) !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	#message-input-container {
+	color: var(--owui-shell-ink) !important;
+	border-color: var(--owui-shell-border) !important;
+	background-color: var(--owui-shell-composer-plate) !important;
+	backdrop-filter: blur(var(--mist-composer-blur, 18px)) saturate(1.08) !important;
+	-webkit-backdrop-filter: blur(var(--mist-composer-blur, 18px)) saturate(1.08) !important;
+	box-shadow:
+		inset 0 1px 0 var(--owui-shell-highlight),
+		0 12px 38px var(--owui-shell-shadow) !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	#message-input-container
+	#chat-input-container,
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	#message-input-container
+	#chat-input,
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	#message-input-container
+	.ProseMirror {
+	color: var(--owui-shell-ink) !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	#message-input-container
+	.ProseMirror {
+	background-color: transparent !important;
+	border-radius: 0 !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	#message-input-container
+	.ProseMirror
+	:where(p, span) {
+	color: inherit !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	#message-input-container
+	.ProseMirror
+	.is-empty::before,
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	#message-input-container
+	.ProseMirror
+	p.is-editor-empty:first-child::before {
+	color: var(--owui-shell-muted) !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	#message-input-container
+	button:not([class*='bg-base-1000']):not([class*='bg-base-900']):not(#send-message-button) {
+	color: var(--owui-shell-muted) !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	#message-input-container
+	button:not([class*='bg-base-1000']):not([class*='bg-base-900']):not(#send-message-button):hover {
+	background-color: color-mix(in srgb, var(--owui-shell-link) 12%, transparent) !important;
+	color: var(--owui-shell-ink) !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	#message-input-container
+	:where(.text-base-400, .text-base-500, .text-base-600, .text-gray-400, .text-gray-500) {
+	color: var(--owui-shell-muted) !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	#message-input-container
+	:where(.text-base-700, .text-base-800, .text-base-900, .text-base-1000) {
+	color: var(--owui-shell-ink) !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	#message-input-container
+	#send-message-button {
+	background-color: var(--mist-accent) !important;
+	color: var(--mist-accent-contrast) !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	:is(#main-content, #controls-container)
+	[class~='bg-white'],
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	:is(#main-content, #controls-container)
+	[class~='dark:bg-gray-900'],
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	:is(#main-content, #controls-container)
+	[class~='bg-gray-50'],
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	:is(#main-content, #controls-container)
+	[class~='dark:bg-gray-850'],
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	:is(#main-content, #controls-container)
+	[class~='bg-gray-50/60'],
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	:is(#main-content, #controls-container)
+	[class~='bg-gray-50/40'],
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	:is(#main-content, #controls-container)
+	[class~='bg-white/50'] {
+	border-color: var(--owui-shell-border) !important;
+	background-color: var(--owui-shell-reading-plate) !important;
+	color: var(--owui-shell-ink) !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	.owui-home-notice {
+	width: fit-content;
+	padding: 4px 12px;
+	border: 1px solid var(--owui-shell-border) !important;
+	border-radius: 999px;
+	background-color: var(--owui-shell-home-plate) !important;
+	color: var(--owui-shell-muted) !important;
+	backdrop-filter: blur(var(--mist-navigation-blur, 18px)) saturate(1.08);
+	-webkit-backdrop-filter: blur(var(--mist-navigation-blur, 18px)) saturate(1.08);
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	.owui-home-notice
+	:where(.text-base-400, .text-base-500, .text-base-600, .text-xs) {
+	color: var(--owui-shell-muted) !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	#controls-container
+	> .relative
+	> button[aria-label] {
+	color: var(--owui-shell-muted) !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	#controls-container
+	> .relative
+	> button[aria-label]:hover {
+	background-color: color-mix(in srgb, var(--owui-shell-link) 14%, transparent) !important;
+	color: var(--owui-shell-ink) !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	:where(input, textarea)::placeholder {
+	color: var(--owui-shell-muted) !important;
+	opacity: 1 !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	#workspace-container {
+	border: 1px solid var(--owui-shell-border);
+	border-radius: min(var(--mist-radius, 20px), 20px);
+	background-color: var(--owui-shell-reading-plate) !important;
+	color: var(--owui-shell-ink) !important;
+	backdrop-filter: blur(var(--mist-navigation-blur, 18px)) saturate(1.06);
+	-webkit-backdrop-filter: blur(var(--mist-navigation-blur, 18px)) saturate(1.06);
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	:is(#workspace-container, #notes-container, #note-editor)
+	:where(.mist-text-muted) {
+	color: var(--owui-shell-muted) !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	.owui-assistant-message
+	> .owui-assistant-card,
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	.owui-user-bubble {
+	border-color: var(--owui-shell-border) !important;
+	background-color: var(--owui-shell-reading-plate) !important;
+	color: var(--owui-shell-ink) !important;
+	backdrop-filter: blur(var(--mist-navigation-blur, 18px)) saturate(1.06);
+	-webkit-backdrop-filter: blur(var(--mist-navigation-blur, 18px)) saturate(1.06);
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	.owui-assistant-card
+	:where(.markdown, .markdown-prose),
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	.owui-user-bubble
+	:where(.markdown, .markdown-prose) {
+	color: var(--owui-shell-ink) !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	.owui-assistant-card
+	:where(.markdown, .markdown-prose)
+	:where(p, li, h1, h2, h3, h4, h5, h6, strong, em, blockquote, td, th) {
+	color: var(--owui-shell-ink) !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	.owui-assistant-message
+	.buttons,
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	.owui-user-message
+	> .flex-auto
+	> .flex:last-child {
+	color: var(--owui-shell-muted) !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	.owui-assistant-message
+	.buttons
+	button,
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	.owui-user-message
+	> .flex-auto
+	> .flex:last-child
+	button {
+	color: inherit !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	.owui-code-block {
+	background-color: var(--owui-shell-reading-plate) !important;
+	border-color: var(--owui-shell-border) !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	.owui-code-block__header {
+	background: var(--owui-shell-reading-plate) !important;
+	border-bottom-color: var(--owui-shell-border) !important;
+	color: var(--owui-shell-muted) !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	.owui-code-block__header
+	:where(button, span) {
+	color: var(--owui-shell-muted) !important;
+}
+
+html[data-owui-appearance='on']:is(
+		[data-owui-wallpaper='local-image'],
+		[data-owui-wallpaper='official-video']
+	)
+	.owui-code-block
+	:where(pre, code) {
+	background-color: transparent !important;
+	color: var(--owui-shell-ink);
+}
+
+/*
+ * No-wallpaper gradient foregrounds.
+ *
+ * Gradients stay fully visible: these rules change only foreground tokens on
+ * chrome that previously inherited mid-grey Tailwind colours or an
+ * under-contrasted placeholder. They never add a plate, backdrop filter or
+ * hide content, and do not match local-image / official-video wallpapers.
+ */
+html[data-owui-appearance='on']:not([data-owui-wallpaper]) #sidebar {
+	color: var(--owui-shell-ink, var(--mist-ink)) !important;
+}
+
+html[data-owui-appearance='on']:not([data-owui-wallpaper])
+	#sidebar
+	:where(
+		a,
+		button,
+		svg,
+		#sidebar-webui-name,
+		h1,
+		h2,
+		.text-base-300,
+		.text-base-400,
+		.text-base-500,
+		.text-base-600,
+		.text-base-700,
+		.text-base-800,
+		.text-base-900,
+		.text-base-1000,
+		.text-gray-400,
+		.text-gray-500,
+		.mist-text-muted
+	) {
+	color: var(--owui-shell-ink, var(--mist-ink)) !important;
+}
+
+html[data-owui-appearance='on']:not([data-owui-wallpaper]) nav.drag-region {
+	color: var(--owui-shell-ink, var(--mist-ink)) !important;
+}
+
+html[data-owui-appearance='on']:not([data-owui-wallpaper])
+	nav.drag-region
+	:where(
+		a,
+		button,
+		svg,
+		span,
+		#sidebar-toggle-button,
+		.panel-tab,
+		.text-base-300,
+		.text-base-400,
+		.text-base-500,
+		.text-base-600,
+		.text-gray-400,
+		.text-gray-500
+	) {
+	color: var(--owui-shell-ink, var(--mist-ink)) !important;
+}
+
+html[data-owui-appearance='on']:not([data-owui-wallpaper]) [data-panel-tab-bar] {
+	color: var(--owui-shell-ink, var(--mist-ink)) !important;
+}
+
+html[data-owui-appearance='on']:not([data-owui-wallpaper])
+	[data-panel-tab-bar]
+	:where(
+		button,
+		a,
+		svg,
+		span,
+		.panel-tab,
+		.text-base-300,
+		.text-base-400,
+		.text-base-500,
+		.text-base-600,
+		.text-gray-400,
+		.text-gray-500
+	) {
+	color: var(--owui-shell-ink, var(--mist-ink)) !important;
+}
+
+html[data-owui-appearance='on']:not([data-owui-wallpaper]) .owui-home-notice {
+	color: var(--owui-shell-ink, var(--mist-ink)) !important;
+}
+
+html[data-owui-appearance='on']:not([data-owui-wallpaper])
+	.owui-home-suggestions
+	:where(.text-base-400, .text-base-500, .text-base-600, .text-gray-400, .text-gray-500, .text-xs) {
+	color: var(--owui-shell-ink, var(--mist-ink)) !important;
+}
+
+html[data-owui-appearance='on']:not([data-owui-wallpaper])
+	#controls-container
+	> .relative
+	> button[aria-label] {
+	color: var(--owui-shell-ink, var(--mist-ink)) !important;
+}
+
+html[data-owui-appearance='on']:not([data-owui-wallpaper])
+	#message-input-container
+	.ProseMirror
+	.is-empty::before,
+html[data-owui-appearance='on']:not([data-owui-wallpaper])
+	#message-input-container
+	.ProseMirror
+	p.is-editor-empty:first-child::before,
+html[data-owui-appearance='on']:not([data-owui-wallpaper])
+	#message-input-container
+	:where(input, textarea)::placeholder {
+	color: var(--owui-shell-muted, var(--mist-muted)) !important;
+	opacity: 1 !important;
 }

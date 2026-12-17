@@ -170,11 +170,7 @@ export function themeColorTokens(
 		ink,
 		muted,
 		accent: colors.accent,
-		accentStrong: ensureContrast(
-			colors.accent,
-			surface,
-			5.5
-		),
+		accentStrong: ensureContrast(colors.accent, surface, 5.5),
 		accentText: accentForSurface,
 		accentContrast,
 		effectiveSurfaceRgb: rgbTriplet(surface),
@@ -318,6 +314,58 @@ export function readerColorTokens(
 	}
 
 	return tokens;
+}
+
+/**
+ * Local backing alpha floor for shared navigation, home and composer plates
+ * while a wallpaper is active. At this alpha the theme surface limits the
+ * worst-case composite (over pure black in light mode / pure white in dark
+ * mode) enough that shell ink, muted text and links still clear 4.5:1.
+ */
+export const SHELL_BACKING_ALPHA = 0.8;
+
+/**
+ * Shared shell tokens for the home page, sidebar, top bar, page tabs, composer
+ * and list navigation. Unlike the legacy wallpaper-average token path, these
+ * derive the foreground from the actual local theme plate and the local alpha
+ * floor, so the chrome never flips with an image's average brightness.
+ */
+export function shellColorTokens(
+	theme: ResolvedAppearanceTheme,
+	colors: ModeColors,
+	borderStrength = 24
+): Record<string, string> {
+	const worstUnderlay = theme === 'dark' ? '#ffffff' : '#000000';
+	const worstBackground = mixHex(worstUnderlay, colors.surface, SHELL_BACKING_ALPHA);
+	const baseInk = readableForeground(colors.surface);
+	const ink = ensureContrast(baseInk, worstBackground, 4.5);
+	const muted = ensureContrast(
+		mutedForeground(ink, [colors.surface, worstBackground]),
+		worstBackground,
+		4.5
+	);
+	const link = ensureContrast(colors.accent, worstBackground, 4.5);
+	const linkHover = ensureContrast(colors.accent, worstBackground, 5.5);
+	const selectionBg = mixHex(colors.surface, colors.accent, 0.26);
+	const selectionInk = ensureContrast(ink, selectionBg, 4.5);
+	const borderAlpha = Math.min(0.4, Math.max(0.12, borderStrength / 100));
+	const inkIsDark = relativeLuminance(ink) < 0.5;
+
+	return {
+		'--owui-shell-surface-rgb': rgbTriplet(colors.surface),
+		'--owui-shell-canvas-rgb': rgbTriplet(colors.canvas),
+		'--owui-shell-ink': ink,
+		'--owui-shell-muted': muted,
+		'--owui-shell-link': link,
+		'--owui-shell-link-hover': linkHover,
+		'--owui-shell-border': rgbaFromHex(ink, borderAlpha),
+		'--owui-shell-border-strong': rgbaFromHex(ink, Math.min(0.62, borderAlpha + 0.16)),
+		'--owui-shell-highlight': rgbaFromHex('#ffffff', inkIsDark ? 0.5 : 0.15),
+		'--owui-shell-shadow': rgbaFromHex('#000000', inkIsDark ? 0.12 : 0.28),
+		'--owui-shell-selection-bg': selectionBg,
+		'--owui-shell-selection-ink': selectionInk,
+		'--owui-shell-backing-alpha': String(SHELL_BACKING_ALPHA)
+	};
 }
 
 export function sanitizeCssColor(value: string, fallback: string): string {
