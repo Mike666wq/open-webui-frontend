@@ -41,6 +41,8 @@
 	import type { MachineTarget } from '$lib/apis/machines';
 	export let target: MachineTarget | null = null;
 	import { getAllContexts, getContext, mount, unmount, setContext, onDestroy, tick } from 'svelte';
+	import { getPageContext } from '$lib/utils/page';
+	const { active: pageActive } = getPageContext();
 	import { writable } from 'svelte/store';
 	import { createReadingKeeper } from '$lib/reading/anchor';
 	import {
@@ -406,7 +408,7 @@
 	}}
 />
 
-<div class="document-reader relative flex h-full min-h-0 w-full min-w-0">
+<div class="document-reader relative flex h-full min-h-0 w-full min-w-0" data-reader-active={$pageActive ? 'true' : 'false'}>
 	{#if outline.length}
 		<div class="document-reader__mobile-head">
 			<button
@@ -526,12 +528,18 @@
 
 <style>
 	.document-outline {
+		--mist-ink: var(--owui-paper-soft-ink);
+		--mist-muted: var(--owui-paper-soft-muted);
+		--mist-accent: var(--owui-paper-soft-link);
+		--mist-accent-text: var(--owui-paper-soft-link);
+		--mist-border: var(--owui-paper-soft-border);
 		display: flex;
 		width: 13.5rem;
 		max-width: 40vw;
 		flex-direction: column;
-		color: var(--mist-muted, #526174);
-		background: color-mix(in srgb, rgb(var(--mist-surface-rgb, 246 249 253)) 36%, transparent);
+		color: var(--owui-paper-soft-muted, #4d5d6e);
+		background: var(--owui-paper-bg-soft, #fcf7ef);
+		border-inline-start-color: var(--owui-paper-soft-border, rgb(85 65 40 / 0.16)) !important;
 	}
 	.document-outline.is-collapsed {
 		width: 2.4rem;
@@ -553,7 +561,7 @@
 		padding: 0.35rem 0.5rem 0.35rem 0.8rem;
 		font-size: 0.75rem;
 		font-weight: 600;
-		color: var(--mist-ink, #172334);
+		color: var(--owui-paper-soft-ink, #0b1118);
 	}
 	.document-outline__collapse,
 	.document-outline__expand,
@@ -563,7 +571,7 @@
 		justify-content: center;
 		min-width: 2rem;
 		min-height: 2rem;
-		border: 1px solid var(--mist-border, #cbd5e1);
+		border: 1px solid var(--owui-paper-soft-border, rgb(85 65 40 / 0.16));
 		border-radius: 0.55rem;
 		background: transparent;
 		color: inherit;
@@ -575,15 +583,15 @@
 	.document-outline__collapse:hover,
 	.document-outline__expand:hover,
 	.document-outline-trigger:hover {
-		background: color-mix(in srgb, var(--mist-accent, #2563eb) 9%, transparent);
-		border-color: color-mix(in srgb, var(--mist-accent, #2563eb) 35%, var(--mist-border, #cbd5e1));
-		color: var(--mist-ink, #172334);
+		background: color-mix(in srgb, var(--owui-paper-soft-link, #2563eb) 9%, transparent);
+		border-color: color-mix(in srgb, var(--owui-paper-soft-link, #2563eb) 35%, var(--owui-paper-soft-border, rgb(85 65 40 / 0.16)));
+		color: var(--owui-paper-soft-ink, #0b1118);
 	}
 	.document-outline__collapse:focus-visible,
 	.document-outline__expand:focus-visible,
 	.document-outline-trigger:focus-visible,
 	.document-outline__item:focus-visible {
-		outline: 2px solid var(--mist-accent, #2563eb);
+		outline: 2px solid var(--owui-paper-soft-link, #2563eb);
 		outline-offset: 2px;
 	}
 	.document-outline__expand {
@@ -609,20 +617,20 @@
 		font-size: 0.78rem;
 		line-height: 1.5;
 		text-align: start;
-		color: var(--mist-muted, #526174);
+		color: var(--owui-paper-soft-muted, #4d5d6e);
 		overflow-wrap: anywhere;
 		transition:
 			background-color 120ms ease,
 			color 120ms ease;
 	}
 	.document-outline__item:hover {
-		background: color-mix(in srgb, var(--mist-accent, #2563eb) 8%, transparent);
-		color: var(--mist-ink, #172334);
+		background: color-mix(in srgb, var(--owui-paper-soft-link, #2563eb) 8%, transparent);
+		color: var(--owui-paper-soft-ink, #0b1118);
 	}
 	.document-outline__item.active {
-		border-inline-start-color: var(--mist-accent, #2563eb);
-		background: color-mix(in srgb, var(--mist-accent, #2563eb) 10%, transparent);
-		color: var(--mist-ink, #172334);
+		border-inline-start-color: var(--owui-paper-soft-link, #2563eb);
+		background: color-mix(in srgb, var(--owui-paper-soft-link, #2563eb) 10%, transparent);
+		color: var(--owui-paper-soft-ink, #0b1118);
 		font-weight: 600;
 	}
 	.document-reader__mobile-head {
@@ -632,12 +640,17 @@
 		gap: 0.35rem;
 		padding-inline: 0.65rem;
 		font-size: 0.8rem;
-		color: var(--mist-ink, #172334);
-		border-color: color-mix(in srgb, var(--mist-border, #cbd5e1) 82%, transparent);
-		background: color-mix(in srgb, rgb(var(--mist-surface-rgb, 246 249 253)) 82%, transparent);
-		box-shadow: 0 1px 2px color-mix(in srgb, var(--mist-shadow, #000) 55%, transparent);
+		color: var(--owui-paper-ink, #0b1118);
+		border-color: var(--owui-paper-border, rgb(85 65 40 / 0.16));
+		background: var(--owui-paper-toolbar, #f1e9db);
+		box-shadow: 0 1px 2px var(--owui-paper-shadow, rgb(19 32 48 / 0.12));
 	}
 	.document-outline-popover {
+		--mist-ink: var(--owui-paper-soft-ink);
+		--mist-muted: var(--owui-paper-soft-muted);
+		--mist-accent: var(--owui-paper-soft-link);
+		--mist-accent-text: var(--owui-paper-soft-link);
+		--mist-border: var(--owui-paper-soft-border);
 		position: absolute;
 		top: 0.35rem;
 		right: 0.75rem;
@@ -649,13 +662,13 @@
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		padding: 0.35rem;
-		border: 1px solid var(--mist-border, #cbd5e1);
+		border: 1px solid var(--owui-paper-soft-border, rgb(85 65 40 / 0.16));
 		border-radius: 0.85rem;
-		background: rgb(var(--mist-surface-rgb, 255 255 255) / 0.97);
-		box-shadow: 0 12px 34px color-mix(in srgb, var(--mist-shadow, #000) 90%, transparent);
+		background: var(--owui-paper-bg-soft, #fcf7ef);
+		box-shadow: 0 12px 34px var(--owui-paper-shadow, rgb(19 32 48 / 0.12));
 		backdrop-filter: blur(var(--mist-reading-blur, 18px));
 		-webkit-backdrop-filter: blur(var(--mist-reading-blur, 18px));
-		color: var(--mist-ink, #172334);
+		color: var(--owui-paper-soft-ink, #0b1118);
 	}
 	@media (max-width: 640px) {
 		.document-reader .document-outline-trigger {

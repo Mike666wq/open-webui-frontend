@@ -2,6 +2,10 @@
  * Shared reading typography for notes and knowledge Markdown.
  * Appearance settings publish the variables; the fallbacks match the
  * documented defaults (18px body, 1.85 line height, 700px page width).
+ *
+ * Reader surfaces keep their own local backgrounds, so every foreground,
+ * border, selection and syntax token below is scoped to that actual local
+ * background instead of inheriting the wallpaper-aware global --mist-ink.
  */
 :root {
 	--owui-paper-bg: #f8f1e6;
@@ -9,16 +13,155 @@
 	--owui-paper-toolbar: #f1e9db;
 	--owui-code-bg: #f3ede3;
 	--owui-code-header-bg: #eae1d2;
-	--owui-paper-border: rgb(85 65 40 / 0.16);
+
+	--owui-paper-ink: #0b1118;
+	--owui-paper-muted: #4d5d6e;
+	--owui-paper-link: #2563eb;
+	--owui-paper-link-hover: #1d4ed8;
+	--owui-paper-border: rgb(11 17 24 / 0.16);
+	--owui-paper-border-strong: rgb(11 17 24 / 0.32);
+	--owui-paper-selection-bg: #c1cce7;
+	--owui-paper-selection-ink: #0b1118;
+	--owui-paper-shadow: rgb(0 0 0 / 0.12);
+	--owui-paper-highlight: rgb(255 255 255 / 0.5);
+
+	--owui-paper-soft-ink: #0b1118;
+	--owui-paper-soft-muted: #4d5d6e;
+	--owui-paper-soft-link: #2563eb;
+	--owui-paper-soft-link-hover: #1d4ed8;
+	--owui-paper-soft-border: rgb(11 17 24 / 0.16);
+	--owui-paper-soft-border-strong: rgb(11 17 24 / 0.32);
+	--owui-paper-soft-selection-bg: #c4cdeb;
+	--owui-paper-soft-selection-ink: #0b1118;
+
+	--owui-paper-toolbar-ink: #0b1118;
+	--owui-paper-toolbar-muted: #4d5d6e;
+	--owui-paper-toolbar-link: #1d4ed8;
+	--owui-paper-toolbar-link-hover: #1e40af;
+	--owui-paper-toolbar-border: rgb(11 17 24 / 0.16);
+	--owui-paper-toolbar-border-strong: rgb(11 17 24 / 0.32);
+	--owui-paper-toolbar-selection-bg: #bdc8e4;
+	--owui-paper-toolbar-selection-ink: #0b1118;
+
+	--owui-code-ink: #0b1118;
+	--owui-code-muted: #4d5d6e;
+	--owui-code-link: #1d4ed8;
+	--owui-code-link-hover: #1e40af;
+	--owui-code-border: rgb(11 17 24 / 0.16);
+	--owui-code-border-strong: rgb(11 17 24 / 0.32);
+	--owui-code-selection-bg: #bfc9e5;
+	--owui-code-selection-ink: #0b1118;
+
+	--owui-code-header-ink: #0b1118;
+	--owui-code-header-muted: #4d5d6e;
+	--owui-code-header-link: #1d4ed8;
+	--owui-code-header-link-hover: #1e40af;
+	--owui-code-header-border: rgb(11 17 24 / 0.16);
+	--owui-code-header-border-strong: rgb(11 17 24 / 0.32);
+	--owui-code-header-selection-bg: #bdc8e4;
+	--owui-code-header-selection-ink: #0b1118;
+
+	--owui-code-syntax-comment: #5a616b;
+	--owui-code-syntax-keyword: #b91c1c;
+	--owui-code-syntax-string: #0a3069;
+	--owui-code-syntax-number: #0550ae;
+	--owui-code-syntax-title: #6b21a8;
+	--owui-code-syntax-builtin: #953800;
+	--owui-code-syntax-attr: #116329;
+	--owui-code-syntax-tag: #116329;
+	--owui-code-syntax-selector: #6639ba;
+	--owui-code-syntax-type: #953800;
+	--owui-code-syntax-variable: #953800;
 }
+
 html.dark {
 	--owui-paper-bg: #18191d;
 	--owui-paper-bg-soft: #1d1f24;
 	--owui-paper-toolbar: #202227;
 	--owui-code-bg: #111317;
 	--owui-code-header-bg: #1d2026;
-	--owui-paper-border: rgb(255 255 255 / 0.12);
+
+	--owui-paper-ink: #f8fafc;
+	--owui-paper-muted: #b6c2d1;
+	--owui-paper-link: #7aa2ff;
+	--owui-paper-link-hover: #a8c5ff;
+	--owui-paper-border: rgb(248 250 252 / 0.12);
+	--owui-paper-border-strong: rgb(248 250 252 / 0.28);
+	--owui-paper-selection-bg: #323d57;
+	--owui-paper-selection-ink: #f8fafc;
+	--owui-paper-shadow: rgb(0 0 0 / 0.28);
+	--owui-paper-highlight: rgb(255 255 255 / 0.15);
+
+	--owui-paper-soft-ink: #f8fafc;
+	--owui-paper-soft-muted: #b6c2d1;
+	--owui-paper-soft-link: #7aa2ff;
+	--owui-paper-soft-link-hover: #a8c5ff;
+	--owui-paper-soft-border: rgb(248 250 252 / 0.12);
+	--owui-paper-soft-border-strong: rgb(248 250 252 / 0.28);
+	--owui-paper-soft-selection-bg: #343f59;
+	--owui-paper-soft-selection-ink: #f8fafc;
+
+	--owui-paper-toolbar-ink: #f8fafc;
+	--owui-paper-toolbar-muted: #b6c2d1;
+	--owui-paper-toolbar-link: #7aa2ff;
+	--owui-paper-toolbar-link-hover: #a8c5ff;
+	--owui-paper-toolbar-border: rgb(248 250 252 / 0.12);
+	--owui-paper-toolbar-border-strong: rgb(248 250 252 / 0.28);
+	--owui-paper-toolbar-selection-bg: #34415f;
+	--owui-paper-toolbar-selection-ink: #f8fafc;
+
+	--owui-code-ink: #f8fafc;
+	--owui-code-muted: #b6c2d1;
+	--owui-code-link: #7aa2ff;
+	--owui-code-link-hover: #a8c5ff;
+	--owui-code-border: rgb(248 250 252 / 0.12);
+	--owui-code-border-strong: rgb(248 250 252 / 0.28);
+	--owui-code-selection-bg: #2f3d5e;
+	--owui-code-selection-ink: #f8fafc;
+
+	--owui-code-header-ink: #f8fafc;
+	--owui-code-header-muted: #b6c2d1;
+	--owui-code-header-link: #7aa2ff;
+	--owui-code-header-link-hover: #a8c5ff;
+	--owui-code-header-border: rgb(248 250 252 / 0.12);
+	--owui-code-header-border-strong: rgb(248 250 252 / 0.28);
+	--owui-code-header-selection-bg: #343f5c;
+	--owui-code-header-selection-ink: #f8fafc;
+
+	--owui-code-syntax-comment: #8b949e;
+	--owui-code-syntax-keyword: #ff7b72;
+	--owui-code-syntax-string: #a5d6ff;
+	--owui-code-syntax-number: #79c0ff;
+	--owui-code-syntax-title: #d2a8ff;
+	--owui-code-syntax-builtin: #ffa657;
+	--owui-code-syntax-attr: #7ee787;
+	--owui-code-syntax-tag: #7ee787;
+	--owui-code-syntax-selector: #d2a8ff;
+	--owui-code-syntax-type: #ffa657;
+	--owui-code-syntax-variable: #ffa657;
 }
+
+.note-root,
+.note-reading,
+.document-reader,
+.file-reader {
+	/* Re-scope the legacy Mist ink/muted/border variables to the actual
+	 * local paper background so global wallpaper-derived tokens cannot leak in. */
+	--mist-ink: var(--owui-paper-ink);
+	--mist-muted: var(--owui-paper-muted);
+	--mist-accent: var(--owui-paper-link);
+	--mist-accent-text: var(--owui-paper-link);
+	--mist-accent-strong: var(--owui-paper-link-hover);
+	--mist-border: var(--owui-paper-border);
+	--mist-border-strong: var(--owui-paper-border-strong);
+	--mist-highlight: var(--owui-paper-highlight);
+	--mist-shadow: var(--owui-paper-shadow);
+	--mist-document-ink: var(--owui-paper-ink);
+	--mist-document-muted: var(--owui-paper-muted);
+	--mist-document-shadow: none;
+	color: var(--owui-paper-ink);
+}
+
 .note-root,
 .note-reading,
 .document-reader__main {
@@ -42,13 +185,16 @@ html.dark {
 }
 
 .reading-prose {
+	--owui-link: var(--owui-paper-link);
+	--owui-link-hover: var(--owui-paper-link-hover);
+	--owui-selection-bg: var(--owui-paper-selection-bg);
+	--owui-selection-ink: var(--owui-paper-selection-ink);
 	font-family: var(--owui-reading-font-family, ui-sans-serif), system-ui, -apple-system, sans-serif !important;
 	font-size: var(--owui-reading-font-size, 18px) !important;
 	line-height: var(--owui-reading-line-height, 1.85) !important;
 	font-weight: 400;
-	color: var(--mist-ink, inherit);
-	/* Keep theme-checked ink colours readable while the wallpaper shows through. */
-	text-shadow: 0 1px 1px color-mix(in srgb, rgb(var(--mist-reading-rgb, 255 255 255)) 26%, transparent);
+	color: var(--owui-paper-ink);
+	text-shadow: none;
 	overflow-wrap: anywhere;
 	word-break: normal;
 	text-align: start;
@@ -57,18 +203,13 @@ html.dark {
 
 .reading-prose::selection,
 .reading-prose *::selection {
-	background: color-mix(in srgb, var(--mist-accent, #2563eb) 26%, transparent);
-	color: inherit;
-}
-html.dark .reading-prose::selection,
-html.dark .reading-prose *::selection {
-	background: color-mix(in srgb, var(--mist-accent, #7aa2ff) 44%, transparent);
-	color: inherit;
+	background: var(--owui-selection-bg, var(--owui-paper-selection-bg));
+	color: var(--owui-selection-ink, var(--owui-paper-selection-ink));
 }
 .note-title-input::selection,
 .note-title-input *::selection {
-	background: color-mix(in srgb, var(--mist-accent, #2563eb) 24%, transparent);
-	color: inherit;
+	background: var(--owui-paper-selection-bg);
+	color: var(--owui-paper-selection-ink);
 }
 
 .reading-prose :where(h1, h2, h3, h4, h5, h6) {
@@ -90,7 +231,7 @@ html.dark .reading-prose *::selection {
 	font-size: 1.45em !important;
 	margin-top: 1.45em !important;
 	padding-bottom: 0.22em;
-	border-bottom: 1px solid color-mix(in srgb, var(--mist-border, #cbd5e1) 62%, transparent);
+	border-bottom: 1px solid color-mix(in srgb, var(--owui-paper-border) 62%, transparent);
 }
 .reading-prose :where(h3) {
 	font-size: 1.22em !important;
@@ -100,7 +241,7 @@ html.dark .reading-prose *::selection {
 }
 .reading-prose :where(h5, h6) {
 	font-size: 1em !important;
-	color: var(--mist-muted, inherit);
+	color: var(--owui-paper-muted);
 }
 
 .reading-prose :where(p) {
@@ -128,17 +269,24 @@ html.dark .reading-prose *::selection {
 	margin-block: 0.25em !important;
 }
 .reading-prose :where(li::marker) {
-	color: var(--mist-muted, inherit);
+	color: var(--owui-paper-muted);
 }
 
 .reading-prose :where(blockquote) {
+	--owui-link: var(--owui-paper-toolbar-link);
+	--owui-link-hover: var(--owui-paper-toolbar-link-hover);
+	--owui-selection-bg: var(--owui-paper-toolbar-selection-bg);
+	--owui-selection-ink: var(--owui-paper-toolbar-selection-ink);
+	--mist-ink: var(--owui-paper-toolbar-ink);
+	--mist-muted: var(--owui-paper-toolbar-muted);
+	--mist-border: var(--owui-paper-toolbar-border);
 	margin-block: 1.15em !important;
 	padding: 0.6em 1.05em !important;
 	border-inline-start: 3px solid
-		color-mix(in srgb, var(--mist-accent, #2563eb) 52%, var(--mist-border, #cbd5e1));
+		color-mix(in srgb, var(--owui-paper-toolbar-link) 52%, var(--owui-paper-toolbar-border));
 	border-radius: 0 0.65rem 0.65rem 0;
 	background: var(--owui-paper-toolbar, #f1e9db);
-	color: var(--mist-ink);
+	color: var(--owui-paper-toolbar-ink);
 	font-style: normal !important;
 }
 .reading-prose :where(blockquote p) {
@@ -146,7 +294,7 @@ html.dark .reading-prose *::selection {
 }
 
 .reading-prose :where(a) {
-	color: var(--mist-accent-text, inherit);
+	color: var(--owui-link, var(--owui-paper-link));
 	text-decoration: underline;
 	text-decoration-thickness: 0.075em;
 	text-underline-offset: 0.2em;
@@ -157,10 +305,10 @@ html.dark .reading-prose *::selection {
 }
 .reading-prose :where(a:hover) {
 	text-decoration-thickness: 0.14em;
-	text-decoration-color: var(--mist-accent, currentColor);
+	text-decoration-color: var(--owui-link-hover, var(--owui-link, currentColor));
 }
 .reading-prose :where(a:focus-visible) {
-	outline: 2px solid var(--mist-accent, #2563eb);
+	outline: 2px solid var(--owui-link, var(--owui-paper-link));
 	outline-offset: 2px;
 }
 .reading-prose :where(strong) {
@@ -168,7 +316,7 @@ html.dark .reading-prose *::selection {
 }
 .reading-prose :where(hr) {
 	margin-block: 1.6em !important;
-	border-color: var(--mist-border, #cbd5e1);
+	border-color: var(--owui-paper-border);
 }
 .reading-prose :where(img) {
 	max-width: 100%;
@@ -193,18 +341,26 @@ html.dark .reading-prose *::selection {
 }
 .reading-prose :where(th, td) {
 	padding: 0.55em 0.75em !important;
-	border-bottom: 1px solid var(--owui-paper-border, rgb(85 65 40 / 0.16)) !important;
+	border-bottom: 1px solid var(--owui-paper-border) !important;
 	text-align: start;
 	vertical-align: top;
 	max-width: 18rem;
 	white-space: normal;
 	overflow-wrap: anywhere;
-	color: var(--mist-ink) !important;
+	color: var(--owui-paper-ink) !important;
 }
 .reading-prose :where(th) {
+	--owui-link: var(--owui-paper-toolbar-link);
+	--owui-link-hover: var(--owui-paper-toolbar-link-hover);
+	--owui-selection-bg: var(--owui-paper-toolbar-selection-bg);
+	--owui-selection-ink: var(--owui-paper-toolbar-selection-ink);
+	--mist-ink: var(--owui-paper-toolbar-ink);
+	--mist-muted: var(--owui-paper-toolbar-muted);
+	--mist-border: var(--owui-paper-toolbar-border);
 	font-weight: 650 !important;
 	background: var(--owui-paper-toolbar, #f1e9db) !important;
-	color: var(--mist-ink) !important;
+	color: var(--owui-paper-toolbar-ink) !important;
+	border-color: var(--owui-paper-toolbar-border) !important;
 }
 .reading-prose :where(.tableWrapper, .table-wrapper, .overflow-x-auto, .markdown-table-wrap) {
 	max-width: 100%;
@@ -214,36 +370,43 @@ html.dark .reading-prose *::selection {
 }
 .reading-prose :where(.tableWrapper, .markdown-table-wrap) {
 	margin-block: 1.15em !important;
-	border: 1px solid var(--owui-paper-border, rgb(85 65 40 / 0.16));
+	border: 1px solid var(--owui-paper-border);
 	border-radius: 0.75rem;
 	background: var(--owui-paper-bg-soft, #fcf7ef);
-	box-shadow: inset 0 1px 0 var(--mist-highlight, transparent);
+	box-shadow: inset 0 1px 0 var(--owui-paper-highlight, transparent);
 }
 .reading-prose :where(.tableWrapper, .markdown-table-wrap) table {
 	margin-block: 0 !important;
 }
 .reading-prose :where(.tableWrapper, .markdown-table-wrap) tbody tr:nth-child(even) td {
-	background: color-mix(in srgb, var(--owui-paper-toolbar, #f1e9db) 62%, transparent);
+	background: color-mix(in srgb, var(--owui-paper-toolbar) 62%, transparent);
 }
 .reading-prose :where(.tableWrapper, .markdown-table-wrap) tbody tr:hover td {
-	background: color-mix(in srgb, var(--mist-accent, #2563eb) 7%, transparent);
+	background: color-mix(in srgb, var(--owui-paper-link) 8%, transparent);
 }
 .reading-prose :where(.tableWrapper, .markdown-table-wrap) tbody tr:last-child td {
 	border-bottom: 0 !important;
 }
 
 .reading-prose :where(pre) {
+	--owui-link: var(--owui-code-link);
+	--owui-link-hover: var(--owui-code-link-hover);
+	--owui-selection-bg: var(--owui-code-selection-bg);
+	--owui-selection-ink: var(--owui-code-selection-ink);
+	--mist-ink: var(--owui-code-ink);
+	--mist-muted: var(--owui-code-muted);
+	--mist-border: var(--owui-code-border);
 	max-width: 100%;
 	overflow-x: auto;
 	-webkit-overflow-scrolling: touch;
 	overscroll-behavior-x: contain;
 	margin-block: 1.15em !important;
 	padding: 0.9em 1em !important;
-	border: 1px solid var(--owui-paper-border, rgb(85 65 40 / 0.16)) !important;
+	border: 1px solid var(--owui-code-border) !important;
 	border-radius: 0.75rem !important;
 	background-color: var(--owui-code-bg, #f3ede3) !important;
 	background-image: none !important;
-	color: var(--mist-ink) !important;
+	color: var(--owui-code-ink) !important;
 	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace !important;
 	font-size: var(--owui-code-font-size, 14px) !important;
 	line-height: 1.6 !important;
@@ -253,12 +416,19 @@ html.dark .reading-prose *::selection {
 	font-variant-ligatures: none;
 }
 .note-code-block {
-	border: 1px solid var(--owui-paper-border, rgb(85 65 40 / 0.16));
+	border: 1px solid var(--owui-code-border);
 	border-radius: 0.75rem;
-	background-color: var(--owui-code-bg, #f3ede3);
+	background-color: var(--owui-code-bg);
 	overflow: hidden;
 }
 .note-code-header {
+	--owui-link: var(--owui-code-header-link);
+	--owui-link-hover: var(--owui-code-header-link-hover);
+	--owui-selection-bg: var(--owui-code-header-selection-bg);
+	--owui-selection-ink: var(--owui-code-header-selection-ink);
+	--mist-ink: var(--owui-code-header-ink);
+	--mist-muted: var(--owui-code-header-muted);
+	--mist-border: var(--owui-code-header-border);
 	display: flex;
 	justify-content: flex-end;
 	align-items: center;
@@ -266,7 +436,16 @@ html.dark .reading-prose *::selection {
 	min-height: 1.85rem;
 	padding: 0.15rem 0.45rem;
 	background-color: var(--owui-code-header-bg, #eae1d2);
-	border-bottom: 1px solid var(--owui-paper-border, rgb(85 65 40 / 0.16));
+	border-bottom: 1px solid var(--owui-code-header-border);
+	color: var(--owui-code-header-muted);
+}
+.note-code-header button {
+	border-radius: 0.45rem;
+	color: var(--owui-code-header-muted) !important;
+}
+.note-code-header button:hover {
+	background: color-mix(in srgb, var(--owui-code-header-link) 10%, transparent) !important;
+	color: var(--owui-code-header-ink) !important;
 }
 .reading-prose .note-code-block pre,
 .reading-prose .note-code-block .hljs {
@@ -275,21 +454,35 @@ html.dark .reading-prose *::selection {
 	border-radius: 0 !important;
 }
 .reading-prose .document-code-block {
-	border-color: var(--owui-paper-border, rgb(85 65 40 / 0.16)) !important;
-	background-color: var(--owui-code-bg, #f3ede3) !important;
+	border-color: var(--owui-code-border) !important;
+	background-color: var(--owui-code-bg) !important;
 	background-image: none !important;
 }
 .reading-prose .document-code-block > .sticky {
-	background-color: var(--owui-code-header-bg, #eae1d2) !important;
-	color: var(--mist-ink, #172334) !important;
-	border-bottom: 1px solid var(--owui-paper-border, rgb(85 65 40 / 0.16));
+	--owui-link: var(--owui-code-header-link);
+	--owui-link-hover: var(--owui-code-header-link-hover);
+	--owui-selection-bg: var(--owui-code-header-selection-bg);
+	--owui-selection-ink: var(--owui-code-header-selection-ink);
+	--mist-ink: var(--owui-code-header-ink);
+	--mist-muted: var(--owui-code-header-muted);
+	--mist-border: var(--owui-code-header-border);
+	background-color: var(--owui-code-header-bg) !important;
+	color: var(--owui-code-header-ink) !important;
+	border-bottom: 1px solid var(--owui-code-header-border) !important;
 }
 .reading-prose .document-code-block .document-code {
-	background-color: var(--owui-code-bg, #f3ede3) !important;
-	color: var(--mist-ink, #172334) !important;
+	--owui-link: var(--owui-code-link);
+	--owui-link-hover: var(--owui-code-link-hover);
+	--owui-selection-bg: var(--owui-code-selection-bg);
+	--owui-selection-ink: var(--owui-code-selection-ink);
+	--mist-ink: var(--owui-code-ink);
+	--mist-muted: var(--owui-code-muted);
+	--mist-border: var(--owui-code-border);
+	background-color: var(--owui-code-bg) !important;
+	color: var(--owui-code-ink) !important;
 }
 .reading-prose .document-code-block .document-code pre {
-	background-color: var(--owui-code-bg, #f3ede3) !important;
+	background-color: var(--owui-code-bg) !important;
 	background-image: none !important;
 	border-color: transparent !important;
 }
@@ -299,31 +492,31 @@ html.dark .reading-prose *::selection {
 }
 .owui-mist-app #main-content .reading-prose th {
 	background: var(--owui-paper-toolbar, #f1e9db) !important;
-	color: var(--mist-ink) !important;
-	border-color: var(--owui-paper-border, rgb(85 65 40 / 0.16)) !important;
+	color: var(--owui-paper-toolbar-ink) !important;
+	border-color: var(--owui-paper-toolbar-border) !important;
 }
 .owui-mist-app #main-content .reading-prose td {
-	border-color: var(--owui-paper-border, rgb(85 65 40 / 0.16)) !important;
-	color: var(--mist-ink) !important;
+	border-color: var(--owui-paper-border) !important;
+	color: var(--owui-paper-ink) !important;
 }
 .reading-prose :where(.document-code-block button) {
 	min-height: 1.75rem;
 	border-radius: 0.45rem;
-	color: var(--mist-muted, #526174);
+	color: var(--owui-code-header-muted) !important;
 }
 .reading-prose :where(.document-code-block button:hover) {
-	background: color-mix(in srgb, var(--mist-accent, #2563eb) 9%, transparent);
-	color: var(--mist-ink, #172334);
+	background: color-mix(in srgb, var(--owui-code-header-link) 10%, transparent) !important;
+	color: var(--owui-code-header-ink) !important;
 }
 .reading-prose :where(.document-code-block button:focus-visible) {
-	outline: 2px solid var(--mist-accent, #2563eb);
+	outline: 2px solid var(--owui-code-header-link);
 	outline-offset: 1px;
 }
 .reading-prose :where(.document-code) {
-	color: var(--mist-ink, inherit);
+	color: var(--owui-code-ink, inherit);
 }
 html.dark .reading-prose :where(pre) {
-	background-color: var(--owui-code-bg, #111317) !important;
+	background-color: var(--owui-code-bg) !important;
 }
 .reading-prose :where(pre code) {
 	padding: 0 !important;
@@ -335,10 +528,18 @@ html.dark .reading-prose :where(pre) {
 	word-break: inherit !important;
 }
 .reading-prose :where(:not(pre) > code) {
+	--owui-link: var(--owui-paper-toolbar-link);
+	--owui-link-hover: var(--owui-paper-toolbar-link-hover);
+	--owui-selection-bg: var(--owui-paper-toolbar-selection-bg);
+	--owui-selection-ink: var(--owui-paper-toolbar-selection-ink);
+	--mist-ink: var(--owui-paper-toolbar-ink);
+	--mist-muted: var(--owui-paper-toolbar-muted);
+	--mist-border: var(--owui-paper-toolbar-border);
 	padding: 0.14em 0.38em !important;
-	border: 1px solid color-mix(in srgb, var(--mist-border, #cbd5e1) 70%, transparent);
+	border: 1px solid var(--owui-paper-toolbar-border);
 	border-radius: 0.38rem;
 	background: var(--owui-paper-toolbar, #f1e9db);
+	color: var(--owui-paper-toolbar-ink);
 	font-size: 0.9em !important;
 	font-weight: 400 !important;
 	overflow-wrap: anywhere;
@@ -351,6 +552,56 @@ html.dark .reading-prose :where(pre) {
 }
 .reading-prose :where(.katex) {
 	font-size: 1.04em;
+}
+
+/* Contrast-checked syntax tokens for highlight.js code in notes. */
+.reading-prose .hljs-comment,
+.reading-prose .hljs-quote {
+	color: var(--owui-code-syntax-comment) !important;
+}
+.reading-prose .hljs-keyword,
+.reading-prose .hljs-selector-tag,
+.reading-prose .hljs-doctag {
+	color: var(--owui-code-syntax-keyword) !important;
+}
+.reading-prose .hljs-string,
+.reading-prose .hljs-regexp,
+.reading-prose .hljs-addition {
+	color: var(--owui-code-syntax-string) !important;
+}
+.reading-prose .hljs-number,
+.reading-prose .hljs-literal,
+.reading-prose .hljs-symbol,
+.reading-prose .hljs-bullet {
+	color: var(--owui-code-syntax-number) !important;
+}
+.reading-prose .hljs-title,
+.reading-prose .hljs-section,
+.reading-prose .hljs-function {
+	color: var(--owui-code-syntax-title) !important;
+}
+.reading-prose .hljs-built_in,
+.reading-prose .hljs-type,
+.reading-prose .hljs-class {
+	color: var(--owui-code-syntax-builtin) !important;
+}
+.reading-prose .hljs-attr,
+.reading-prose .hljs-attribute,
+.reading-prose .hljs-tag,
+.reading-prose .hljs-name {
+	color: var(--owui-code-syntax-attr) !important;
+}
+.reading-prose .hljs-selector-class,
+.reading-prose .hljs-selector-id {
+	color: var(--owui-code-syntax-selector) !important;
+}
+.reading-prose .hljs-variable,
+.reading-prose .hljs-template-variable {
+	color: var(--owui-code-syntax-variable) !important;
+}
+.reading-prose .document-code .shiki,
+.reading-prose .document-code .shiki span {
+	background-color: transparent !important;
 }
 
 /* The editor surface is transparent so notes share the same paper pane as knowledge Markdown. */
@@ -366,6 +617,14 @@ html.dark .reading-prose :where(pre) {
 .note-reading .ProseMirror {
 	background-color: transparent !important;
 	border-radius: 0 !important;
+	color: var(--owui-paper-ink) !important;
+}
+/* Keep the global rich-text editor surface for other ProseMirror editors,
+ * but remove the extra translucent layer inside the note reader paper. */
+.owui-mist-app #main-content .note-reading .ProseMirror {
+	background-color: transparent !important;
+	border-radius: 0 !important;
+	color: var(--owui-paper-ink) !important;
 }
 
 /* Keep note status/controls from covering the reading column on narrow screens. */
@@ -397,4 +656,98 @@ html.dark .reading-prose :where(pre) {
 	.reading-prose :where(h2) {
 		font-size: 1.36em !important;
 	}
+}
+
+/* Portaled reader menus use the same local soft-paper palette as outline popovers. */
+.reader-menu {
+	--mist-ink: var(--owui-paper-soft-ink);
+	--mist-muted: var(--owui-paper-soft-muted);
+	--mist-accent: var(--owui-paper-soft-link);
+	--mist-accent-text: var(--owui-paper-soft-link);
+	--mist-border: var(--owui-paper-soft-border);
+	--owui-selection-bg: var(--owui-paper-soft-selection-bg);
+	--owui-selection-ink: var(--owui-paper-soft-selection-ink);
+	background-color: var(--owui-paper-bg-soft, #fcf7ef) !important;
+	color: var(--owui-paper-soft-ink, #0b1118) !important;
+	border-color: var(--owui-paper-soft-border, rgb(85 65 40 / 0.16)) !important;
+	box-shadow: 0 12px 34px var(--owui-paper-shadow, rgb(19 32 48 / 0.12)) !important;
+}
+.reader-menu :where(button, a) {
+	color: var(--owui-paper-soft-ink) !important;
+}
+.reader-menu :where(button, a):hover {
+	background-color: color-mix(in srgb, var(--owui-paper-soft-link) 10%, transparent) !important;
+	color: var(--owui-paper-soft-ink) !important;
+}
+.reader-menu :where(button, a):disabled {
+	color: var(--owui-paper-soft-muted) !important;
+	opacity: 0.45;
+}
+.reader-menu hr {
+	border-color: var(--owui-paper-soft-border) !important;
+}
+
+/* Floating note formatting toolbar (portaled outside the paper pane). */
+.reader-formatting-toolbar {
+	--mist-ink: var(--owui-paper-toolbar-ink);
+	--mist-muted: var(--owui-paper-toolbar-muted);
+	--mist-accent: var(--owui-paper-toolbar-link);
+	--mist-accent-text: var(--owui-paper-toolbar-link);
+	--mist-border: var(--owui-paper-toolbar-border);
+	background-color: var(--owui-paper-toolbar, #f1e9db) !important;
+	color: var(--owui-paper-toolbar-ink, #0b1118) !important;
+	border-color: var(--owui-paper-toolbar-border, rgb(85 65 40 / 0.16)) !important;
+	box-shadow: 0 12px 34px var(--owui-paper-shadow, rgb(19 32 48 / 0.12)) !important;
+}
+.reader-formatting-toolbar button {
+	color: var(--owui-paper-toolbar-ink) !important;
+}
+.reader-formatting-toolbar button:hover,
+.reader-formatting-toolbar button[class*='bg-gray'] {
+	background-color: color-mix(in srgb, var(--owui-paper-toolbar-link) 14%, transparent) !important;
+	color: var(--owui-paper-toolbar-ink) !important;
+}
+
+/*
+ * Reader-mode navigation chrome. Only while a visible note/knowledge reader is
+ * active (hidden page tabs keep data-reader-active="false" and .hidden), give
+ * the outer tab bar and collapsed sidebar rail a translucent local paper
+ * backing plus contrast-checked foreground so the wallpaper still shows through
+ * without washing out labels and icons.
+ */
+html[data-owui-appearance='on']:has([data-reader-active='true']:not(.hidden *)) [data-panel-tab-bar] {
+	background-color: var(--owui-paper-toolbar);
+	background-color: color-mix(in srgb, var(--owui-paper-toolbar) 78%, transparent);
+	border-bottom: 1px solid var(--owui-paper-toolbar-border);
+	color: var(--owui-paper-toolbar-ink);
+	backdrop-filter: blur(calc(var(--mist-navigation-blur, 18px) * 0.6)) saturate(1.05);
+	-webkit-backdrop-filter: blur(calc(var(--mist-navigation-blur, 18px) * 0.6)) saturate(1.05);
+}
+html[data-owui-appearance='on']:has([data-reader-active='true']:not(.hidden *)) [data-panel-tab-bar] .panel-tab {
+	color: var(--owui-paper-toolbar-ink) !important;
+}
+html[data-owui-appearance='on']:has([data-reader-active='true']:not(.hidden *)) [data-panel-tab-bar] .panel-tab:has([role='tab'][aria-selected='true']) {
+	background-color: color-mix(in srgb, var(--owui-paper-toolbar-link) 16%, transparent) !important;
+	color: var(--owui-paper-toolbar-ink) !important;
+}
+html[data-owui-appearance='on']:has([data-reader-active='true']:not(.hidden *)) [data-panel-tab-bar] :where(button, a, svg) {
+	color: var(--owui-paper-toolbar-ink) !important;
+}
+html[data-owui-appearance='on']:has([data-reader-active='true']:not(.hidden *)) [data-panel-tab-bar] :where(button, a):hover {
+	background-color: color-mix(in srgb, var(--owui-paper-toolbar-link) 14%, transparent) !important;
+	color: var(--owui-paper-toolbar-ink) !important;
+}
+html[data-owui-appearance='on']:has([data-reader-active='true']:not(.hidden *)) .owui-reader-rail {
+	background-color: var(--owui-paper-toolbar) !important;
+	background-color: color-mix(in srgb, var(--owui-paper-toolbar) 78%, transparent) !important;
+	border-inline-end-color: var(--owui-paper-toolbar-border) !important;
+	color: var(--owui-paper-toolbar-ink) !important;
+	backdrop-filter: blur(calc(var(--mist-navigation-blur, 18px) * 0.6)) saturate(1.05);
+	-webkit-backdrop-filter: blur(calc(var(--mist-navigation-blur, 18px) * 0.6)) saturate(1.05);
+}
+html[data-owui-appearance='on']:has([data-reader-active='true']:not(.hidden *)) .owui-reader-rail :where(a, button) {
+	color: var(--owui-paper-toolbar-ink) !important;
+}
+html[data-owui-appearance='on']:has([data-reader-active='true']:not(.hidden *)) .owui-reader-rail :where(a, button):hover {
+	background-color: color-mix(in srgb, var(--owui-paper-toolbar-link) 14%, transparent) !important;
 }

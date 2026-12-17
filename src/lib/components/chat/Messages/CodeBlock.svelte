@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { highlightCodeBlock } from '$lib/utils/codeHighlight';
+	import { READER_PAPER_BACKGROUNDS } from '$lib/appearance/color';
 	import { toast } from 'svelte-sonner';
 	import { getContext, onMount, tick, onDestroy } from 'svelte';
 	import type { Writable } from 'svelte/store';
@@ -73,7 +74,9 @@
 		const generation = ++highlightGeneration;
 		highlightedCode = null;
 		try {
-			const html = await highlightCodeBlock(code, language);
+			const html = await highlightCodeBlock(code, language, {
+				contrastBackground: READER_PAPER_BACKGROUNDS.light.code
+			});
 			if (generation === highlightGeneration) highlightedCode = html;
 		} catch {
 			// Keep the escaped source visible if a grammar cannot be loaded.

@@ -309,7 +309,7 @@
 			>
 			{#if !noOriginal && (originalLoaded || previewError)}<button
 					type="button"
-					class="file-reader__action shrink-0 rounded px-1 py-0.5 {state.mode === 'preview'
+					class="file-reader__action file-reader__action--muted shrink-0 rounded px-1 py-0.5 {state.mode === 'preview'
 						? ''
 						: 'text-gray-400'}"
 					aria-pressed={state.mode === 'preview'}
@@ -317,7 +317,7 @@
 				>{/if}
 			<button
 				type="button"
-				class="file-reader__action shrink-0 rounded px-1 py-0.5 {state.mode === 'indexed'
+				class="file-reader__action file-reader__action--muted shrink-0 rounded px-1 py-0.5 {state.mode === 'indexed'
 					? ''
 					: 'text-gray-400'}"
 				aria-pressed={state.mode === 'indexed'}
@@ -327,7 +327,7 @@
 				{#if state.editing}
 					<button
 						type="button"
-						class="file-reader__action flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-normal text-gray-600 transition hover:bg-gray-100 hover:text-gray-900 disabled:opacity-60 dark:text-gray-400 dark:hover:bg-gray-850 dark:hover:text-white"
+						class="file-reader__action file-reader__action--muted flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-normal transition hover:bg-gray-100 hover:text-gray-900 disabled:opacity-60 dark:text-gray-400 dark:hover:bg-gray-850 dark:hover:text-white"
 						disabled={saving}
 						on:click={() => (state = { ...state, draft: state.indexed ?? '', editing: false })}
 						>{$i18n.t('Cancel')}</button
@@ -343,7 +343,7 @@
 				{:else}
 					<button
 						type="button"
-						class="file-reader__action flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-normal text-gray-600 transition hover:bg-gray-100 hover:text-gray-900 disabled:opacity-60 dark:text-gray-400 dark:hover:bg-gray-850 dark:hover:text-white"
+						class="file-reader__action file-reader__action--muted flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-normal transition hover:bg-gray-100 hover:text-gray-900 disabled:opacity-60 dark:text-gray-400 dark:hover:bg-gray-850 dark:hover:text-white"
 						on:click={() => {
 							state = { ...state, mode: 'indexed', editing: true, draft: state.indexed ?? '' };
 						}}>{$i18n.t('Edit')}</button
@@ -356,6 +356,7 @@
 				>
 				<div slot="content">
 					<DropdownMenu
+						className="reader-menu min-w-[10.625rem]"
 						><button type="button" on:click={download}>{$i18n.t('Download')}</button
 						>{#if state.mode === 'preview' && !noOriginal}<button
 								type="button"
@@ -367,7 +368,7 @@
 								>{showRaw ? $i18n.t('Rendered preview') : $i18n.t('View source')}</button
 							>{/if}
 						<hr class="border-base-100 dark:border-base-800" />
-						<DropdownSub closeOnSelect contentClass="select-none z-50">
+						<DropdownSub closeOnSelect contentClass="reader-menu select-none z-50">
 							<button
 								type="button"
 								slot="trigger"
@@ -452,31 +453,46 @@
 </div>
 
 <style>
-		.file-reader {
+	.file-reader {
+		--mist-ink: var(--owui-paper-ink);
+		--mist-muted: var(--owui-paper-muted);
+		--mist-accent: var(--owui-paper-link);
+		--mist-accent-text: var(--owui-paper-link);
+		--mist-border: var(--owui-paper-border);
+		--mist-document-ink: var(--owui-paper-ink);
+		--mist-document-muted: var(--owui-paper-muted);
+		--mist-document-shadow: none;
 		background-color: var(--owui-paper-bg, #f8f1e6) !important;
 		background-image: none !important;
-		color: var(--mist-ink, #172334);
+		color: var(--owui-paper-ink, #0b1118);
 	}
 	.file-reader__toolbar {
+		--mist-ink: var(--owui-paper-toolbar-ink);
+		--mist-muted: var(--owui-paper-toolbar-muted);
+		--mist-accent: var(--owui-paper-toolbar-link);
+		--mist-accent-text: var(--owui-paper-toolbar-link);
+		--mist-border: var(--owui-paper-toolbar-border);
+		--mist-document-ink: var(--owui-paper-toolbar-ink);
+		--mist-document-muted: var(--owui-paper-toolbar-muted);
 		background-color: var(--owui-paper-toolbar, #f1e9db) !important;
-		border-bottom: 1px solid var(--owui-paper-border, rgb(85 65 40 / 0.16));
-		color: var(--mist-muted, #526174);
+		border-bottom: 1px solid var(--owui-paper-toolbar-border, rgb(85 65 40 / 0.16));
+		color: var(--owui-paper-toolbar-muted, #4d5d6e);
 	}
 	.file-reader__name {
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-		color: var(--mist-muted, #526174);
+		color: var(--owui-paper-toolbar-muted, #4d5d6e);
 		font-size: 0.8125rem;
 		line-height: 1.35;
 	}
 	.file-reader__back {
-		color: var(--mist-ink, #172334);
+		color: var(--owui-paper-toolbar-ink, #0b1118) !important;
 		border-radius: 0.5rem;
 		transition: background-color 120ms ease;
 	}
 	.file-reader__back:hover {
-		background: color-mix(in srgb, var(--mist-accent, #2563eb) 9%, transparent);
+		background: color-mix(in srgb, var(--owui-paper-toolbar-link, #1d4ed8) 9%, transparent);
 	}
 	.file-reader__action {
 		min-height: 2rem;
@@ -488,22 +504,29 @@
 			border-color 120ms ease,
 			color 120ms ease;
 	}
+	.file-reader__action--muted {
+		color: var(--owui-paper-toolbar-muted, #4d5d6e);
+	}
 	.file-reader__action[aria-pressed] {
-		color: var(--mist-muted, #526174);
+		color: var(--owui-paper-toolbar-muted, #4d5d6e);
 	}
 	.file-reader__action[aria-pressed]:hover {
-		background: color-mix(in srgb, var(--mist-accent, #2563eb) 9%, transparent);
-		color: var(--mist-ink, #172334);
+		background: color-mix(in srgb, var(--owui-paper-toolbar-link, #1d4ed8) 9%, transparent);
+		color: var(--owui-paper-toolbar-ink, #0b1118);
 	}
 	.file-reader__action[aria-pressed='true'] {
-		border-color: color-mix(in srgb, var(--mist-accent, #2563eb) 38%, var(--mist-border, #cbd5e1));
-		background: color-mix(in srgb, var(--mist-accent, #2563eb) 11%, transparent);
-		color: var(--mist-ink, #172334);
+		border-color: color-mix(
+			in srgb,
+			var(--owui-paper-toolbar-link, #1d4ed8) 38%,
+			var(--owui-paper-toolbar-border, rgb(85 65 40 / 0.16))
+		);
+		background: color-mix(in srgb, var(--owui-paper-toolbar-link, #1d4ed8) 11%, transparent);
+		color: var(--owui-paper-toolbar-ink, #0b1118);
 		font-weight: 600;
 	}
 	.file-reader__action:focus-visible,
 	.file-reader__back:focus-visible {
-		outline: 2px solid var(--mist-accent, #2563eb);
+		outline: 2px solid var(--owui-paper-toolbar-link, #1d4ed8);
 		outline-offset: 2px;
 	}
 	@media (max-width: 640px) {
@@ -520,7 +543,7 @@
 			line-height: 1.45;
 			padding-inline: 0.25rem;
 			font-size: 0.8125rem;
-			color: var(--mist-ink, #172334);
+			color: var(--owui-paper-toolbar-ink, #0b1118);
 		}
 		.file-reader__actions {
 			width: 100%;
@@ -550,6 +573,6 @@
 		z-index: 999;
 		background-color: var(--owui-paper-bg, #f8f1e6) !important;
 		background-image: none !important;
-		color: var(--mist-ink, #172334);
+		color: var(--owui-paper-ink, #0b1118);
 	}
 </style>

@@ -28,7 +28,7 @@
 		aria-label={$i18n.t('Page menu')}><EllipsisHorizontal className="size-3.5" /></button
 	>
 	<div slot="content">
-		<DropdownMenu className="note-tab-options min-w-48 text-sm">
+		<DropdownMenu className="reader-menu note-tab-options min-w-48 text-sm">
 			{#if editable}
 				<button class="w-full text-start px-3 py-1.5" on:click={() => onCreate(page.id)}
 					>{$i18n.t('Add subpage')}</button

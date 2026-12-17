@@ -192,6 +192,134 @@ export function themeIsDark(theme: ResolvedAppearanceTheme): boolean {
 	return theme === 'dark';
 }
 
+/**
+ * Local paper/chrome backgrounds used by notes and knowledge Markdown readers.
+ * These stay fixed per light/dark theme, so their foreground colours must be
+ * derived from these actual local backgrounds instead of the wallpaper-aware
+ * global --mist-ink (which can flip with wallpaper luminance).
+ */
+export const READER_PAPER_BACKGROUNDS: Record<
+	ResolvedAppearanceTheme,
+	{
+		paper: string;
+		soft: string;
+		toolbar: string;
+		code: string;
+		codeHeader: string;
+	}
+> = {
+	light: {
+		paper: '#f8f1e6',
+		soft: '#fcf7ef',
+		toolbar: '#f1e9db',
+		code: '#f3ede3',
+		codeHeader: '#eae1d2'
+	},
+	dark: {
+		paper: '#18191d',
+		soft: '#1d1f24',
+		toolbar: '#202227',
+		code: '#111317',
+		codeHeader: '#1d2026'
+	}
+};
+
+const LIGHT_CODE_SYNTAX: Record<string, string> = {
+	comment: '#6e7781',
+	keyword: '#cf222e',
+	string: '#0a3069',
+	number: '#0550ae',
+	title: '#8250df',
+	builtin: '#953800',
+	attr: '#116329',
+	tag: '#116329',
+	selector: '#6639ba',
+	type: '#953800',
+	variable: '#953800'
+};
+
+const DARK_CODE_SYNTAX: Record<string, string> = {
+	comment: '#8b949e',
+	keyword: '#ff7b72',
+	string: '#a5d6ff',
+	number: '#79c0ff',
+	title: '#d2a8ff',
+	builtin: '#ffa657',
+	attr: '#7ee787',
+	tag: '#7ee787',
+	selector: '#d2a8ff',
+	type: '#ffa657',
+	variable: '#ffa657'
+};
+
+function readerSurfaceTokens(background: string, accent: string, borderAlpha: number) {
+	const ink = ensureContrast(readableForeground(background), background, 4.5);
+	const muted = mutedForeground(ink, [background]);
+	const link = ensureContrast(accent, background, 4.5);
+	const linkHover = ensureContrast(accent, background, 5.5);
+	const selectionBg = mixHex(background, accent, 0.26);
+	const selectionInk = ensureContrast(ink, selectionBg, 4.5);
+	return {
+		ink,
+		muted,
+		link,
+		linkHover,
+		border: rgbaFromHex(ink, borderAlpha),
+		borderStrong: rgbaFromHex(ink, Math.min(0.62, borderAlpha + 0.16)),
+		selectionBg,
+		selectionInk
+	};
+}
+
+export function readerColorTokens(
+	theme: ResolvedAppearanceTheme,
+	accent: string,
+	borderStrength = 24
+): Record<string, string> {
+	const surfaces = READER_PAPER_BACKGROUNDS[theme];
+	const borderAlpha = Math.min(0.32, Math.max(0.12, borderStrength / 100));
+	const paper = readerSurfaceTokens(surfaces.paper, accent, borderAlpha);
+	const soft = readerSurfaceTokens(surfaces.soft, accent, borderAlpha);
+	const toolbar = readerSurfaceTokens(surfaces.toolbar, accent, borderAlpha);
+	const code = readerSurfaceTokens(surfaces.code, accent, borderAlpha);
+	const codeHeader = readerSurfaceTokens(surfaces.codeHeader, accent, borderAlpha);
+	const syntax = theme === 'dark' ? DARK_CODE_SYNTAX : LIGHT_CODE_SYNTAX;
+	const inkIsDark = relativeLuminance(paper.ink) < 0.5;
+
+	const tokens: Record<string, string> = {
+		'--owui-paper-bg': surfaces.paper,
+		'--owui-paper-bg-soft': surfaces.soft,
+		'--owui-paper-toolbar': surfaces.toolbar,
+		'--owui-code-bg': surfaces.code,
+		'--owui-code-header-bg': surfaces.codeHeader,
+		'--owui-paper-shadow': rgbaFromHex('#000000', inkIsDark ? 0.12 : 0.28),
+		'--owui-paper-highlight': rgbaFromHex('#ffffff', inkIsDark ? 0.5 : 0.15)
+	};
+
+	for (const [prefix, surface] of [
+		['--owui-paper', paper],
+		['--owui-paper-soft', soft],
+		['--owui-paper-toolbar', toolbar],
+		['--owui-code', code],
+		['--owui-code-header', codeHeader]
+	] as const) {
+		tokens[`${prefix}-ink`] = surface.ink;
+		tokens[`${prefix}-muted`] = surface.muted;
+		tokens[`${prefix}-link`] = surface.link;
+		tokens[`${prefix}-link-hover`] = surface.linkHover;
+		tokens[`${prefix}-border`] = surface.border;
+		tokens[`${prefix}-border-strong`] = surface.borderStrong;
+		tokens[`${prefix}-selection-bg`] = surface.selectionBg;
+		tokens[`${prefix}-selection-ink`] = surface.selectionInk;
+	}
+
+	for (const [name, color] of Object.entries(syntax)) {
+		tokens[`--owui-code-syntax-${name}`] = ensureContrast(color, surfaces.code, 4.5);
+	}
+
+	return tokens;
+}
+
 export function sanitizeCssColor(value: string, fallback: string): string {
 	return parseHex(value) ? value : fallback;
 }

@@ -419,6 +419,8 @@
 	export let collaboration = false;
 
 	export let showFormattingToolbar = true;
+	/** Use reader-local paper/toolbar contrast tokens for note formatting menus. */
+	export let readerSurface = false;
 	/** Adds a comment action to the selection toolbar. */
 	export let onComment: (() => void) | null = null;
 
@@ -1639,7 +1641,7 @@
 		class="p-0"
 		style="visibility: hidden; opacity: 0; position: absolute; z-index: 9999;"
 	>
-		<FormattingButtons {editor} {onComment} />
+		<FormattingButtons {editor} {onComment} {readerSurface} />
 	</div>
 
 	<div
@@ -1649,7 +1651,7 @@
 		class="p-0"
 		style="visibility: hidden; opacity: 0; position: absolute; z-index: 9999;"
 	>
-		<FormattingButtons {editor} />
+		<FormattingButtons {editor} {readerSurface} />
 	</div>
 {/if}
 

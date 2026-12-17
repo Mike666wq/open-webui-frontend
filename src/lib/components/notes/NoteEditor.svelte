@@ -14,7 +14,7 @@
 	import { updateFolderChatLists } from '$lib/stores/folderStates';
 	import { closeChatTabs } from '$lib/stores/chatViewStates';
 	import { getPageContext, onTabLeave } from '$lib/utils/page';
-	const { goto, url: pageUrl, tab: pageTab } = getPageContext();
+	const { goto, url: pageUrl, tab: pageTab, active: pageActive } = getPageContext();
 
 	import CommentButton from '$lib/components/comments/CommentButton.svelte';
 	import {
@@ -1455,6 +1455,7 @@ ${content}
 	aria-modal={expandedNote ? true : undefined}
 	aria-label={expandedNote ? note?.title : undefined}
 	class:note-expanded={expandedNote}
+	data-reader-active={$pageActive ? 'true' : 'false'}
 	class="note-root w-full h-full flex"
 >
 	<div class="h-full flex flex-col min-w-0 flex-1 relative">
@@ -1567,6 +1568,7 @@ ${content}
 								{/if}
 
 								<NoteMenu
+									menuClass="reader-menu"
 									bind:autoFormat
 									showPageLayout
 									showAutoFormat={note?.write_access ?? false}
@@ -1832,6 +1834,7 @@ ${content}
 
 							{#if note?.write_access}
 								<RecordMenu
+									menuClass="reader-menu"
 									onRecord={async () => {
 										displayMediaRecord = false;
 										const issue = microphoneAccessIssue();
@@ -2033,6 +2036,7 @@ ${content}
 									{#each [activePage] as renderedPage (`${note.id}:${renderedPage.id}:${renderedPage.generation}:${autoFormat}`)}
 										<RichTextInput
 											{autoFormat}
+											readerSurface={true}
 											bind:this={inputElement}
 											on:editor={(event) => {
 												editor = event.detail;
@@ -2241,6 +2245,16 @@ ${content}
 		flex-direction: column;
 		gap: 0.15rem;
 		padding-top: 0.2rem;
+		color: var(--owui-paper-ink, #0b1118);
+	}
+	.note-header__bar :global(button.text-base-500),
+	.note-meta-row :global(.text-base-500),
+	.note-meta-row :global(.text-base-400) {
+		color: var(--owui-paper-muted, #4d5d6e);
+	}
+	.note-header__bar :global(button.text-base-500:hover),
+	.note-meta-row :global(button.text-base-500:hover) {
+		color: var(--owui-paper-ink, #0b1118);
 	}
 	.note-header--compact {
 		gap: 0;
@@ -2278,22 +2292,22 @@ ${content}
 		font-weight: 650;
 		line-height: 1.32;
 		letter-spacing: 0.01em;
-		color: var(--mist-ink, #172334) !important;
+		color: var(--owui-paper-ink, #0b1118) !important;
 		background-color: transparent !important;
 		border: 0 !important;
 		box-shadow: none !important;
 		border-radius: 0.35rem;
-		caret-color: var(--mist-accent, #2563eb);
+		caret-color: var(--owui-paper-link, #2563eb);
 	}
 	.note-title-input:focus-visible {
-		outline: 2px solid color-mix(in srgb, var(--mist-accent, #2563eb) 45%, transparent);
+		outline: 2px solid color-mix(in srgb, var(--owui-paper-link, #2563eb) 45%, transparent);
 		outline-offset: 2px;
 	}
 	.note-title-input[readonly] {
 		cursor: text;
 	}
 	.note-title-input::placeholder {
-		color: var(--mist-muted, #526174);
+		color: var(--owui-paper-muted, #4d5d6e);
 		font-weight: 500;
 	}
 	.note-mode-button {
@@ -2302,11 +2316,11 @@ ${content}
 		justify-content: center;
 		min-height: 2rem;
 		padding: 0 0.65rem;
-		border: 1px solid var(--mist-border, #cbd5e1);
+		border: 1px solid var(--owui-paper-border, rgb(85 65 40 / 0.16));
 		border-radius: 0.6rem;
 		font-size: 0.78rem;
 		font-weight: 550;
-		color: var(--mist-ink, #172334);
+		color: var(--owui-paper-ink, #0b1118);
 		background: transparent;
 		white-space: nowrap;
 		transition:
@@ -2315,42 +2329,42 @@ ${content}
 			color 120ms ease;
 	}
 	.note-mode-button:hover {
-		background: color-mix(in srgb, var(--mist-accent, #2563eb) 9%, transparent);
-		border-color: color-mix(in srgb, var(--mist-accent, #2563eb) 35%, var(--mist-border, #cbd5e1));
+		background: color-mix(in srgb, var(--owui-paper-link, #2563eb) 9%, transparent);
+		border-color: color-mix(in srgb, var(--owui-paper-link, #2563eb) 35%, var(--owui-paper-border, rgb(85 65 40 / 0.16)));
 	}
 	.note-mode-button:focus-visible,
 	.note-header__action:focus-visible,
 	.note-meta-row button:focus-visible {
-		outline: 2px solid var(--mist-accent, #2563eb);
+		outline: 2px solid var(--owui-paper-link, #2563eb);
 		outline-offset: 2px;
 	}
 	.note-mode-button--primary {
-		border-color: color-mix(in srgb, var(--mist-accent, #2563eb) 55%, var(--mist-border, #cbd5e1));
-		background: color-mix(in srgb, var(--mist-accent, #2563eb) 12%, transparent);
+		border-color: color-mix(in srgb, var(--owui-paper-link, #2563eb) 55%, var(--owui-paper-border, rgb(85 65 40 / 0.16)));
+		background: color-mix(in srgb, var(--owui-paper-link, #2563eb) 12%, transparent);
 	}
 	.note-mode-button--active {
-		border-color: color-mix(in srgb, var(--mist-accent, #2563eb) 45%, var(--mist-border, #cbd5e1));
+		border-color: color-mix(in srgb, var(--owui-paper-link, #2563eb) 45%, var(--owui-paper-border, rgb(85 65 40 / 0.16)));
 	}
 	.note-header__action {
 		min-height: 2rem;
-		border-color: var(--mist-border, #cbd5e1);
-		color: var(--mist-ink, #172334);
+		border-color: var(--owui-paper-border, rgb(85 65 40 / 0.16));
+		color: var(--owui-paper-ink, #0b1118);
 		white-space: nowrap;
 		transition:
 			background-color 120ms ease,
 			border-color 120ms ease;
 	}
 	.note-header__action:hover {
-		background: color-mix(in srgb, var(--mist-accent, #2563eb) 9%, transparent);
-		border-color: color-mix(in srgb, var(--mist-accent, #2563eb) 35%, var(--mist-border, #cbd5e1));
+		background: color-mix(in srgb, var(--owui-paper-link, #2563eb) 9%, transparent);
+		border-color: color-mix(in srgb, var(--owui-paper-link, #2563eb) 35%, var(--owui-paper-border, rgb(85 65 40 / 0.16)));
 	}
 	.note-header__action[aria-pressed='true'] {
-		border-color: color-mix(in srgb, var(--mist-accent, #2563eb) 45%, var(--mist-border, #cbd5e1));
-		background: color-mix(in srgb, var(--mist-accent, #2563eb) 11%, transparent);
+		border-color: color-mix(in srgb, var(--owui-paper-link, #2563eb) 45%, var(--owui-paper-border, rgb(85 65 40 / 0.16)));
+		background: color-mix(in srgb, var(--owui-paper-link, #2563eb) 11%, transparent);
 	}
 	.note-meta-row {
 		line-height: 1.6;
-		color: var(--mist-muted, #526174);
+		color: var(--owui-paper-muted, #4d5d6e);
 	}
 	.note-meta-row button {
 		border-radius: 0.5rem;
@@ -2359,16 +2373,16 @@ ${content}
 			color 120ms ease;
 	}
 	.note-meta-action {
-		color: var(--mist-muted, #526174);
+		color: var(--owui-paper-muted, #4d5d6e);
 		white-space: nowrap;
 	}
 	.note-meta-action:hover {
-		color: var(--mist-ink, #172334);
-		background: color-mix(in srgb, var(--mist-accent, #2563eb) 7%, transparent);
+		color: var(--owui-paper-ink, #0b1118);
+		background: color-mix(in srgb, var(--owui-paper-link, #2563eb) 7%, transparent);
 	}
 	.note-save-button {
-		border-color: var(--mist-border, #cbd5e1);
-		color: var(--mist-ink, #172334);
+		border-color: var(--owui-paper-border, rgb(85 65 40 / 0.16));
+		color: var(--owui-paper-ink, #0b1118);
 	}
 	@media (max-width: 640px) {
 		.note-mode-button,
@@ -2418,6 +2432,6 @@ ${content}
 		padding-top: env(safe-area-inset-top);
 		padding-bottom: env(safe-area-inset-bottom);
 		background-color: var(--owui-paper-bg, #f8f1e6) !important;
-		color: var(--mist-ink, #172334);
+		color: var(--owui-paper-ink, #0b1118) !important;
 	}
 </style>

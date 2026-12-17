@@ -32,6 +32,7 @@
 
 	export let show = false;
 	export let className = 'max-w-[11.25rem]';
+	export let menuClass = '';
 
 	export let onDownload = (type) => {};
 	export let onAccess: (() => void) | null = null;
@@ -68,7 +69,7 @@
 	<slot />
 
 	<div slot="content">
-		<DropdownMenu className="min-w-[11.25rem]">
+		<DropdownMenu className="{menuClass} min-w-[11.25rem]">
 			{#if onAccess}
 				<button
 					type="button"
@@ -92,7 +93,7 @@
 			{/if}
 
 			{#if onMove && (folderId || $folders.length > 0)}
-				<DropdownSub contentClass="select-none z-50 max-h-52 overflow-y-auto scrollbar-hidden">
+				<DropdownSub contentClass="{menuClass} select-none z-50 max-h-52 overflow-y-auto scrollbar-hidden">
 					<button
 						slot="trigger"
 						class="flex h-[1.6875rem] w-full cursor-pointer items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
@@ -143,7 +144,7 @@
 				<hr class="border-base-100 dark:border-base-800" />
 			{/if}
 			{#if showPageLayout}
-				<DropdownSub closeOnSelect contentClass="select-none z-50">
+				<DropdownSub closeOnSelect contentClass="{menuClass} select-none z-50">
 					<button
 						type="button"
 						slot="trigger"
@@ -183,7 +184,7 @@
 				</DropdownSub>
 				<hr class="border-base-100 dark:border-base-800" />
 			{/if}
-			<DropdownSub contentClass="select-none z-50">
+			<DropdownSub contentClass="{menuClass} select-none z-50">
 				<button
 					slot="trigger"
 					class="flex h-[1.6875rem] w-full cursor-pointer items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
@@ -245,7 +246,7 @@
 			{/if}
 
 			{#if onCopyLink || onCopyToClipboard}
-				<DropdownSub contentClass="select-none z-50">
+				<DropdownSub contentClass="{menuClass} select-none z-50">
 					<button
 						slot="trigger"
 						class="flex h-[1.6875rem] w-full cursor-pointer items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
