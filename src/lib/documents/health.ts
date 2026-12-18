@@ -118,6 +118,10 @@ export const splitHighlightedContent = (
 };
 
 const ISSUE_LABELS: Record<string, [string, string]> = {
+	original_missing: ['原始文件缺失', 'Original file missing'],
+	attachment_missing: ['附件缺失', 'Missing attachment'],
+	attachment_ambiguous: ['找到多个同名附件', 'Multiple attachment matches'],
+	attachment_unavailable: ['附件暂不可用', 'Attachment unavailable'],
 	missing: ['附件缺失', 'Missing attachment'],
 	missing_attachment: ['附件缺失', 'Missing attachment'],
 	missing_file: ['附件文件缺失', 'Missing file'],
