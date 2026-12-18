@@ -23,6 +23,7 @@
 	export let exportDisabled = false;
 	export let exportLabel = '';
 	export let accessHandler: (() => void) | null = null;
+	export let canDelete = true;
 	export let onClose: Function = () => {};
 
 	let show = false;
@@ -123,16 +124,18 @@
 				</button>
 			{/if}
 
-			<button
-				class="select-none flex h-[1.6875rem] w-full cursor-pointer items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
-				on:click={() => {
-					dispatch('delete');
-					closeMenu();
-				}}
-			>
-				<GarbageBin className="size-3.5" />
-				<div class="flex items-center">{$i18n.t('Delete')}</div>
-			</button>
+			{#if canDelete}
+				<button
+					class="select-none flex h-[1.6875rem] w-full cursor-pointer items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
+					on:click={() => {
+						dispatch('delete');
+						closeMenu();
+					}}
+				>
+					<GarbageBin className="size-3.5" />
+					<div class="flex items-center">{$i18n.t('Delete')}</div>
+				</button>
+			{/if}
 		</DropdownMenu>
 	</div>
 </Dropdown>

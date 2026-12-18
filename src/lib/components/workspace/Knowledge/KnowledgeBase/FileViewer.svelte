@@ -1116,7 +1116,7 @@
 			{#if isMarkdownDoc && docService === 'available' && docData}
 				<button
 					type="button"
-					class="file-reader__action file-reader__action--muted shrink-0 rounded px-1 py-0.5"
+					class="file-reader__action file-reader__action--muted hidden shrink-0 rounded px-1 py-0.5 sm:inline-flex"
 					aria-pressed={activePanel === 'attachments'}
 					on:click={() => togglePanel('attachments')}
 					>{copy('附件', 'Attachments')}{#if docAttachments.length}<span class="file-reader__count">
@@ -1130,7 +1130,7 @@
 				>
 				<button
 					type="button"
-					class="file-reader__action file-reader__action--muted shrink-0 rounded px-1 py-0.5"
+					class="file-reader__action file-reader__action--muted hidden shrink-0 rounded px-1 py-0.5 sm:inline-flex"
 					aria-pressed={activePanel === 'history'}
 					on:click={() => togglePanel('history')}>{copy('历史', 'History')}</button
 				>
@@ -1208,12 +1208,38 @@
 			<Dropdown bind:show={actionsOpen} closeOnSelect align="end"
 				><button
 					type="button"
+					data-viewer-actions-trigger
 					aria-label={$i18n.t('File actions')}
 					class="shrink-0 p-1 text-gray-500"><EllipsisHorizontal className="size-3.5" /></button
 				>
 				<div slot="content">
 					<DropdownMenu className="reader-menu min-w-[10.625rem]"
-						><button type="button" on:click={download}>{$i18n.t('Download')}</button
+						>{#if isMarkdownDoc && docService === 'available' && docData}
+							<div class="sm:hidden" data-mobile-doc-panels>
+								<button
+									type="button"
+									data-mobile-attachments
+									aria-pressed={activePanel === 'attachments'}
+									on:click={() => {
+										togglePanel('attachments');
+										actionsOpen = false;
+									}}>{copy('附件', 'Attachments')}{#if docAttachments.length}<span
+											class="file-reader__count">{docAttachments.length}</span
+										>{/if}</button
+									>
+								<button
+									type="button"
+									data-mobile-history
+									aria-pressed={activePanel === 'history'}
+									on:click={() => {
+										togglePanel('history');
+										actionsOpen = false;
+									}}>{copy('历史', 'History')}</button
+									>
+								<hr class="border-base-100 dark:border-base-800" />
+							</div>
+						{/if}
+						<button type="button" on:click={download}>{$i18n.t('Download')}</button
 						>{#if isMarkdownDoc && docService === 'available' && docData}
 							<button type="button" disabled={docDownloadingZip} on:click={downloadOfflineZip}
 								>{copy('下载离线包 (ZIP)', 'Download offline zip')}{#if docDownloadingZip}
