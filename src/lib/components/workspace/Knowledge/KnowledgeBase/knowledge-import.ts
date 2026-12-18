@@ -520,10 +520,8 @@ export const runFolderImport = async (
 					}),
 					{ mdDir: item.dir }
 				).content;
-				const readable = missing.length
-					? `${original}\n\n> ⚠️ Missing images: ${missing.map((m) => m.path).join(', ')}`
-					: original;
-				const output = new File([readable], target.filename, { type: 'text/markdown' });
+				// Keep diagnostics in the import report. A missing image can be repaired later.
+				const output = new File([original], target.filename, { type: 'text/markdown' });
 				const created = await submit(item, output, 'markdown', indexText);
 				if (unsupported.length) {
 					report.unsupportedImages.push(

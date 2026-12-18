@@ -1,5 +1,6 @@
 // P-006 S4: knowledge folder import tests
 import { describe, expect, it } from 'vitest';
+import { inspectImportImages } from './import-preflight';
 
 import {
 	buildKnowledgePathIndex,
@@ -83,6 +84,34 @@ const makeDeps = (rootListing?: Listing) => {
 	};
 	return { deps, state };
 };
+
+describe('image preflight', () => {
+	it('reports unresolved and external images without visiting URLs or counting fenced examples', async () => {
+		const plan = planFolderImport([
+			entry(
+				'课件/a.md',
+				'![a](a.png)\n![b](b.png)\n![c](https://example.org/c.png)\n```\n![d](d.png)\n```'
+			),
+			entry('课件/a.png')
+		]);
+		expect(await inspectImportImages(plan)).toEqual([
+			{ file: '课件/a.md', missing: ['课件/b.png'], external: 1, unsupported: 0, unreadable: false }
+		]);
+		expect(await inspectImportImages(plan, () => true)).toEqual([]);
+	});
+
+	it('keeps the original source intact when a local image was not selected', async () => {
+		const { deps, state } = makeDeps();
+		const source = '# Original\n\n![diagram](figures/diagram.png)\n';
+		const report = await runFolderImport(deps, {
+			token: 't',
+			knowledgeId: 'kb',
+			entries: [entry('doc.md', source)]
+		});
+		expect(state.imports[0].text).toBe(source);
+		expect(report.missingImages).toHaveLength(1);
+	});
+});
 
 describe('planFolderImport', () => {
 	it('excludes structurally invalid paths (K14), including encoded traversal', () => {
