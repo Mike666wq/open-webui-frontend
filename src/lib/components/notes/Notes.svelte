@@ -112,7 +112,7 @@
 
 	let notes = {};
 
-	let items = null;
+	let items: any[] | null = null;
 	let total = null;
 	let itemsError = '';
 	let itemsRequest = 0;
