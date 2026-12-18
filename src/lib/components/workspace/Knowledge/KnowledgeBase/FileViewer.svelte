@@ -1417,6 +1417,7 @@
 							id={docData.file_id || file.id || 'knowledge-document'}
 							path={displayName}
 							readingKey={`knowledge:${$user?.id ?? 'anon'}:${file.id ?? name}`}
+							skipStoredRestore={!!searchQuery.trim()}
 						/>
 					{/if}
 				{:else}
@@ -1442,6 +1443,7 @@
 					{:else}<FilePreview
 							selectedFile={previewName}
 							readingKey={`knowledge:${$user?.id ?? 'anon'}:${file.id ?? name}`}
+							skipStoredRestore={!!searchQuery.trim()}
 							fileLoading={loading || !originalLoaded}
 							{...previewData}
 							{...showRaw && rawImportedMarkdown !== null
