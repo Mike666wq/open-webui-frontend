@@ -179,6 +179,7 @@ describe('portable knowledge archive', () => {
 				'documents/Guide/img-main.png',
 				'documents/Guide/readme.md',
 				'documents/Guide/sub/second.md',
+				'index.html',
 				'manifest.json'
 			].sort()
 		);

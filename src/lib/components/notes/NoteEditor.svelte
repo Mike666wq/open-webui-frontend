@@ -4,6 +4,12 @@
 	import { focusLayer } from '$lib/components/common/focusLayer';
 	import { describeApiError } from '$lib/utils/api-error';
 	import { createReadingKeeper, prepareReadingLayerChange } from '$lib/reading/anchor';
+	import ReadingContinuityPrompt from '$lib/reading/ReadingContinuityPrompt.svelte';
+	import {
+		createReadingContinuity,
+		noteReadingProgressTarget,
+		type ReadingResumePrompt
+	} from '$lib/reading/continuity';
 	import {
 		loadReadingAnchor,
 		loadReadingPosition,
@@ -16,6 +22,21 @@
 		titleMatchesBodyHeading,
 		type NoteBodyHeadingMatch
 	} from './body-title-dedupe';
+	import {
+		buildNoteSaveOperation,
+		classifySaveError,
+		clearConfirmedNoteDraft,
+		clearNoteDrafts,
+		discardNoteDraft,
+		draftDocumentText,
+		draftNeedsRecovery,
+		mergeRemotePages,
+		noteDraftKey,
+		readNoteDraft,
+		reconcileRemotePage,
+		writeNoteDraft,
+		type NoteDraft
+	} from './note-save';
 	import { updateFolderChatLists } from '$lib/stores/folderStates';
 	import { closeChatTabs } from '$lib/stores/chatViewStates';
 	import { getPageContext, onTabLeave } from '$lib/utils/page';
@@ -263,7 +284,7 @@
 		// normalize Markdown on mount, which must not turn into a save (or block
 		// navigation when the backend rejects an unchanged note).
 		if (!editMode) return;
-		if (savingPage || debounceTimeout || titleInputFocused || note.title !== savedTitle || hasUnsavedContent()) {
+		if (savingPage || debounceTimeout || titleInputFocused || hasUnsavedChanges()) {
 			if (debounceTimeout) clearTimeout(debounceTimeout);
 			debounceTimeout = null;
 			await saveHandler(true);
@@ -333,49 +354,44 @@
 
 	function mergePages(incoming: NotePage[], revision: number) {
 		if (!incoming || revision < (note.data.pages_revision ?? 0)) return;
-		const previous = note.data.pages;
-		const oldIndex = previous.findIndex((p) => p.id === activePageId);
-		const oldPage = previous[oldIndex];
-		const nextPage = incoming.find((p) => p.id === activePageId);
-		if (
-			!pageBusy &&
-			note.write_access &&
-			oldPage?.content?.md &&
-			(!nextPage ||
-				(nextPage.generation > oldPage.generation && nextPage.content.md !== oldPage.content.md))
-		) {
-			previousPage = structuredClone(oldPage);
-		}
-		note.data.pages = incoming.map((remote) => {
-			savedCommentHashes[remote.id] = contentHash(noteCommentText(remote.content));
-			const local = previous.find((p) => p.id === remote.id);
-			if (local && editMode && remote.id === activePageId &&
-				(savingPage || savedPageSnapshots[local.id] !== pageContentSnapshot(local))) return local;
-			if (local && local.generation > remote.generation)
-				return {
-					...local,
-					title: remote.title,
-					inherit_note_title: remote.inherit_note_title,
-					parent_id: remote.parent_id
-				};
-			if (local && local.generation === remote.generation) {
-				if (local.revision > remote.revision)
-					return {
-						...local,
-						title: remote.title,
-						inherit_note_title: remote.inherit_note_title,
-						parent_id: remote.parent_id
-					};
-				if (remote.id === activePageId && note.write_access)
-					return { ...remote, content: local.content, versions: local.versions };
-			}
-			savedPageSnapshots[remote.id] = pageContentSnapshot(remote);
-			return remote;
+		const oldIndex = note.data.pages.findIndex((p) => p.id === activePageId);
+		const result = mergeRemotePages(note.data.pages, incoming, {
+			activePageId,
+			editMode,
+			writeAccess: !!note.write_access,
+			saving: savingPage !== null,
+			pageBusy,
+			savedSnapshots: savedPageSnapshots
 		});
+		if (result.backupPage) previousPage = structuredClone(result.backupPage);
+		note.data.pages = result.pages;
 		note.data.pages_revision = revision;
+		for (const remote of incoming) {
+			savedCommentHashes[remote.id] = contentHash(noteCommentText(remote.content));
+			if (result.acceptedRemoteIds.includes(remote.id)) {
+				savedPageSnapshots[remote.id] = pageContentSnapshot(remote);
+			}
+		}
 		for (const page of note.data.pages) {
 			if (!(page.id in savedPageSnapshots))
 				savedPageSnapshots[page.id] = pageContentSnapshot(page);
+		}
+		if (result.conflict) {
+			saveConflict = true;
+			conflictMessage = uiCopy(
+				'服务器已有更新，你的草稿未被覆盖。',
+				'This page changed elsewhere; your draft was not overwritten.'
+			);
+			if (editMode) saveState = 'conflict';
+			snapshotDraftForActivePage();
+		} else if (result.acceptedRemoteIds.includes(activePageId)) {
+			const remote = incoming.find((page) => page.id === activePageId);
+			if (remote) {
+				clearConfirmedDraftForPage(activePageId, {
+					title: canonicalNoteTitle(note.title),
+					contentMd: pageContentSnapshot(remote)
+				});
+			}
 		}
 		if (!note.data.pages.some((p) => p.id === activePageId)) {
 			activatePage(note.data.pages[Math.max(0, Math.min(oldIndex, note.data.pages.length - 1))].id);
@@ -485,7 +501,13 @@
 
 	let inputElement = null;
 	let editMode = false;
-	let saveState: 'saved' | 'saving' | 'dirty' | 'error' = 'saved';
+	let saveState: 'saved' | 'saving' | 'dirty' | 'error' | 'conflict' = 'saved';
+	let saveError = '';
+	let saveConflict = false;
+	let conflictMessage = '';
+	let recoverableDraft: NoteDraft | null = null;
+	let skipNextAutoSave = false;
+	let draftCheckKey = '';
 	let savedPageSnapshots: Record<string, string> = {};
 	let noteScrollFrame = 0;
 	let notePositionTimer: ReturnType<typeof setTimeout> | null = null;
@@ -508,6 +530,78 @@
 	const hasUnsavedContent = () =>
 		!!note &&
 		note.data.pages.some((page: any) => savedPageSnapshots[page.id] !== pageContentSnapshot(page));
+	const hasUnsavedChanges = () =>
+		!!note && (hasUnsavedContent() || canonicalNoteTitle(note.title) !== savedTitle);
+	const uiCopy = (zh: string, en: string) =>
+		String($i18n.language ?? '')
+			.toLowerCase()
+			.startsWith('zh')
+			? zh
+			: en;
+	const draftStorage = () => (typeof localStorage !== 'undefined' ? localStorage : null);
+	const draftUserId = () => $user?.id ?? 'anon';
+
+	function snapshotDraftForActivePage() {
+		if (!note || !note.write_access || !editMode || !activePageId) return;
+		const page = note.data?.pages?.find((item: NotePage) => item.id === activePageId);
+		const storage = draftStorage();
+		if (!page || !storage) return;
+		writeNoteDraft(storage, {
+			version: 1,
+			userId: draftUserId(),
+			noteId: note.id,
+			pageId: activePageId,
+			title: canonicalNoteTitle(note.title),
+			content: { md: pageContentSnapshot(page) },
+			baseRevision: Number(page.revision ?? 0),
+			baseGeneration: Number(page.generation ?? 0),
+			baseSavedSnapshot: savedPageSnapshots[activePageId] ?? '',
+			updatedAt: Date.now()
+		});
+	}
+
+	function clearConfirmedDraftForPage(
+		pageId: string,
+		confirmed: { title: string; contentMd: string }
+	) {
+		const storage = draftStorage();
+		if (!storage || !note) return false;
+		return clearConfirmedNoteDraft(storage, draftUserId(), note.id, pageId, confirmed);
+	}
+
+	function refreshRecoverableDraft(pageId = activePageId) {
+		const storage = draftStorage();
+		const page = note?.data?.pages?.find((item: NotePage) => item.id === pageId);
+		if (!note || !page || !pageId || !storage) {
+			recoverableDraft = null;
+			return;
+		}
+		const draft = readNoteDraft(storage, draftUserId(), note.id, pageId);
+		if (!draft) {
+			recoverableDraft = null;
+			return;
+		}
+		if (
+			!draftNeedsRecovery(draft, {
+				title: canonicalNoteTitle(note.title),
+				contentMd: pageContentSnapshot(page)
+			})
+		) {
+			discardNoteDraft(storage, draftUserId(), note.id, pageId);
+			recoverableDraft = null;
+			return;
+		}
+		recoverableDraft = draft;
+	}
+
+	$: {
+		const key = `${$user?.id ?? 'anon'}:${note?.id ?? ''}:${activePageId}`;
+		if (key !== draftCheckKey) {
+			draftCheckKey = key;
+			if (note?.id && activePageId) refreshRecoverableDraft(activePageId);
+			else recoverableDraft = null;
+		}
+	}
 	const readingPositionKey = (pageId: string) =>
 		`note:${$user?.id ?? 'anon'}:${note?.id ?? id}:${pageId}`;
 	const readingKeeper = createReadingKeeper({
@@ -520,6 +614,19 @@
 			// Restored deep positions should immediately regain the compact phone
 			// header without shifting the restored sentence.
 			updateCompactReadingHeader();
+		}
+	});
+	let continuityPrompt: ReadingResumePrompt | null = null;
+	const readingContinuity = createReadingContinuity({
+		getContainer: () => noteContent,
+		getKeeper: () => readingKeeper,
+		getKey: () => readingPositionKey(activePageId),
+		getTarget: () => (note?.id && activePageId ? noteReadingProgressTarget(note.id, activePageId) : null),
+		getToken: () => (typeof localStorage !== 'undefined' ? localStorage.token : ''),
+		getStorage: () => (typeof localStorage !== 'undefined' ? localStorage : null),
+		isActive: () => $pageActive,
+		onPrompt: (prompt) => {
+			continuityPrompt = prompt;
 		}
 	});
 	const rememberScrollPosition = (captureAnchor = false) => {
@@ -590,6 +697,13 @@
 		});
 	};
 	$: if (noteContent) readingKeeper.connect();
+	$: if (noteContent) {
+		note?.id;
+		activePageId;
+		$user?.id;
+		$pageActive;
+		readingContinuity.connect();
+	}
 	$: if (!$mobile) {
 		if (compactReadingHeader) compactReadingHeader = false;
 		compactHeaderBusy = false;
@@ -671,6 +785,11 @@
 		if (res) {
 			if (note?.id && note.id !== res.id) $socket?.emit('note:leave', { note_id: note.id });
 			previousPage = null;
+			saveError = '';
+			saveConflict = false;
+			conflictMessage = '';
+			skipNextAutoSave = false;
+			draftCheckKey = '';
 			note = res;
 			savedTitle = note.title;
 			compactReadingHeader = false;
@@ -752,13 +871,22 @@
 		while (note === target && id === noteId && editMode && note?.write_access) {
 			const page = note.data.pages.find((item: NotePage) => item.id === pageId);
 			if (!page) throw new Error($i18n.t('This page no longer exists'));
-			const title = canonicalNoteTitle(note.title || $i18n.t('Untitled'));
-			const snapshot = pageContentSnapshot(page);
-			const changed = snapshot !== savedPageSnapshots[pageId];
-			if (!changed && title === savedTitle) break;
-			const revision = page.revision ?? 0;
+			const operation = buildNoteSaveOperation({
+				page,
+				pageId,
+				savedSnapshots: savedPageSnapshots,
+				noteTitle: note.title,
+				savedTitle
+			});
+			if (!operation) {
+				if (canonicalNoteTitle(note.title) === savedTitle && note.title !== savedTitle) {
+					note.title = savedTitle;
+				}
+				break;
+			}
+			const { title, titleChanged, changed, snapshot, revision } = operation;
 			const payload = {
-				...(title !== savedTitle ? { title } : {}),
+				...(titleChanged ? { title } : {}),
 				...(changed ? {
 					page_id: pageId,
 					page_revision: revision,
@@ -766,6 +894,7 @@
 				} : {})
 			};
 			saveState = 'saving';
+			saveError = '';
 			const res = await updateNoteById(localStorage.token, noteId, payload);
 			if (!res) throw new Error($i18n.t('Save failed'));
 			if (note !== target || noteId !== id) return;
@@ -779,10 +908,40 @@
 				local.generation = ack.generation;
 				savedPageSnapshots = { ...savedPageSnapshots, [pageId]: snapshot };
 			}
-			if (payload.title !== undefined) savedTitle = title;
+			if (payload.title !== undefined) {
+				if (typeof res.title === 'string' && res.title !== title) {
+					throw new Error($i18n.t('Save failed'));
+				}
+				savedTitle = title;
+				if (canonicalNoteTitle(note.title) === title) {
+					note.title = typeof res.title === 'string' ? res.title : title;
+					const localPage = note.data.pages.find((item: NotePage) => item.id === pageId);
+					const ackPage = res.data?.pages?.find((item: NotePage) => item.id === pageId);
+					if (
+						localPage &&
+						ackPage?.title &&
+						localPage.id === 'main' &&
+						localPage.inherit_note_title !== false
+					) {
+						localPage.title = ackPage.title;
+					}
+				}
+			}
+			const confirmedDraftCleared = clearConfirmedDraftForPage(pageId, {
+				title: savedTitle,
+				contentMd: savedPageSnapshots[pageId] ?? pageContentSnapshot(page)
+			});
+			if (confirmedDraftCleared && recoverableDraft?.pageId === pageId) {
+				recoverableDraft = null;
+			}
 		}
 		if (note === target) {
-			saveState = hasUnsavedContent() ? 'dirty' : 'saved';
+			saveState = hasUnsavedChanges() ? 'dirty' : 'saved';
+			if (saveState === 'saved') {
+				saveError = '';
+				saveConflict = false;
+				conflictMessage = '';
+			}
 			void getPinnedNoteList(localStorage.token).then((items) => pinnedNotes.set(items)).catch(() => {});
 		}
 	};
@@ -795,7 +954,16 @@
 			savingPage ??= persistEdits().finally(() => { savingPage = null; });
 			await savingPage;
 		} catch (e) {
-			saveState = 'error';
+			const kind = classifySaveError(e);
+			saveError = describeApiError(e);
+			snapshotDraftForActivePage();
+			if (kind === 'conflict') {
+				saveState = 'conflict';
+				saveConflict = true;
+				conflictMessage = saveError;
+			} else {
+				saveState = 'error';
+			}
 			toast.error(describeApiError(e));
 			if (propagateError) throw e;
 		}
@@ -803,7 +971,14 @@
 
 	const changeDebounceHandler = () => {
 		if (!note?.write_access || !editMode) return;
+		if (skipNextAutoSave) {
+			skipNextAutoSave = false;
+			saveState = 'dirty';
+			snapshotDraftForActivePage();
+			return;
+		}
 		saveState = 'dirty';
+		snapshotDraftForActivePage();
 		if (debounceTimeout) {
 			clearTimeout(debounceTimeout);
 		}
@@ -814,12 +989,141 @@
 		}, 700);
 	};
 
+	async function copyTextToClipboard(text: string) {
+		const ok = await copyToClipboard(text).catch(() => false);
+		if (ok) toast.success($i18n.t('Copied to clipboard'));
+		else toast.error(uiCopy('复制失败', 'Copy failed'));
+	}
+
+	async function copyRecoverableDraft() {
+		if (!recoverableDraft) return;
+		await copyTextToClipboard(
+			draftDocumentText(recoverableDraft.title, recoverableDraft.content.md)
+		);
+	}
+
+	async function copyActiveDraft() {
+		const page = note?.data?.pages?.find((item: NotePage) => item.id === activePageId);
+		if (!note || !page) return;
+		await copyTextToClipboard(
+			draftDocumentText(canonicalNoteTitle(note.title), pageContentSnapshot(page))
+		);
+	}
+
+	function restoreRecoverableDraft() {
+		const draft = recoverableDraft;
+		if (!note || !draft || !note.write_access) return;
+		const page = note.data.pages.find((item: NotePage) => item.id === draft.pageId);
+		if (!page) {
+			recoverableDraft = null;
+			return;
+		}
+		skipNextAutoSave = true;
+		page.content = {
+			...(page.content ?? {}),
+			md: draft.content.md,
+			html: markdownToHtml(draft.content.md),
+			json: null
+		};
+		page.revision = Number(draft.baseRevision ?? page.revision ?? 0);
+		page.generation = Number(draft.baseGeneration ?? page.generation ?? 0);
+		if (draft.title) note.title = draft.title;
+		editMode = true;
+		saveState = 'dirty';
+		saveError = '';
+		saveConflict = false;
+		conflictMessage = '';
+		recoverableDraft = null;
+		snapshotDraftForActivePage();
+		void tick().then(resizeTitleInput);
+	}
+
+	function discardRecoverableDraft() {
+		const storage = draftStorage();
+		if (storage && note && recoverableDraft) {
+			discardNoteDraft(storage, draftUserId(), note.id, recoverableDraft.pageId);
+		}
+		recoverableDraft = null;
+	}
+
+	async function reloadLatestAfterConflict() {
+		if (!note || !id) return;
+		snapshotDraftForActivePage();
+		const latest = await getNoteById(localStorage.token, id).catch((error) => {
+			toast.error(describeApiError(error));
+			return null;
+		});
+		if (!latest) return;
+		note = latest;
+		savedTitle = note.title;
+		savedCommentHashes = Object.fromEntries(
+			note.data.pages.map((page: NotePage) => [page.id, contentHash(noteCommentText(page.content))])
+		);
+		savedPageSnapshots = rememberPageSnapshots(note.data.pages);
+		saveState = 'saved';
+		saveError = '';
+		saveConflict = false;
+		conflictMessage = '';
+		draftCheckKey = '';
+		if (!note.data.pages.some((page: NotePage) => page.id === activePageId)) {
+			activatePage(note.data.pages[0].id);
+		} else {
+			refreshRecoverableDraft(activePageId);
+		}
+	}
+
+	async function overwriteServerWithDraft() {
+		if (!note || !id) return;
+		if (
+			typeof window !== 'undefined' &&
+			!window.confirm(
+				uiCopy(
+					'服务器已有新内容。确定用本机草稿覆盖服务器版本吗？',
+					'The server has newer content. Overwrite it with your local draft?'
+				)
+			)
+		) {
+			return;
+		}
+		const latest = await getNoteById(localStorage.token, id).catch(() => null);
+		if (latest) {
+			const remote = latest.data?.pages?.find((page: NotePage) => page.id === activePageId);
+			const local = note.data.pages.find((page: NotePage) => page.id === activePageId);
+			if (remote && local) {
+				if (
+					pageContentSnapshot(remote) &&
+					pageContentSnapshot(remote) !== pageContentSnapshot(local)
+				) {
+					previousPage = structuredClone(remote);
+				}
+				local.revision = Number(remote.revision ?? 0);
+				local.generation = Number(remote.generation ?? 0);
+			}
+		}
+		saveConflict = false;
+		conflictMessage = '';
+		saveError = '';
+		saveState = 'dirty';
+		await saveHandler();
+	}
+
+	const saveFailureHint = () =>
+		typeof navigator !== 'undefined' && navigator.onLine === false
+			? uiCopy(
+					'设备当前离线，草稿已保存在本机；联网后请重试。',
+					'You appear offline. Your draft is kept on this device; retry when connected.'
+				)
+			: uiCopy(
+					'草稿已保存在本机，可重试或复制，不会自动覆盖服务器新内容。',
+					'Your draft is kept on this device. Retry or copy it; server changes are never overwritten automatically.'
+				);
+
 	const enterEditing = async () => {
 		if (!note?.write_access) return;
 		const anchor = readingKeeper.capture();
 		const keepTitleFocus = document.activeElement === titleInputElement;
 		editMode = true;
-		saveState = hasUnsavedContent() ? 'dirty' : 'saved';
+		saveState = hasUnsavedChanges() ? 'dirty' : 'saved';
 		await tick();
 		resizeTitleInput();
 		if (keepTitleFocus) {
@@ -839,7 +1143,7 @@
 			await flushActivePage();
 			const anchor = readingKeeper.capture();
 			editMode = false;
-			saveState = hasUnsavedContent() ? 'dirty' : 'saved';
+			saveState = hasUnsavedChanges() ? 'dirty' : 'saved';
 			await tick();
 			readingKeeper.restore(anchor);
 		} catch {
@@ -1303,6 +1607,8 @@ ${content}
 			if (debounceTimeout) clearTimeout(debounceTimeout);
 			debounceTimeout = null;
 			$socket?.emit('note:leave', { note_id: id });
+			const storage = draftStorage();
+			if (storage) clearNoteDrafts(storage, draftUserId(), id);
 			note = null;
 			pinnedNotes.set(await getPinnedNoteList(localStorage.token).catch(() => []));
 			toast.success($i18n.t('Note deleted successfully'));
@@ -1379,18 +1685,44 @@ ${content}
 			if (!local || remote.revision < local.revision || remote.generation < local.generation)
 				return;
 			savedCommentHashes[remote.id] = contentHash(noteCommentText(remote.content));
-			if (
-				remote.id === activePageId &&
-				note.write_access &&
-				remote.generation === local.generation
-			) {
-				local.revision = remote.revision;
-			} else {
-				note.data.pages = note.data.pages.map((p) => (p.id === remote.id ? remote : p));
-				if (remote.id === activePageId && !note.write_access)
-					editor?.commands.setContent(
-						remote.content.json || remote.content.html || markdownToHtml(remote.content.md)
+			const result = reconcileRemotePage(local, remote, {
+				activePageId,
+				editMode,
+				writeAccess: !!note.write_access,
+				saving: savingPage !== null,
+				pageBusy,
+				savedSnapshots: savedPageSnapshots
+			});
+			if (result.preservedLocal) {
+				if (result.page !== local) {
+					note.data.pages = note.data.pages.map((p) => (p.id === remote.id ? result.page : p));
+				}
+				if (result.conflict) {
+					saveConflict = true;
+					conflictMessage = uiCopy(
+						'服务器已有更新，你的草稿未被覆盖。',
+						'This page changed elsewhere; your draft was not overwritten.'
 					);
+					if (editMode) saveState = 'conflict';
+					snapshotDraftForActivePage();
+				}
+			} else if (result.acceptedRemote) {
+				note.data.pages = note.data.pages.map((p) => (p.id === remote.id ? result.page : p));
+				if (remote.id === activePageId) {
+					savedPageSnapshots[remote.id] = pageContentSnapshot(remote);
+					if (
+						!note.write_access ||
+						pageContentSnapshot(local) !== pageContentSnapshot(remote)
+					) {
+						editor?.commands.setContent(
+							remote.content.json || remote.content.html || markdownToHtml(remote.content.md)
+						);
+					}
+					clearConfirmedDraftForPage(remote.id, {
+						title: canonicalNoteTitle(note.title),
+						contentMd: pageContentSnapshot(remote)
+					});
+				}
 			}
 			return;
 		}
@@ -1399,9 +1731,17 @@ ${content}
 			if (!note.write_access) savedPageSnapshots = rememberPageSnapshots(note.data.pages);
 		}
 		if (_note.access_grants) note.access_grants = _note.access_grants;
-		if (_note.title && !titleInputFocused && !debounceTimeout && !savingPage && note.title === savedTitle) {
-			note.title = _note.title;
-			savedTitle = _note.title;
+		if (
+			typeof _note.title === 'string' &&
+			!titleInputFocused &&
+			!debounceTimeout &&
+			!savingPage &&
+			note.title === savedTitle
+		) {
+			if (_note.title !== note.title) {
+				note.title = _note.title;
+				savedTitle = _note.title;
+			}
 		}
 
 		if (_note.updated_at) note.updated_at = _note.updated_at;
@@ -1432,6 +1772,7 @@ ${content}
 		headingEditor?.off?.('update', handleHeadingEditorUpdate);
 		if (noteContent?.isConnected && noteContent.scrollHeight > 0) rememberScrollPosition(true);
 		readingKeeper.destroy();
+		readingContinuity.dispose();
 		if (note?.id) $socket?.emit('note:leave', { note_id: note.id });
 		if (debounceTimeout) clearTimeout(debounceTimeout);
 		if (notePositionTimer) clearTimeout(notePositionTimer);
@@ -1517,7 +1858,7 @@ ${content}
 		if (titleInputElement) resizeTitleInput();
 	}}
 	on:beforeunload={(e) => {
-		if (editMode && hasUnsavedContent()) {
+		if (editMode && hasUnsavedChanges()) {
 			e.preventDefault();
 			e.returnValue = '';
 		}
@@ -1533,6 +1874,11 @@ ${content}
 	data-reader-active={$pageActive ? 'true' : 'false'}
 	class="note-root w-full h-full flex"
 >
+	<ReadingContinuityPrompt
+		prompt={continuityPrompt}
+		onApply={() => readingContinuity.acceptPrompt()}
+		onDismiss={() => readingContinuity.dismissPrompt()}
+	/>
 	<div class="h-full flex flex-col min-w-0 flex-1 relative">
 		{#if note?.meta?.recording_id && note?.user_id === $user?.id}
 			<a
@@ -1872,9 +2218,11 @@ ${content}
 											? 'Saving…'
 											: saveState === 'error'
 												? 'Save failed'
-												: saveState === 'dirty'
-													? 'Save'
-													: 'Saved'
+												: saveState === 'conflict'
+													? uiCopy('保存冲突', 'Conflict')
+													: saveState === 'dirty'
+														? 'Save'
+														: 'Saved'
 									)}
 								</button>
 							{/if}
@@ -2010,7 +2358,116 @@ ${content}
 							{/if}
 						</div>
 					</header>
-					{#if previousPage}
+				{#if recoverableDraft}
+					<div role="status" class="note-save-banner" data-testid="note-draft-recovery">
+						<div class="min-w-0 flex-1">
+							<div class="font-medium">{uiCopy('发现未保存草稿', 'Unsaved draft found')}</div>
+							<div class="break-words opacity-80">
+								{uiCopy(
+									'本机保存的草稿与服务器内容不同，未自动覆盖。',
+									'A draft on this device differs from the server and was not applied automatically.'
+								)}
+							</div>
+						</div>
+						<div class="note-save-actions">
+							<button
+								type="button"
+								class="note-save-action note-save-action--primary"
+								on:click={restoreRecoverableDraft}
+								data-testid="restore-note-draft"
+							>
+								{uiCopy('恢复草稿', 'Restore draft')}
+							</button>
+							<button
+								type="button"
+								class="note-save-action"
+								on:click={() => void copyRecoverableDraft()}
+								data-testid="copy-note-draft"
+							>
+								{uiCopy('复制草稿', 'Copy draft')}
+							</button>
+							<button
+								type="button"
+								class="note-save-action"
+								on:click={discardRecoverableDraft}
+								data-testid="discard-note-draft"
+							>
+								{uiCopy('丢弃', 'Discard')}
+							</button>
+						</div>
+					</div>
+				{/if}
+				{#if saveConflict}
+					<div role="alert" class="note-save-banner note-save-banner--error" data-testid="note-save-conflict">
+						<div class="min-w-0 flex-1">
+							<div class="font-medium">
+								{uiCopy('保存冲突，未自动覆盖服务器内容', 'Save conflict; server content was not overwritten')}
+							</div>
+							<div class="break-words opacity-80">
+								{conflictMessage ||
+									uiCopy(
+										'服务器已有更新，草稿仍保留在本机。',
+										'The server changed; your draft is still kept on this device.'
+									)}
+							</div>
+						</div>
+						<div class="note-save-actions">
+							<button
+								type="button"
+								class="note-save-action"
+								on:click={() => void copyActiveDraft()}
+								data-testid="copy-conflict-draft"
+							>
+								{uiCopy('复制草稿', 'Copy draft')}
+							</button>
+							<button
+								type="button"
+								class="note-save-action"
+								on:click={() => void reloadLatestAfterConflict()}
+								data-testid="reload-server-note"
+							>
+								{uiCopy('加载最新', 'Load latest')}
+							</button>
+							<button
+								type="button"
+								class="note-save-action note-save-action--primary"
+								on:click={() => void overwriteServerWithDraft()}
+								data-testid="overwrite-with-draft"
+							>
+								{uiCopy('用草稿覆盖', 'Use draft')}
+							</button>
+						</div>
+					</div>
+				{:else if saveState === 'error' && saveError}
+					<div role="alert" class="note-save-banner note-save-banner--error" data-testid="note-save-error">
+						<div class="min-w-0 flex-1">
+							<div class="font-medium">
+								{uiCopy('保存失败，草稿已保护', 'Save failed; draft protected')}
+							</div>
+							<div class="break-words opacity-80">{saveFailureHint()}</div>
+							<div class="break-words opacity-70">{saveError}</div>
+						</div>
+						<div class="note-save-actions">
+							<button
+								type="button"
+								class="note-save-action note-save-action--primary"
+								on:click={() => void saveHandler()}
+								data-testid="retry-note-save"
+							>
+								{$i18n.t('Retry')}
+							</button>
+							<button
+								type="button"
+								class="note-save-action"
+								on:click={() => void copyActiveDraft()}
+								data-testid="copy-save-error-draft"
+							>
+								{uiCopy('复制草稿', 'Copy draft')}
+							</button>
+						</div>
+					</div>
+				{/if}
+				{#if previousPage}
 						<div
 							role="status"
 							class="mx-3 mt-2 mb-1 flex items-center gap-3 rounded-xl bg-base-50 px-3 py-1.5 text-xs text-base-600 dark:bg-base-850 dark:text-base-300"
@@ -2461,6 +2918,62 @@ ${content}
 	.note-save-button {
 		border-color: var(--owui-paper-border, rgb(85 65 40 / 0.16));
 		color: var(--owui-paper-ink, #0b1118);
+	}
+	.note-save-banner {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem;
+		margin: 0.5rem 0.75rem 0.25rem;
+		padding: 0.625rem 0.75rem;
+		border-radius: 0.75rem;
+		background: color-mix(in srgb, var(--owui-paper-link, #2563eb) 7%, transparent);
+		color: var(--owui-paper-ink, #0b1118);
+		font-size: 0.75rem;
+		line-height: 1.45;
+	}
+	.note-save-banner--error {
+		background: color-mix(in srgb, #ef4444 10%, transparent);
+	}
+	.note-save-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+	}
+	.note-save-action {
+		min-height: 2.25rem;
+		padding: 0 0.7rem;
+		border: 1px solid var(--owui-paper-border, rgb(85 65 40 / 0.16));
+		border-radius: 0.6rem;
+		font-size: 0.75rem;
+		font-weight: 550;
+		white-space: nowrap;
+		color: var(--owui-paper-ink, #0b1118);
+		background: transparent;
+		transition:
+			background-color 120ms ease,
+			border-color 120ms ease;
+	}
+	.note-save-action:hover {
+		background: color-mix(in srgb, var(--owui-paper-link, #2563eb) 9%, transparent);
+	}
+	.note-save-action--primary {
+		border-color: color-mix(in srgb, var(--owui-paper-link, #2563eb) 55%, var(--owui-paper-border, rgb(85 65 40 / 0.16)));
+		background: color-mix(in srgb, var(--owui-paper-link, #2563eb) 12%, transparent);
+	}
+	@media (max-width: 640px) {
+		.note-save-banner {
+			margin-inline: 0.5rem;
+			padding: 0.75rem;
+		}
+		.note-save-actions {
+			width: 100%;
+		}
+		.note-save-action {
+			flex: 1 1 auto;
+			min-height: 2.75rem;
+			padding-inline: 0.9rem;
+		}
 	}
 	@media (max-width: 640px) {
 		.note-mode-button,

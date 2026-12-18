@@ -45,6 +45,12 @@
 	const { active: pageActive } = getPageContext();
 	import { writable } from 'svelte/store';
 	import { createReadingKeeper } from '$lib/reading/anchor';
+	import ReadingContinuityPrompt from '$lib/reading/ReadingContinuityPrompt.svelte';
+	import {
+		createReadingContinuity,
+		knowledgeReadingProgressTarget,
+		type ReadingResumePrompt
+	} from '$lib/reading/continuity';
 	import {
 		activeHeadingIndex,
 		loadReadingAnchor,
@@ -140,6 +146,19 @@
 			savePosition();
 		}
 	});
+	let continuityPrompt: ReadingResumePrompt | null = null;
+	const readingContinuity = createReadingContinuity({
+		getContainer: () => scrollEl,
+		getKeeper: () => readingKeeper,
+		getKey: () => readingKey,
+		getTarget: () => knowledgeReadingProgressTarget(readingKey),
+		getToken: () => (typeof localStorage !== 'undefined' ? localStorage.token : ''),
+		getStorage: () => (typeof localStorage !== 'undefined' ? localStorage : null),
+		isActive: () => $pageActive,
+		onPrompt: (prompt) => {
+			continuityPrompt = prompt;
+		}
+	});
 
 	const restorePosition = () => {
 		if (!scrollEl || !readingKey || restoredKey === readingKey) return;
@@ -227,6 +246,7 @@
 	onDestroy(() => {
 		release();
 		readingKeeper.destroy();
+		readingContinuity.dispose();
 	});
 	const resolveImage = (reference: string): Promise<string | null> => {
 		const file = resolveDocumentPath(path, reference);
@@ -379,6 +399,11 @@
 		readingKeeper.setKey(readingKey);
 	}
 	$: if (scrollEl && articleEl) readingKeeper.connect();
+	$: if (scrollEl) {
+		readingKey;
+		$pageActive;
+		readingContinuity.connect();
+	}
 	$: if (articleEl && parsedContent !== undefined) {
 		readingKey;
 		scheduleCollect();
@@ -435,6 +460,11 @@
 	class:document-reader--narrow={narrowReader}
 	data-reader-active={$pageActive ? 'true' : 'false'}
 >
+	<ReadingContinuityPrompt
+		prompt={continuityPrompt}
+		onApply={() => readingContinuity.acceptPrompt()}
+		onDismiss={() => readingContinuity.dismissPrompt()}
+	/>
 	{#if outline.length}
 		<div class="document-reader__mobile-head">
 			<button
