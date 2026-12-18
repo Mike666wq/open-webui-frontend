@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { describeApiError } from '$lib/utils/api-error';
-	import { getContext, createEventDispatcher } from 'svelte';
+	import { getContext, createEventDispatcher, onDestroy } from 'svelte';
 	import type { Writable } from 'svelte/store';
 	import type { i18n as I18n } from 'i18next';
 	import { toast } from 'svelte-sonner';
@@ -47,9 +47,23 @@
 	let report: FolderImportReport | null = null;
 	let viewingLast = false;
 
+	import { inspectImportImages, type ImageCheck } from './import-preflight';
+	let imageChecks: ImageCheck[] = [];
+	let selection = 0;
+	$: zh = $i18n.language?.startsWith('zh');
 	const activeReport = () => (viewingLast ? lastReport : report);
 
+	let picker: HTMLInputElement | null = null;
+	const clearPicker = () => {
+		picker?.remove();
+		picker = null;
+	};
+	onDestroy(clearPicker);
+
 	const reset = () => {
+		clearPicker();
+		selection++;
+		imageChecks = [];
 		mode = 'select';
 		entries = [];
 		plan = null;
@@ -76,54 +90,58 @@
 	const hasHiddenFolder = (path: string): boolean =>
 		path.split('/').some((part) => part.startsWith('.'));
 
-	const pickFolder = () => {
+	const pickFolder = (folder: boolean) => {
 		const input = document.createElement('input');
 		input.type = 'file';
-		input.webkitdirectory = true;
+		if (folder) input.webkitdirectory = true;
+		else input.accept = '.md,.markdown,.png,.jpg,.jpeg,.webp,.gif,.bmp,.svg,.avif';
 		input.multiple = true;
 		input.style.display = 'none';
+		clearPicker();
+		picker = input;
 		document.body.appendChild(input);
 
-		const cleanup = () => {
-			try {
-				document.body.removeChild(input);
-			} catch {}
-		};
-
 		input.onchange = () => {
+			if (picker !== input || !show) return;
 			const files = Array.from(input.files ?? []).filter(
 				(file) => !hasHiddenFolder(file.webkitRelativePath) && !file.name.startsWith('.')
 			);
-			cleanup();
+			clearPicker();
 			if (files.length > 0) {
 				onFilesPicked(files);
 			} else {
 				toast.error($i18n.t('File not found.'));
 			}
 		};
-		input.onerror = cleanup;
+		input.onerror = () => {
+			if (picker === input) clearPicker();
+		};
 		input.click();
 	};
 
 	const onFilesPicked = async (files: File[]) => {
+		const currentSelection = ++selection;
+		const scope = knowledgeId;
+		const stale = () => currentSelection !== selection || scope !== knowledgeId || !show;
 		entries = files.map((file) => ({
 			file,
 			relativePath: file.webkitRelativePath || file.name
 		}));
 		mode = 'preview';
 		plan = null;
+		let keys: Set<string> | undefined;
 		try {
-			const index = await buildKnowledgePathIndex(
-				defaultFolderImportDeps,
-				localStorage.token,
-				knowledgeId
-			);
-			plan = planFolderImport(entries, index.keys);
+			keys = (await buildKnowledgePathIndex(defaultFolderImportDeps, localStorage.token, scope))
+				.keys;
 		} catch (error) {
-			toast.error(describeApiError(error));
-			// Preview without conflict information rather than blocking.
-			plan = planFolderImport(entries);
+			if (!stale()) toast.error(describeApiError(error));
 		}
+		if (stale()) return;
+		const next = planFolderImport(entries, keys);
+		const checks = await inspectImportImages(next, stale);
+		if (stale()) return;
+		imageChecks = checks;
+		plan = next;
 	};
 
 	const startImport = async () => {
@@ -215,9 +233,17 @@
 					type="button"
 					class="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-gray-50 text-xs font-medium text-gray-700 transition hover:bg-gray-100 dark:bg-gray-850 dark:text-gray-200 dark:hover:bg-gray-800"
 					data-testid="knowledge-import-choose"
-					on:click={pickFolder}
+					on:click={() => pickFolder(true)}
 				>
 					{$i18n.t('Choose a folder to import')}
+				</button>
+				<button
+					type="button"
+					class="min-h-11 rounded-xl border border-base-200 px-3 py-2 text-sm dark:border-base-700"
+					data-testid="knowledge-import-files"
+					on:click={() => pickFolder(false)}
+				>
+					{zh ? '选择 Markdown 和同目录图片' : 'Choose Markdown and images from the same folder'}
 				</button>
 				{#if lastReport}
 					<button
@@ -261,6 +287,39 @@
 							<div class="mt-0.5 font-medium">{plan.conflicts.length}</div>
 						</div>
 					</div>
+
+					{#if imageChecks.length}
+						<details
+							open
+							class="rounded-xl border border-base-200 px-3 py-2 text-xs dark:border-base-700"
+							data-testid="import-image-checks"
+						>
+							<summary class="cursor-pointer font-medium"
+								>{zh ? '图片引用需确认' : 'Review image references'} · {imageChecks.length}</summary
+							>
+							<div class="mt-2 max-h-40 overflow-auto break-words [overflow-wrap:anywhere]">
+								{#each imageChecks as check}
+									<div class="mb-2">
+										<strong>{check.file}</strong>
+										{#if check.unreadable}<div>
+												{zh ? '无法读取文件' : 'Could not read file'}
+											</div>{/if}
+										{#each check.missing as path}<div>
+												{zh ? '未选中图片' : 'Missing from selection'} · {path}
+											</div>{/each}
+										{#if check.unsupported}<div>
+												{zh ? '无法自动关联' : 'Unsupported'} · {check.unsupported}
+											</div>{/if}
+										{#if check.external}<div>
+												{zh
+													? '外链将保留，离线可能无法显示'
+													: 'External images may be unavailable offline'} · {check.external}
+											</div>{/if}
+									</div>
+								{/each}
+							</div>
+						</details>
+					{/if}
 
 					{#if plan.warnings.length > 0}
 						<div

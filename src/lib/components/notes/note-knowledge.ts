@@ -56,7 +56,38 @@ export type NoteKnowledgeViewState =
 	| 'indexing'
 	| 'failed'
 	| 'no-permission'
-	| 'unavailable';
+	| 'unavailable'
+	| 'conflict';
+
+export type NoteKnowledgeMode = 'linked' | 'snapshot';
+
+export function noteKnowledgeMode(entry: any): NoteKnowledgeMode {
+	return entry?.mode === 'linked' ? 'linked' : 'snapshot';
+}
+
+export function requiresCopyConfirmation(entry: any): boolean {
+	return entry?.requires_copy_confirmation === true || entry?.cross_domain === true;
+}
+
+export function linkViewState(link: any): 'linked' | 'unavailable' | 'permission-mismatch' {
+	const serverState = typeof link?.state === 'string' ? link.state.trim().toLowerCase() : '';
+	if (serverState === 'permission-mismatch' || serverState === 'permission_mismatch') {
+		return 'permission-mismatch';
+	}
+	if (serverState === 'unavailable' || link?.exists === false) return 'unavailable';
+	if (link?.permission_matches === false || link?.cross_domain === true) return 'permission-mismatch';
+	if (link?.external === true) return 'unavailable';
+	return 'linked';
+}
+
+export function findLink(meta: any, knowledgeId: string): any | null {
+	const link = meta?.note_links?.[knowledgeId];
+	return link && typeof link === 'object' ? link : null;
+}
+
+export function linkIds(meta: any): string[] {
+	return Object.keys(meta?.note_links ?? {});
+}
 
 export type KnowledgeBaseLike = {
 	id?: string | null;
@@ -101,6 +132,29 @@ export const selectWritableKnowledgeBases = (items: any): KnowledgeBaseLike[] =>
 	return writable;
 };
 
+export const selectLinkableKnowledgeBases = (items: any): KnowledgeBaseLike[] => {
+	const list: any[] = Array.isArray(items)
+		? items
+		: Array.isArray(items?.items)
+			? items.items
+			: [];
+
+	const seen = new Set<string>();
+	const linkable: KnowledgeBaseLike[] = [];
+
+	for (const base of list) {
+		if (!base || typeof base !== 'object') continue;
+		// External knowledge bases are read-only and cannot host note links.
+		if (base.meta?.source === 'external' || base.external === true) continue;
+		const id = typeof base.id === 'string' ? base.id : null;
+		if (!id || seen.has(id)) continue;
+		seen.add(id);
+		linkable.push(base as KnowledgeBaseLike);
+	}
+
+	return linkable;
+};
+
 /**
  * The state of one snapshot as the interface should show it.
  *
@@ -117,6 +171,8 @@ export function snapshotViewState(entry: any, currentFingerprint: string): NoteK
 	// The base cannot be written by this user any more.
 	if (entry.can_write === false) return 'no-permission';
 	if (entry.external === true) return 'no-permission';
+	// The stored KB copy was modified outside the note; it was not overwritten.
+	if (entry.conflict === true) return 'conflict';
 
 	const serverState = typeof entry.state === 'string' ? entry.state.trim().toLowerCase() : '';
 	const indexState =
@@ -134,6 +190,8 @@ export function snapshotViewState(entry: any, currentFingerprint: string): NoteK
 			return 'indexing';
 		case 'changed':
 			return 'changed';
+		case 'conflict':
+			return 'conflict';
 		case 'synced':
 			if (indexState === 'failed') return 'failed';
 			if (indexState === 'pending') return 'indexing';

@@ -771,22 +771,127 @@ export type NoteKnowledgeSnapshotEntry = {
 	can_write?: boolean | null;
 	exists?: boolean | null;
 	external?: boolean | null;
+	mode?: 'snapshot' | string | null;
+	legacy_protocol?: boolean | null;
+	legacy_namespace?: string | null;
+	cross_domain?: boolean | null;
+	requires_copy_confirmation?: boolean | null;
+	confirmed_copy?: boolean | null;
+	file_hash?: string | null;
+	provenance?: string | null;
+	conflict?: boolean | null;
+	manifest?: Record<string, any> | null;
+	last_sync_error?: Record<string, any> | null;
+	last_sync_at?: number | null;
+	last_sync_success_at?: number | null;
+};
+
+export type NoteKnowledgeLinkEntry = {
+	knowledge_id: string;
+	name?: string | null;
+	mode?: 'linked' | string | null;
+	state?: 'linked' | 'unavailable' | 'permission-mismatch' | string | null;
+	update_policy?: string | null;
+	opens_source_note?: boolean | null;
+	auto_sync?: boolean | null;
+	content_copied?: boolean | null;
+	note_id?: string | null;
+	href?: string | null;
+	can_open?: boolean | null;
+	exists?: boolean | null;
+	external?: boolean | null;
+	can_write?: boolean | null;
+	permission_matches?: boolean | null;
+	cross_domain?: boolean | null;
+	linked_at?: number | null;
+	linked_by?: string | null;
+	updated_at?: number | null;
+};
+
+export type NoteKnowledgeLinksResponse = {
+	note_id: string;
+	links: NoteKnowledgeLinkEntry[];
+	mode: 'linked' | string;
+	update_policy?: string | null;
+	auto_sync?: boolean | null;
+	content_copied?: boolean | null;
+};
+
+export type NoteKnowledgeLinkResult = {
+	ok: boolean;
+	action?: 'linked' | 'updated' | 'noop' | string;
+	note_id: string;
+	knowledge_id: string;
+	mode: 'linked' | string;
+	state?: string;
+	update_policy?: string | null;
+	opens_source_note?: boolean | null;
+	auto_sync?: boolean | null;
+	content_copied?: boolean | null;
+	link?: NoteKnowledgeLinkEntry | null;
+};
+
+export type NoteKnowledgeUnlinkResult = {
+	ok: boolean;
+	removed_link: boolean;
+	note_id: string;
+	knowledge_id: string;
+	mode?: 'linked' | string;
+};
+
+export type KnowledgeLinkedNoteItem = {
+	note_id: string;
+	id?: string;
+	title?: string | null;
+	href?: string | null;
+	linked_at?: number | null;
+	updated_at?: number | null;
+	source?: string | null;
+	recording_id?: string | null;
+	recording_kind?: string | null;
+	mode?: 'linked' | string | null;
+	can_open?: boolean | null;
+};
+
+export type KnowledgeLinkedNotesResponse = {
+	knowledge_id: string;
+	items: KnowledgeLinkedNoteItem[];
+	total?: number;
+	limit?: number;
+	offset?: number;
+	has_more?: boolean;
+	mode?: 'linked' | string;
+	update_policy?: string | null;
+	opens_source_note?: boolean | null;
+	auto_sync?: boolean | null;
+	content_copied?: boolean | null;
 };
 
 export type NoteKnowledgeReadiness = {
 	ready: boolean;
 	reason_code: string | null;
-	note?: { id: string; title?: string | null; write_access?: boolean | null } | null;
+	note?: {
+		id: string;
+		title?: string | null;
+		write_access?: boolean | null;
+		recording_id?: string | null;
+		recording_kind?: string | null;
+		source_note_id?: string | null;
+		source?: string | null;
+	} | null;
 	current_fingerprint?: string | null;
 	embedding?: Record<string, any> | null;
 	knowledge_bases?: KnowledgeBaseSummary[] | null;
 	snapshots?: NoteKnowledgeSnapshotEntry[] | null;
+	links?: NoteKnowledgeLinkEntry[] | null;
+	modes?: Record<string, string> | null;
 };
 
 export type NoteKnowledgeSyncResult = {
 	ok: boolean;
 	action?: 'noop' | 'created' | 'updated' | 'repaired' | string;
-	state?: 'synced' | 'indexing' | 'failed' | string;
+	mode?: 'snapshot' | string;
+	state?: 'synced' | 'indexing' | 'failed' | 'conflict' | string;
 	note_id?: string;
 	knowledge_id?: string;
 	file_id?: string | null;
@@ -795,6 +900,11 @@ export type NoteKnowledgeSyncResult = {
 	index_state?: string | null;
 	index_error?: string | null;
 	cleanup_status?: string | null;
+	cross_domain?: boolean | null;
+	confirmed_copy?: boolean | null;
+	file_hash?: string | null;
+	manifest?: Record<string, any> | null;
+	preserved_file_id?: string | null;
 	message?: string | null;
 };
 
@@ -872,7 +982,8 @@ export const syncNoteKnowledge = async (
 	token: string = '',
 	noteId: string,
 	knowledgeId: string,
-	force: boolean = false
+	force: boolean = false,
+	confirmCopy: boolean = false
 ) => {
 	let error = null;
 
@@ -885,7 +996,10 @@ export const syncNoteKnowledge = async (
 				'Content-Type': 'application/json',
 				authorization: `Bearer ${token}`
 			},
-			body: JSON.stringify({ force })
+			body: JSON.stringify({
+				force,
+				...(confirmCopy ? { confirm_copy: true } : {})
+			})
 		}
 	)
 		.then(async (res) => {
@@ -903,6 +1017,144 @@ export const syncNoteKnowledge = async (
 	}
 
 	return res as NoteKnowledgeSyncResult;
+};
+
+export const getNoteKnowledgeLinks = async (token: string = '', noteId: string) => {
+	let error = null;
+
+	const res = await fetch(`${WEBUI_API_BASE_URL}/notes/${noteId}/knowledge/links`, {
+		method: 'GET',
+		headers: {
+			Accept: 'application/json',
+			'Content-Type': 'application/json',
+			authorization: `Bearer ${token}`
+		}
+	})
+		.then(async (res) => {
+			if (!res.ok) throw await res.json();
+			return res.json();
+		})
+		.catch((err) => {
+			error = err?.detail ?? err;
+			console.error(err);
+			return null;
+		});
+
+	if (error) {
+		throw error;
+	}
+
+	return res as NoteKnowledgeLinksResponse;
+};
+
+export const linkNoteKnowledge = async (
+	token: string = '',
+	noteId: string,
+	knowledgeId: string
+) => {
+	let error = null;
+
+	const res = await fetch(
+		`${WEBUI_API_BASE_URL}/notes/${noteId}/knowledge/${knowledgeId}/link`,
+		{
+			method: 'POST',
+			headers: {
+				Accept: 'application/json',
+				'Content-Type': 'application/json',
+				authorization: `Bearer ${token}`
+			}
+		}
+	)
+		.then(async (res) => {
+			if (!res.ok) throw await res.json();
+			return res.json();
+		})
+		.catch((err) => {
+			error = err?.detail ?? err;
+			console.error(err);
+			return null;
+		});
+
+	if (error) {
+		throw error;
+	}
+
+	return res as NoteKnowledgeLinkResult;
+};
+
+export const unlinkNoteKnowledge = async (
+	token: string = '',
+	noteId: string,
+	knowledgeId: string
+) => {
+	let error = null;
+
+	const res = await fetch(
+		`${WEBUI_API_BASE_URL}/notes/${noteId}/knowledge/${knowledgeId}/link`,
+		{
+			method: 'DELETE',
+			headers: {
+				Accept: 'application/json',
+				'Content-Type': 'application/json',
+				authorization: `Bearer ${token}`
+			}
+		}
+	)
+		.then(async (res) => {
+			if (!res.ok) throw await res.json();
+			return res.json();
+		})
+		.catch((err) => {
+			error = err?.detail ?? err;
+			console.error(err);
+			return null;
+		});
+
+	if (error) {
+		throw error;
+	}
+
+	return res as NoteKnowledgeUnlinkResult;
+};
+
+export const getKnowledgeLinkedNotes = async (
+	token: string = '',
+	knowledgeId: string,
+	options: { limit?: number; offset?: number } = {}
+) => {
+	let error = null;
+
+	const params = new URLSearchParams();
+	if (typeof options?.limit === 'number') params.append('limit', `${options.limit}`);
+	if (typeof options?.offset === 'number') params.append('offset', `${options.offset}`);
+	const query = params.toString();
+
+	const res = await fetch(
+		`${WEBUI_API_BASE_URL}/notes/knowledge/${encodeURIComponent(knowledgeId)}/linked-notes${query ? `?${query}` : ''}`,
+		{
+			method: 'GET',
+			headers: {
+				Accept: 'application/json',
+				'Content-Type': 'application/json',
+				authorization: `Bearer ${token}`
+			}
+		}
+	)
+		.then(async (res) => {
+			if (!res.ok) throw await res.json();
+			return res.json();
+		})
+		.catch((err) => {
+			error = err?.detail ?? err;
+			console.error(err);
+			return null;
+		});
+
+	if (error) {
+		throw error;
+	}
+
+	return res as KnowledgeLinkedNotesResponse;
 };
 
 export const removeNoteKnowledgeSnapshot = async (

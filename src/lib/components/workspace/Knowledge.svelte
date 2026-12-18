@@ -21,13 +21,17 @@
 
 	const i18n = getContext<Writable<i18nType>>('i18n');
 	const { workspaceActions, workspaceCounts } = getContext<WorkspaceContext>('workspace');
+	$: copy = createBilingual($i18n.language);
 
 	import { WEBUI_NAME, user } from '$lib/stores';
+	import { searchKnowledgeBases, deleteKnowledgeById } from '$lib/apis/knowledge';
+	import { createBilingual } from '$lib/utils/bilingual';
+	import { describeApiError } from '$lib/utils/api-error';
 	import {
-		deleteKnowledgeById,
-		searchKnowledgeBases,
-		exportKnowledgeById
-	} from '$lib/apis/knowledge';
+		fetchPortableKnowledgeArchive,
+		triggerBlobDownload
+	} from '$lib/documents/portable-export';
+	import DocumentWorkspaceNav from './Knowledge/DocumentWorkspaceNav.svelte';
 
 	import { capitalizeFirstLetter } from '$lib/utils';
 
@@ -69,6 +73,13 @@
 	let loaded = false;
 	let showDeleteConfirm = false;
 	let showCreateModal = false;
+	let exportingIds = new Set<string>();
+	let exportProgressById: Record<string, string> = {};
+	const exportControllers = new Map<string, AbortController>();
+	onDestroy(() => {
+		for (const controller of exportControllers.values()) controller.abort();
+		exportControllers.clear();
+	});
 	// A shared knowledge base is recycled only after its members are warned.
 	let confirmSharedDelete = false;
 	let deleteFailure = '';
@@ -241,22 +252,57 @@
 	};
 
 	const exportHandler = async (item: KnowledgeListItem) => {
+		if (exportingIds.has(item.id) || item.meta?.source === 'external') return;
+		const controller = new AbortController();
+		exportControllers.set(item.id, controller);
+		exportingIds = new Set(exportingIds).add(item.id);
+		exportProgressById = { ...exportProgressById, [item.id]: copy('准备中…', 'Preparing…') };
 		try {
-			const blob = await exportKnowledgeById(localStorage.token, item.id);
-			if (blob) {
-				const url = URL.createObjectURL(blob);
-				const a = document.createElement('a');
-				a.href = url;
-				a.download = `${item.name}.zip`;
-				document.body.appendChild(a);
-				a.click();
-				document.body.removeChild(a);
-				URL.revokeObjectURL(url);
-				toast.success($i18n.t('Knowledge exported successfully'));
-			}
+			const result = await fetchPortableKnowledgeArchive({
+				token: localStorage.token,
+				knowledgeId: item.id,
+				knowledgeName: item.name || item.id,
+				signal: controller.signal,
+				onProgress: (progress) => {
+					exportProgressById = {
+						...exportProgressById,
+						[item.id]:
+							progress.phase === 'packaging'
+								? copy('打包中…', 'Packaging…')
+								: `${progress.completed}/${progress.total}`
+					};
+				}
+			});
+			triggerBlobDownload(result.blob, result.filename);
+			const totals = result.manifest.totals;
+			toast.success(
+				copy(
+					`已导出 ${totals.documents} 篇文档、${totals.attachments + totals.files} 个附件/文件${totals.issues ? `，${totals.issues} 项提示见 manifest.json` : ''}`,
+					`Exported ${totals.documents} documents and ${totals.attachments + totals.files} attachments/files${totals.issues ? `; ${totals.issues} notes in manifest.json` : ''}`
+				)
+			);
 		} catch (e) {
-			toast.error(`${e}`);
+			if ((e as Error)?.name === 'AbortError') {
+				toast.info(copy('已取消导出', 'Export cancelled'));
+			} else {
+				toast.error(
+					describeApiError(e, copy('导出失败，请稍后重试', 'Export failed, please try again'))
+				);
+			}
+		} finally {
+			exportControllers.delete(item.id);
+			const remaining = new Set(exportingIds);
+			remaining.delete(item.id);
+			exportingIds = remaining;
+			const nextProgress = { ...exportProgressById };
+			delete nextProgress[item.id];
+			exportProgressById = nextProgress;
 		}
+	};
+
+	const healthHandler = (item: KnowledgeListItem) => {
+		if (item.meta?.source === 'external') return;
+		goto(`/workspace/knowledge/${item.id}?health=1`);
 	};
 
 	const openKnowledge = (item: KnowledgeListItem) => {
@@ -365,6 +411,9 @@
 	</Modal>
 
 	<div bind:this={listElement} class="space-y-0">
+		<div class="px-1 pt-0.5 md:px-2">
+			<DocumentWorkspaceNav active="knowledge" />
+		</div>
 		<div class="flex h-8 w-full items-center gap-2">
 			<div class="flex min-w-0 flex-1">
 				<div class=" self-center ml-1 mr-3">
@@ -528,6 +577,11 @@
 													</div>
 												</Tooltip>
 											{/if}
+											{#if exportingIds.has(item.id)}
+												<div class="truncate text-[0.6875rem] leading-4 text-amber-700 dark:text-amber-300">
+													{copy('正在导出', 'Exporting')} {exportProgressById[item.id] || ''}
+												</div>
+											{/if}
 										</div>
 									</div>
 								</div>
@@ -581,11 +635,18 @@
 												$user?.role === 'admin'
 													? () => accessModal.open(item.id)
 													: null}
-												onExport={$user?.role === 'admin'
-													? () => {
-															exportHandler(item);
-														}
-													: null}
+												onHealth={item?.meta?.source === 'external'
+											? null
+											: () => healthHandler(item)}
+											onExport={item?.meta?.source === 'external'
+											? null
+											: () => {
+													exportHandler(item);
+												}}
+											exportDisabled={exportingIds.has(item.id)}
+											exportLabel={exportingIds.has(item.id)
+											? `${copy('导出中', 'Exporting')} ${exportProgressById[item.id] || ''}`
+											: copy('导出 ZIP', 'Export ZIP')}
 on:delete={() => {
 											selectedItem = item;
 											confirmSharedDelete = false;

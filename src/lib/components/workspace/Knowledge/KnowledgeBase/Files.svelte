@@ -156,6 +156,18 @@
 		await reload();
 		await poll();
 	};
+	export const findFileById = (fileId: string): KnowledgeFile | null => {
+		const collections: Listing[] = [results, ...Object.values(cache)];
+		for (const listing of collections) {
+			const match = listing?.items?.find((file) => file.id === fileId);
+			if (match) return match;
+		}
+		return (
+			pending.find((file) => file.id === fileId) ??
+			transfers.find((file) => file.id === fileId) ??
+			null
+		);
+	};
 	$: if (
 		mounted &&
 		JSON.stringify([query, includeContent, viewOption, sortKey, direction]) !== filters
@@ -177,6 +189,11 @@
 			if (!cache.root) reload();
 		}
 	}
+	export const collapseAll = () => {
+		if (!expanded.size) return;
+		expanded = new Set();
+		cache = Object.fromEntries(Object.entries(cache).filter(([id]) => id === 'root'));
+	};
 	const toggle = async (directory: KnowledgeDirectory) => {
 		if (expanded.has(directory.id)) expanded.delete(directory.id);
 		else {
@@ -429,7 +446,7 @@
 >
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<div
-		class="mb-1 px-2 py-1 text-xs text-gray-400"
+		class="mb-1 flex items-center gap-2 px-2 py-1 text-xs text-gray-400"
 		on:dragover={(event) => {
 			if (
 				knowledge.write_access &&
@@ -440,7 +457,18 @@
 		on:drop={rootDrop}
 		title={$i18n.t('Drop here to move to root')}
 	>
-		{query ? $i18n.t('Search results') : $i18n.t('All files')}
+		<span class="min-w-0 flex-1 truncate">
+			{query ? $i18n.t('Search results') : $i18n.t('All files')}
+		</span>
+		{#if !query && expanded.size > 0}
+			<button
+				type="button"
+				class="shrink-0 rounded px-1 py-0.5 text-[0.6875rem] text-gray-500 transition hover:bg-base-100 hover:text-gray-800 dark:text-gray-400 dark:hover:bg-base-850 dark:hover:text-gray-100"
+				on:click={collapseAll}
+			>
+				{$i18n.t('Collapse all')}
+			</button>
+		{/if}
 	</div>
 	{#if query}{@render listing(null, results, 0, true)}{:else}{@render branch(null, 0)}{/if}
 </div>
