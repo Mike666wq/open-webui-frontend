@@ -37,6 +37,7 @@
 	import AddTextContentModal from './KnowledgeBase/AddTextContentModal.svelte';
 	import ImportFolderModal from './KnowledgeBase/ImportFolderModal.svelte';
 	import DocumentWorkspaceNav from './DocumentWorkspaceNav.svelte';
+	import LinkedKnowledgeNotes from '$lib/components/notes/Notes/LinkedKnowledgeNotes.svelte';
 	import { createBilingual } from '$lib/utils/bilingual';
 	import {
 		fetchPortableKnowledgeArchive,
@@ -1040,6 +1041,9 @@
 			</div>
 		</div>
 		<div class="shrink-0 px-1 pb-2.5 {$mobile && mobileReading ? 'hidden' : ''}">
+			{#if !isExternalKnowledge && knowledge.id}
+				<LinkedKnowledgeNotes knowledgeId={knowledge.id} />
+			{/if}
 			<input
 				class="w-full bg-transparent text-sm outline-hidden"
 				bind:value={knowledge.name}

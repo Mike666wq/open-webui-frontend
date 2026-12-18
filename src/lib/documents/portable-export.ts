@@ -869,4 +869,3 @@ export const triggerBlobDownload = (blob: Blob, filename: string): void => {
 	document.body.removeChild(anchor);
 	setTimeout(() => URL.revokeObjectURL(url), 1500);
 };
-
