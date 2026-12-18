@@ -32,6 +32,7 @@
 		triggerBlobDownload
 	} from '$lib/documents/portable-export';
 	import DocumentWorkspaceNav from './Knowledge/DocumentWorkspaceNav.svelte';
+	import KnowledgeArchiveRestore from './Knowledge/KnowledgeArchiveRestore.svelte';
 
 	import { capitalizeFirstLetter } from '$lib/utils';
 
@@ -481,6 +482,7 @@
 					/>
 				</div>
 			</div>
+			<KnowledgeArchiveRestore items={items} onRestored={init} />
 		</div>
 
 		{#if items !== null && total !== null}
