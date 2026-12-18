@@ -5,7 +5,7 @@
 		blobToImageDataUrl,
 		renderAuthenticatedImportImages
 	} from '$lib/components/notes/markdown-import';
-	import { getContext, onDestroy, onMount } from 'svelte';
+	import { getContext, onDestroy, onMount, tick } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import DOMPurify from 'dompurify';
 	import { v4 as uuidv4 } from 'uuid';
@@ -64,6 +64,12 @@
 	} from '$lib/utils/page-chrome';
 	import PageTitle from '$lib/components/common/PageTitle.svelte';
 	import { fileName, type KnowledgeFile, type ViewerState, newViewerState } from './types';
+	import {
+		clearSearchHighlight,
+		highlightSearchInContainer,
+		WORKSPACE_SEARCH_HIGHLIGHT
+	} from '$lib/components/layout/Search/search-highlight';
+	import { previewErrorKind } from '$lib/components/layout/Search/search-utils';
 
 	export let file: KnowledgeFile;
 	export let writeAccess = false;
@@ -74,6 +80,7 @@
 	export let onClose = () => {};
 	export let onSaved = async () => {};
 	export let saving = false;
+	export let searchQuery = '';
 	const i18n = getContext<any>('i18n');
 	let zh = false;
 	$: zh = String($i18n?.language ?? '')
@@ -105,6 +112,9 @@
 	let excelSheetNames: string[] = [];
 	let indexedEditor: FileCodeEditor;
 	let mounted = false;
+	let readerRoot: HTMLDivElement;
+	let searchKey = '';
+	let searchTicket = 0;
 	type DocumentServiceState = 'idle' | 'loading' | 'available' | 'fallback' | 'error';
 	let docService: DocumentServiceState = 'idle';
 	let docLoadGeneration = 0;
@@ -559,7 +569,15 @@
 			)
 				return;
 			if (isFallbackDocumentError(error)) {
-				enterDocFallback(generation, message(error));
+				if (searchQuery.trim() && previewErrorKind(error) === 'revoked') {
+					docFallbackReason = copy(
+						'文档不存在或访问权限已撤销。',
+						'This document is no longer available or access was revoked.'
+					);
+					docService = 'error';
+				} else {
+					enterDocFallback(generation, message(error));
+				}
 			} else {
 				docFallbackReason = message(error);
 				docService = 'error';
@@ -1050,11 +1068,39 @@
 	onMount(() => {
 		mounted = true;
 	});
+	const applySearchHighlight = async () => {
+		const ticket = ++searchTicket;
+		const query = searchQuery.trim();
+		if (!query) {
+			clearSearchHighlight(WORKSPACE_SEARCH_HIGHLIGHT);
+			return;
+		}
+		await tick();
+		await tick();
+		if (ticket !== searchTicket || !mounted || !readerRoot) return;
+		const container =
+			readerRoot.querySelector<HTMLElement>('.document-markdown') ??
+			readerRoot.querySelector<HTMLElement>('.file-reader__content');
+		if (container) {
+			highlightSearchInContainer(container, query, WORKSPACE_SEARCH_HIGHLIGHT);
+		}
+	};
+	$: if (mounted) {
+		const nextSearchKey = `${searchQuery}\0${docService}\0${docData?.version ?? ''}\0${
+			docData?.content?.length ?? 0
+		}\0${state.mode}\0${originalLoaded}\0${indexedLoading}`;
+		if (nextSearchKey !== searchKey) {
+			searchKey = nextSearchKey;
+			void applySearchHighlight();
+		}
+	}
 	onDestroy(() => {
 		++request;
 		++docLoadGeneration;
 		++versionRequest;
 		++versionsRequest;
+		++searchTicket;
+		clearSearchHighlight(WORKSPACE_SEARCH_HIGHLIGHT);
 		controller?.abort();
 		indexedController?.abort();
 		docController?.abort();
@@ -1079,6 +1125,7 @@
 	https://docs.openwebui.com/license. -->
 <PageTitle title={`${name} / ${$WEBUI_NAME}`} />
 <div
+	bind:this={readerRoot}
 	use:focusLayer={expanded}
 	class:reader-expanded={expanded}
 	role={expanded ? 'dialog' : undefined}
@@ -1116,7 +1163,7 @@
 			{#if isMarkdownDoc && docService === 'available' && docData}
 				<button
 					type="button"
-					class="file-reader__action file-reader__action--muted shrink-0 rounded px-1 py-0.5"
+					class="file-reader__action file-reader__action--muted hidden shrink-0 rounded px-1 py-0.5 sm:inline-flex"
 					aria-pressed={activePanel === 'attachments'}
 					on:click={() => togglePanel('attachments')}
 					>{copy('附件', 'Attachments')}{#if docAttachments.length}<span class="file-reader__count">
@@ -1130,7 +1177,7 @@
 				>
 				<button
 					type="button"
-					class="file-reader__action file-reader__action--muted shrink-0 rounded px-1 py-0.5"
+					class="file-reader__action file-reader__action--muted hidden shrink-0 rounded px-1 py-0.5 sm:inline-flex"
 					aria-pressed={activePanel === 'history'}
 					on:click={() => togglePanel('history')}>{copy('历史', 'History')}</button
 				>
@@ -1208,12 +1255,38 @@
 			<Dropdown bind:show={actionsOpen} closeOnSelect align="end"
 				><button
 					type="button"
+					data-viewer-actions-trigger
 					aria-label={$i18n.t('File actions')}
 					class="shrink-0 p-1 text-gray-500"><EllipsisHorizontal className="size-3.5" /></button
 				>
 				<div slot="content">
 					<DropdownMenu className="reader-menu min-w-[10.625rem]"
-						><button type="button" on:click={download}>{$i18n.t('Download')}</button
+						>{#if isMarkdownDoc && docService === 'available' && docData}
+							<div class="sm:hidden" data-mobile-doc-panels>
+								<button
+									type="button"
+									data-mobile-attachments
+									aria-pressed={activePanel === 'attachments'}
+									on:click={() => {
+										togglePanel('attachments');
+										actionsOpen = false;
+									}}>{copy('附件', 'Attachments')}{#if docAttachments.length}<span
+											class="file-reader__count">{docAttachments.length}</span
+										>{/if}</button
+									>
+								<button
+									type="button"
+									data-mobile-history
+									aria-pressed={activePanel === 'history'}
+									on:click={() => {
+										togglePanel('history');
+										actionsOpen = false;
+									}}>{copy('历史', 'History')}</button
+									>
+								<hr class="border-base-100 dark:border-base-800" />
+							</div>
+						{/if}
+						<button type="button" on:click={download}>{$i18n.t('Download')}</button
 						>{#if isMarkdownDoc && docService === 'available' && docData}
 							<button type="button" disabled={docDownloadingZip} on:click={downloadOfflineZip}
 								>{copy('下载离线包 (ZIP)', 'Download offline zip')}{#if docDownloadingZip}
@@ -1292,7 +1365,9 @@
 				{#if docService === 'error'}
 					<div class="p-4 text-sm" role="alert">
 						<p>{docFallbackReason}</p>
-						<button class="min-h-10 underline" type="button" on:click={loadDocumentLibrary}>{$i18n.t('Retry')}</button>
+						<button class="min-h-10 underline" type="button" on:click={loadDocumentLibrary}
+							>{$i18n.t('Retry')}</button
+						>
 					</div>
 				{:else if docService === 'available' && docData}
 					{#if docConflict}
@@ -1342,6 +1417,7 @@
 							id={docData.file_id || file.id || 'knowledge-document'}
 							path={displayName}
 							readingKey={`knowledge:${$user?.id ?? 'anon'}:${file.id ?? name}`}
+							skipStoredRestore={!!searchQuery.trim()}
 						/>
 					{/if}
 				{:else}
@@ -1367,6 +1443,7 @@
 					{:else}<FilePreview
 							selectedFile={previewName}
 							readingKey={`knowledge:${$user?.id ?? 'anon'}:${file.id ?? name}`}
+							skipStoredRestore={!!searchQuery.trim()}
 							fileLoading={loading || !originalLoaded}
 							{...previewData}
 							{...showRaw && rawImportedMarkdown !== null
@@ -1662,5 +1739,9 @@
 		background-color: var(--owui-paper-bg, #f8f1e6) !important;
 		background-image: none !important;
 		color: var(--owui-paper-ink, #0b1118);
+	}
+	:global(::highlight(workspace-search-match)) {
+		background-color: color-mix(in srgb, #f59e0b 38%, transparent);
+		color: inherit;
 	}
 </style>

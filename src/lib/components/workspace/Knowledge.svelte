@@ -32,6 +32,7 @@
 		triggerBlobDownload
 	} from '$lib/documents/portable-export';
 	import DocumentWorkspaceNav from './Knowledge/DocumentWorkspaceNav.svelte';
+	import KnowledgeArchiveRestore from './Knowledge/KnowledgeArchiveRestore.svelte';
 
 	import { capitalizeFirstLetter } from '$lib/utils';
 
@@ -103,6 +104,7 @@
 
 	let allItemsLoaded = false;
 	let itemsLoading = false;
+	let itemsError = '';
 
 	$: if (loaded) {
 		workspaceActions.set([
@@ -153,12 +155,21 @@
 		page = 1;
 		allItemsLoaded = false;
 		itemsLoading = false;
+		itemsError = '';
 	};
 
 	const loadMoreItems = async () => {
 		if (allItemsLoaded) return;
 		page += 1;
 		await getItemsPage();
+	};
+
+	const retryKnowledgeLoad = () => {
+		if (Array.isArray(items) && items.length > 0) {
+			void getItemsPage();
+		} else {
+			void init();
+		}
 	};
 
 	const init = async () => {
@@ -175,23 +186,36 @@
 		const { signal } = searchController;
 
 		itemsLoading = true;
-		const res = await searchKnowledgeBases(
-			localStorage.token,
-			query,
-			viewOption,
-			page,
-			sourceOption,
-			sortKey,
-			sortDirection,
-			signal
-		).catch(() => {
-			return [];
-		});
+		itemsError = '';
+		let res: Awaited<ReturnType<typeof searchKnowledgeBases>> = null;
+		try {
+			res = await searchKnowledgeBases(
+				localStorage.token,
+				query,
+				viewOption,
+				page,
+				sourceOption,
+				sortKey,
+				sortDirection,
+				signal
+			);
+		} catch (error) {
+			if (!signal.aborted) {
+				itemsError = describeApiError(
+					error,
+					copy('加载知识库失败，请重试。', 'Could not load knowledge bases. Please try again.')
+				);
+			}
+		}
 
-		if (signal.aborted) return;
+		if (signal.aborted) return null;
+
+		if (itemsError) {
+			itemsLoading = false;
+			return null;
+		}
 
 		if (res) {
-			console.log(res);
 			total = res.total;
 			workspaceCounts.update((counts) => ({ ...counts, knowledge: total }));
 			const pageItems: KnowledgeListItem[] = res.items ?? [];
@@ -330,32 +354,13 @@
 					: $i18n.t('{{count}} files', { count: item.file_count })
 				: null;
 
-		if (!item?.meta) return [fileCount, item.description].filter(Boolean).join(' · ');
-
-		if (item.meta.source === 'external') {
-			return [
-				fileCount,
-				item.meta.external?.provider,
-				item.meta.external?.source?.name,
-				item.meta.external?.auth_mode,
-				item.description
-			]
+		if (item?.meta?.source === 'external') {
+			return [fileCount, item.meta.external?.provider, item.meta.external?.source?.name, item.description]
 				.filter(Boolean)
 				.join(' · ');
 		}
 
-		const metadata = Object.entries(item.meta)
-			.filter(([, value]) => value !== null && value !== undefined && value !== '')
-			.map(([key, value]) => {
-				if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
-					return `${key}: ${value}`;
-				}
-
-				return key;
-			})
-			.join(' · ');
-
-		return [fileCount, metadata, item.description].filter(Boolean).join(' · ');
+		return [fileCount, item.description].filter(Boolean).join(' · ');
 	};
 
 	onMount(async () => {
@@ -383,6 +388,23 @@
 <PageTitle title={$i18n.t('Knowledge') + ' / ' + $WEBUI_NAME} />
 
 <h1 class="sr-only">{$i18n.t('Knowledge')}</h1>
+
+{#if itemsError && !itemsLoading && (!items || items.length === 0)}
+	<div
+		role="alert"
+		data-knowledge-load-error
+		class="mx-1 my-2 flex flex-wrap items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300 sm:mx-2"
+	>
+		<p class="min-w-0 flex-1 break-words">{itemsError}</p>
+		<button
+			type="button"
+			class="shrink-0 rounded-lg border border-current/30 px-2 py-1 font-medium transition hover:bg-red-100 dark:hover:bg-red-900/40"
+			on:click={retryKnowledgeLoad}
+		>
+			{copy('重试', 'Retry')}
+		</button>
+	</div>
+{/if}
 
 {#if loaded && items !== null && total !== null}
 	<DeleteConfirmDialog
@@ -481,6 +503,7 @@
 					/>
 				</div>
 			</div>
+			<KnowledgeArchiveRestore items={items} onRestored={init} />
 		</div>
 
 		{#if items !== null && total !== null}
@@ -626,8 +649,11 @@
 										className="flex size-6 shrink-0 items-center justify-center rounded-lg text-base-400 transition dark:text-base-500"
 										resource={{ resource_type: 'knowledge', resource_id: item.id }}
 									/>
-									{#if item?.write_access || $user?.role === 'admin'}
-										<div class="flex shrink-0 flex-row items-center self-center">
+									<div
+										class="flex shrink-0 flex-row items-center self-center gap-1.5"
+										data-knowledge-row-actions
+									>
+										{#if item?.write_access || $user?.role === 'admin' || item?.meta?.source !== 'external'}
 											<ItemMenu
 												onComment={(request) => (comments = request)}
 												resourceId={item.id}
@@ -635,34 +661,51 @@
 												$user?.role === 'admin'
 													? () => accessModal.open(item.id)
 													: null}
+												canDelete={!!item?.write_access || $user?.role === 'admin'}
 												onHealth={item?.meta?.source === 'external'
-											? null
-											: () => healthHandler(item)}
-											onExport={item?.meta?.source === 'external'
-											? null
-											: () => {
-													exportHandler(item);
+													? null
+													: () => healthHandler(item)}
+												onExport={item?.meta?.source === 'external'
+													? null
+													: () => {
+															exportHandler(item);
+														}}
+												exportDisabled={exportingIds.has(item.id)}
+												exportLabel={exportingIds.has(item.id)
+													? `${copy('导出中', 'Exporting')} ${exportProgressById[item.id] || ''}`
+													: copy('导出 ZIP', 'Export ZIP')}
+												on:delete={() => {
+													if (!(item?.write_access || $user?.role === 'admin')) return;
+													selectedItem = item;
+													confirmSharedDelete = false;
+													deleteFailure = '';
+													showDeleteConfirm = true;
 												}}
-											exportDisabled={exportingIds.has(item.id)}
-											exportLabel={exportingIds.has(item.id)
-											? `${copy('导出中', 'Exporting')} ${exportProgressById[item.id] || ''}`
-											: copy('导出 ZIP', 'Export ZIP')}
-on:delete={() => {
-											selectedItem = item;
-											confirmSharedDelete = false;
-											deleteFailure = '';
-											showDeleteConfirm = true;
-										}}
 											/>
-										</div>
-									{/if}
+										{/if}
+									</div>
 								</div>
 							</div>
 						{/each}
 					</div>
 				</div>
 
-				{#if !allItemsLoaded}
+				{#if itemsError && !itemsLoading}
+					<div
+						role="alert"
+						data-knowledge-load-error
+						class="mx-2 my-2 flex flex-wrap items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300"
+					>
+						<p class="min-w-0 flex-1 break-words">{itemsError}</p>
+						<button
+							type="button"
+							class="shrink-0 rounded-lg border border-current/30 px-2 py-1 font-medium transition hover:bg-red-100 dark:hover:bg-red-900/40"
+							on:click={retryKnowledgeLoad}
+						>
+							{copy('重试', 'Retry')}
+						</button>
+					</div>
+				{:else if !allItemsLoaded}
 					<Loader
 						on:visible={(e) => {
 							if (!itemsLoading) {
@@ -690,7 +733,7 @@ on:delete={() => {
 					</div>
 				</div>
 			{/if}
-		{:else}
+		{:else if !itemsError || itemsLoading}
 			<div class="w-full h-full flex justify-center items-center py-10">
 				<Spinner className="size-4" />
 			</div>

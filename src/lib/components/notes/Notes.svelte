@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { describeApiError } from '$lib/utils/api-error';
+	import { createBilingual } from '$lib/utils/bilingual';
+	import DocumentWorkspaceNav from '$lib/components/workspace/Knowledge/DocumentWorkspaceNav.svelte';
 	import WorkspaceAccessModal from '$lib/components/workspace/common/WorkspaceAccessModal.svelte';
 	let accessModal: WorkspaceAccessModal;
 	import { marked } from 'marked';
@@ -18,6 +20,7 @@
 	import { onMount, getContext, onDestroy, tick } from 'svelte';
 
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
+	$: copy = createBilingual($i18n.language);
 
 	import { getPageContext } from '$lib/utils/page';
 	const { goto } = getPageContext();
@@ -109,8 +112,10 @@
 
 	let notes = {};
 
-	let items = null;
+	let items: any[] | null = null;
 	let total = null;
+	let itemsError = '';
+	let itemsRequest = 0;
 
 	let query = '';
 	let searchDebounceTimer: ReturnType<typeof setTimeout>;
@@ -245,7 +250,9 @@
 	}
 
 	const getItemsPage = async () => {
+		const requestId = ++itemsRequest;
 		itemsLoading = true;
+		itemsError = '';
 
 		if (viewOption === 'created') {
 			permission = null;
@@ -259,25 +266,35 @@
 			sortKey,
 			page,
 			sortKey ? sortDirection : null
-		).catch(() => {
-			return [];
+		).catch((error) => {
+			if (requestId === itemsRequest) {
+				itemsError = describeApiError(
+					error,
+					copy('加载笔记失败，请重试。', 'Could not load notes. Please try again.')
+				);
+			}
+			return null;
 		});
 
-		if (res) {
-			total = res.total;
-			const pageItems = res.items ?? [];
-
-			if (items) {
-				const existingIds = new Set(items.map((item) => item.id));
-				const newItems = pageItems.filter((item) => !existingIds.has(item.id));
-				items = [...items, ...newItems];
-			} else {
-				items = pageItems;
-			}
-			allItemsLoaded =
-				pageItems.length === 0 ||
-				(typeof res.total === 'number' && (items?.length ?? 0) >= res.total);
+		if (requestId !== itemsRequest) return null;
+		if (!res) {
+			itemsLoading = false;
+			return null;
 		}
+
+		total = res.total;
+		const pageItems = res.items ?? [];
+
+		if (items) {
+			const existingIds = new Set(items.map((item) => item.id));
+			const newItems = pageItems.filter((item) => !existingIds.has(item.id));
+			items = [...items, ...newItems];
+		} else {
+			items = pageItems;
+		}
+		allItemsLoaded =
+			pageItems.length === 0 ||
+			(typeof res.total === 'number' && (items?.length ?? 0) >= res.total);
 
 		itemsLoading = false;
 		if (restoreScrollTop !== null && page === 1) {
@@ -289,6 +306,11 @@
 			});
 		}
 		return res;
+	};
+
+	const retryNotesLoad = () => {
+		if (Array.isArray(items) && items.length > 0) void getItemsPage();
+		else void init();
 	};
 
 	const groupNotes = (res) => {
@@ -493,12 +515,6 @@
 				</div>
 
 				<div class="ml-auto flex items-center gap-1">
-					{#if $config?.features?.enable_recording_documents}
-						<a
-							class="text-xs px-2 py-1 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"
-							href="/notes/recordings">{$i18n.t('Transcription tasks')}</a
-						>
-					{/if}
 					<SplitCreateButton
 						actions={[
 							{
@@ -535,6 +551,27 @@
 				</div>
 			</div>
 		</div>
+
+		<div class="px-1 pt-0.5 md:px-2">
+			<DocumentWorkspaceNav active="notes" />
+		</div>
+
+		{#if itemsError && !itemsLoading}
+			<div
+				role="alert"
+				class="mx-2 my-2 flex min-w-0 items-center gap-2 rounded-xl border border-red-200/70 bg-red-50/70 px-2.5 py-2 text-xs text-red-800 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-200"
+				data-notes-load-error
+			>
+				<p class="min-w-0 flex-1 break-words">{itemsError}</p>
+				<button
+					type="button"
+					class="shrink-0 rounded-lg border border-current/30 px-2 py-1 text-xs font-medium transition hover:bg-red-500/10"
+					on:click={retryNotesLoad}
+				>
+					{copy('重试', 'Retry')}
+				</button>
+			</div>
+		{/if}
 
 		<div class="space-y-1">
 			<div class="flex h-8 flex-1 items-center w-full gap-2">
@@ -681,16 +718,16 @@
 										class="{groupedNotes.length - 1 !== idx ? 'mb-3' : ''} gap-y-0.5 flex flex-col"
 									>
 										{#each notesList as note, idx (note.id)}
-											<button
-												type="button"
-												aria-label={$i18n.t('Open note')}
+											<div
 												class="group flex min-h-10 w-full items-center gap-2 rounded-xl px-2 py-[0.45rem] text-left transition hover:bg-gray-50 focus-within:bg-gray-50 dark:hover:bg-gray-900 dark:focus-within:bg-gray-900 sm:min-h-8 sm:py-[0.375rem]"
-												on:click={() => {
-													saveListState();
-													goto(`/notes/${note.id}`);
-												}}
 											>
-												<div class="flex min-w-0 flex-1 items-center gap-2">
+												<a
+													href={`/notes/${note.id}`}
+													aria-label={`${$i18n.t('Open note')}: ${note.title}`}
+													class="focus-ring flex min-w-0 flex-1 items-center gap-2 rounded-lg"
+													on:click={() => saveListState()}
+												>
+													<div class="flex min-w-0 flex-1 items-center gap-2">
 													<Tooltip content={note.title} className="min-w-0 flex-1" placement="top-start">
 														<div
 															dir="auto"
@@ -714,6 +751,7 @@
 														</div>
 													</Tooltip>
 												</div>
+												</a>
 
 												<div class="ml-2 flex shrink-0 items-center justify-end gap-2">
 													<div
@@ -805,7 +843,7 @@
 														</NoteMenu>
 													{/if}
 												</div>
-											</button>
+											</div>
 										{/each}
 									</div>
 								{:else if displayOption === 'grid'}
@@ -970,7 +1008,7 @@
 						</div>
 					</div>
 				{/if}
-			{:else}
+			{:else if !itemsError || itemsLoading}
 				<div class="w-full h-full flex justify-center items-center py-10">
 					<Spinner className="size-4" />
 				</div>

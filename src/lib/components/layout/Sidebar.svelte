@@ -111,6 +111,7 @@ import Tooltip from '../common/Tooltip.svelte';
 	import NotesIcon from './Sidebar/icons/Notes.svelte';
 	import MicIcon from '../icons/Mic.svelte';
 	import SearchIcon from './Sidebar/icons/Search.svelte';
+	import SearchModal from './SearchModal.svelte';
 	import Sidebar from '../icons/Sidebar.svelte';
 	import WorkspaceIcon from './Sidebar/icons/Workspace.svelte';
 	import HotkeyHint from '../common/HotkeyHint.svelte';
@@ -1170,6 +1171,27 @@ import Tooltip from '../common/Tooltip.svelte';
 
 				<div class="-gap-0.5">
 					<div class="">
+						<Tooltip content={$i18n.t('Search')} placement="right">
+							<button
+								type="button"
+								data-testid="workspace-search-trigger"
+								class="cursor-pointer flex size-8 items-center justify-center transition group"
+								aria-label={$i18n.t('Search')}
+								on:click={(e) => {
+									e.stopPropagation();
+									showSearch.set(true);
+								}}
+							>
+								<div
+									class="self-center flex size-[calc(30px*var(--app-text-scale,1))] items-center justify-center rounded-lg transition group-hover:bg-base-100 dark:group-hover:bg-base-900"
+								>
+									<SearchIcon className="size-4" strokeWidth="1.5" />
+								</div>
+							</button>
+						</Tooltip>
+					</div>
+
+					<div class="">
 						<Tooltip content={$i18n.t('New Chat')} placement="right">
 							<a
 								class=" cursor-pointer flex size-8 items-center justify-center transition group"
@@ -1331,6 +1353,17 @@ import Tooltip from '../common/Tooltip.svelte';
 						</div>
 					</a>
 					<div class="flex shrink-0 items-center gap-px">
+						<Tooltip content={$i18n.t('Search')} placement="bottom">
+							<button
+								type="button"
+								data-testid="workspace-search-trigger"
+								class="flex size-[1.875rem] cursor-pointer justify-center items-center rounded-lg hover:bg-base-100 dark:hover:bg-base-900 transition"
+								aria-label={$i18n.t('Search')}
+								on:click={() => showSearch.set(true)}
+							>
+								<SearchIcon className="size-4" strokeWidth="1.5" />
+							</button>
+						</Tooltip>
 						{#if $config?.features?.enable_notifications}<InboxButton
 								onClose={() => inboxHost.close()}
 							/>{/if}
@@ -1545,6 +1578,8 @@ import Tooltip from '../common/Tooltip.svelte';
 		{/if}
 	{/if}
 </MobileSwipePanel>
+
+<SearchModal bind:show={$showSearch} />
 
 <style>
 	@media (max-width: 767px) {

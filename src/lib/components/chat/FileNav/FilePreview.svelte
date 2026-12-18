@@ -27,6 +27,7 @@
 
 	export let selectedFile: string | null = null;
 	export let readingKey = '';
+	export let skipStoredRestore = false;
 	export let fileLoading = false;
 	export let fileImageUrl: string | null = null;
 	export let fileVideoUrl: string | null = null;
@@ -436,6 +437,7 @@
 					{chatId}
 					{resourceVersion}
 					{readingKey}
+					{skipStoredRestore}
 					{onLocalLink}
 				/>
 			{/key}

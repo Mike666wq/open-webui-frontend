@@ -33,6 +33,9 @@
 	import { computeFileHash } from '$lib/utils/hash';
 
 	import Spinner from '$lib/components/common/Spinner.svelte';
+	import Dropdown from '$lib/components/common/Dropdown.svelte';
+	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
+	import EllipsisHorizontal from '$lib/components/icons/EllipsisHorizontal.svelte';
 
 	import AddTextContentModal from './KnowledgeBase/AddTextContentModal.svelte';
 	import ImportFolderModal from './KnowledgeBase/ImportFolderModal.svelte';
@@ -1014,14 +1017,14 @@
 			<div class="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
 				<button
 					type="button"
-					class="flex h-8 shrink-0 items-center rounded-lg border border-gray-200 px-2 text-xs text-gray-600 transition hover:bg-gray-100/60 hover:text-gray-900 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800/60 dark:hover:text-gray-100"
+					class="hidden h-8 shrink-0 items-center rounded-lg border border-gray-200 px-2 text-xs text-gray-600 transition hover:bg-gray-100/60 hover:text-gray-900 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800/60 dark:hover:text-gray-100 sm:inline-flex"
 					on:click={() => browser?.openHealth()}
 				>
 					{copy('健康检查', 'Health')}
 				</button>
 				<button
 					type="button"
-					class="flex h-8 max-w-[11rem] shrink-0 items-center truncate rounded-lg border border-gray-200 px-2 text-xs text-gray-600 transition hover:bg-gray-100/60 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800/60 dark:hover:text-gray-100"
+					class="hidden h-8 max-w-[11rem] shrink-0 items-center truncate rounded-lg border border-gray-200 px-2 text-xs text-gray-600 transition hover:bg-gray-100/60 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800/60 dark:hover:text-gray-100 sm:inline-flex"
 					disabled={exporting || isExternalKnowledge}
 					title={isExternalKnowledge
 						? copy('外部知识库不支持本地打包导出', 'External knowledge cannot be packaged locally')
@@ -1034,6 +1037,41 @@
 						{copy('导出 ZIP', 'Export ZIP')}
 					{/if}
 				</button>
+				<div class="sm:hidden">
+					<Dropdown align="end" closeOnSelect>
+						<button
+							type="button"
+							data-mobile-more
+							aria-label={copy('更多操作', 'More actions')}
+							class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-gray-200 text-gray-600 transition hover:bg-gray-100/60 hover:text-gray-900 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800/60 dark:hover:text-gray-100"
+						>
+							<EllipsisHorizontal className="size-4" />
+						</button>
+						<div slot="content">
+							<DropdownMenu className="min-w-44">
+								<button
+									type="button"
+									data-mobile-health
+									on:click={() => browser?.openHealth()}
+								>
+									{copy('健康检查', 'Health')}
+								</button>
+								<button
+									type="button"
+									data-mobile-export
+									disabled={exporting || isExternalKnowledge}
+									on:click={portableExportHandler}
+								>
+									{#if exporting}
+										{copy('导出中', 'Exporting')} {exportProgress}
+									{:else}
+										{copy('导出 ZIP', 'Export ZIP')}
+									{/if}
+								</button>
+							</DropdownMenu>
+						</div>
+					</Dropdown>
+				</div>
 				<!-- Previous file count label: {$i18n.t('{{COUNT}} files')} -->
 				{#if knowledge.write_access}<AccessButton
 						on:click={() => (showAccessControlModal = true)}

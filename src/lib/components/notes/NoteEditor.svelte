@@ -152,25 +152,52 @@
 
 	let editor: any = null;
 	let revealedSearch = '';
+	let searchOwnedKey = '';
 	$: if (editor && note?.id === id && $pageUrl.searchParams.get('search')) {
 		const query = $pageUrl.searchParams.get('search')!.trim().toLowerCase();
 		const key = `${id}:${activePageId}:${query}`;
 		if (query && revealedSearch !== key) {
 			revealedSearch = key;
+			const pageId = activePageId;
 			tick().then(() => {
-				if (!editor || note?.id !== id) return;
-				let found = false;
-				editor.state.doc.descendants((node, position) => {
-					if (found || !node.isText) return;
+				if (!editor || note?.id !== id || activePageId !== pageId) return;
+				const matches: { from: number; to: number }[] = [];
+				editor.state.doc.descendants((node: any, position: number) => {
+					if (matches.length || !node.isText) return;
 					const text = (node.text ?? '').toLowerCase();
 					const term = [query, ...query.split(/\s+/)].find((term) => text.includes(term));
 					if (term) {
 						const from = position + text.indexOf(term);
-						editor.commands.setTextSelection({ from, to: from + term.length });
-						editor.commands.scrollIntoView();
-						found = true;
+						matches.push({ from, to: from + term.length });
 					}
 				});
+				const match = matches[0];
+				if (!match) return;
+				// The search match owns the initial scroll; don't let a stored reading
+				// anchor or pending restore pull the viewport back to the old progress.
+				searchOwnedKey = key;
+				readingKeeper.cancel();
+				readingKeeper.setKey(readingPositionKey(pageId));
+				readingKeeper.connect();
+				editor.commands.setTextSelection(match);
+				editor.commands.scrollIntoView();
+				const container = noteContent;
+				if (container) {
+					try {
+						const coords = editor.view.coordsAtPos(match.from);
+						const containerRect = container.getBoundingClientRect();
+						if (coords && Number.isFinite(coords.top) && containerRect.height > 0) {
+							const targetTop = containerRect.top + Math.min(140, containerRect.height * 0.22);
+							const maxScrollTop = Math.max(0, container.scrollHeight - container.clientHeight);
+							container.scrollTop = Math.max(
+								0,
+								Math.min(maxScrollTop, container.scrollTop + coords.top - targetTop)
+							);
+						}
+					} catch {
+						/* Keep the selection scroll if editor coordinates are unavailable. */
+					}
+				}
 			});
 		}
 	}
@@ -254,6 +281,7 @@
 		selectedContent = null;
 		versionIdx = null;
 		revealedSearch = '';
+		searchOwnedKey = '';
 		localStorage.setItem(`note-page:${$user?.id}:${id}`, target.id);
 		tick().then(() => {
 			requestAnimationFrame(() => {
@@ -261,12 +289,18 @@
 				if (!container || activePageId !== target.id) return;
 				readingKeeper.setKey(readingPositionKey(target.id));
 				readingKeeper.connect();
-				const stored = loadReadingPosition(localStorage, readingPositionKey(target.id));
-				const anchor = loadReadingAnchor(localStorage, readingPositionKey(target.id));
-				if (anchor || stored !== null || pageScroll[target.id] !== undefined) {
-					readingKeeper.restore(anchor, stored ?? pageScroll[target.id] ?? 0);
+				const query = ($pageUrl.searchParams.get('search') ?? '').trim().toLowerCase();
+				const searchKey = query ? `${id}:${target.id}:${query}` : '';
+				if (searchKey && searchOwnedKey === searchKey) {
+					readingKeeper.cancel();
 				} else {
-					container.scrollTop = 0;
+					const stored = loadReadingPosition(localStorage, readingPositionKey(target.id));
+					const anchor = loadReadingAnchor(localStorage, readingPositionKey(target.id));
+					if (anchor || stored !== null || pageScroll[target.id] !== undefined) {
+						readingKeeper.restore(anchor, stored ?? pageScroll[target.id] ?? 0);
+					} else {
+						container.scrollTop = 0;
+					}
 				}
 				resizeTitleInput();
 				noteRoot

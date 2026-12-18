@@ -74,6 +74,8 @@
 	export let onLocalLink: (path: string) => void = () => {};
 	/** Stable per-user/document key for remembering the reading position. */
 	export let readingKey = '';
+	/** Keep search-highlight scrolling instead of restoring an older stored position. */
+	export let skipStoredRestore = false;
 
 	const i18n = getContext<any>('i18n');
 	let scrollEl: HTMLDivElement;
@@ -165,6 +167,7 @@
 		restoredKey = readingKey;
 		readingKeeper.connect();
 		readingKeeper.setKey(readingKey);
+		if (skipStoredRestore) return;
 		const stored = loadReadingPosition(window.localStorage, readingKey);
 		const anchor = loadReadingAnchor(window.localStorage, readingKey);
 		if (stored === null && !anchor) return;
@@ -399,6 +402,7 @@
 		readingKeeper.setKey(readingKey);
 	}
 	$: if (scrollEl && articleEl) readingKeeper.connect();
+	$: if (skipStoredRestore) readingKeeper.cancel();
 	$: if (scrollEl) {
 		readingKey;
 		$pageActive;
