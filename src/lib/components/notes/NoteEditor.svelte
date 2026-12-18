@@ -4,6 +4,12 @@
 	import { focusLayer } from '$lib/components/common/focusLayer';
 	import { describeApiError } from '$lib/utils/api-error';
 	import { createReadingKeeper, prepareReadingLayerChange } from '$lib/reading/anchor';
+	import ReadingContinuityPrompt from '$lib/reading/ReadingContinuityPrompt.svelte';
+	import {
+		createReadingContinuity,
+		noteReadingProgressTarget,
+		type ReadingResumePrompt
+	} from '$lib/reading/continuity';
 	import {
 		loadReadingAnchor,
 		loadReadingPosition,
@@ -610,6 +616,19 @@
 			updateCompactReadingHeader();
 		}
 	});
+	let continuityPrompt: ReadingResumePrompt | null = null;
+	const readingContinuity = createReadingContinuity({
+		getContainer: () => noteContent,
+		getKeeper: () => readingKeeper,
+		getKey: () => readingPositionKey(activePageId),
+		getTarget: () => (note?.id && activePageId ? noteReadingProgressTarget(note.id, activePageId) : null),
+		getToken: () => (typeof localStorage !== 'undefined' ? localStorage.token : ''),
+		getStorage: () => (typeof localStorage !== 'undefined' ? localStorage : null),
+		isActive: () => $pageActive,
+		onPrompt: (prompt) => {
+			continuityPrompt = prompt;
+		}
+	});
 	const rememberScrollPosition = (captureAnchor = false) => {
 		if (!noteContent || !activePageId) return;
 		const anchor = captureAnchor ? readingKeeper.capture() : readingKeeper.lastAnchor();
@@ -678,6 +697,13 @@
 		});
 	};
 	$: if (noteContent) readingKeeper.connect();
+	$: if (noteContent) {
+		note?.id;
+		activePageId;
+		$user?.id;
+		$pageActive;
+		readingContinuity.connect();
+	}
 	$: if (!$mobile) {
 		if (compactReadingHeader) compactReadingHeader = false;
 		compactHeaderBusy = false;
@@ -1746,6 +1772,7 @@ ${content}
 		headingEditor?.off?.('update', handleHeadingEditorUpdate);
 		if (noteContent?.isConnected && noteContent.scrollHeight > 0) rememberScrollPosition(true);
 		readingKeeper.destroy();
+		readingContinuity.dispose();
 		if (note?.id) $socket?.emit('note:leave', { note_id: note.id });
 		if (debounceTimeout) clearTimeout(debounceTimeout);
 		if (notePositionTimer) clearTimeout(notePositionTimer);
@@ -1847,6 +1874,11 @@ ${content}
 	data-reader-active={$pageActive ? 'true' : 'false'}
 	class="note-root w-full h-full flex"
 >
+	<ReadingContinuityPrompt
+		prompt={continuityPrompt}
+		onApply={() => readingContinuity.acceptPrompt()}
+		onDismiss={() => readingContinuity.dismissPrompt()}
+	/>
 	<div class="h-full flex flex-col min-w-0 flex-1 relative">
 		{#if note?.meta?.recording_id && note?.user_id === $user?.id}
 			<a
