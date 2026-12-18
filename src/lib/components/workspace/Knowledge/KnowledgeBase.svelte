@@ -36,6 +36,12 @@
 
 	import AddTextContentModal from './KnowledgeBase/AddTextContentModal.svelte';
 	import ImportFolderModal from './KnowledgeBase/ImportFolderModal.svelte';
+	import DocumentWorkspaceNav from './DocumentWorkspaceNav.svelte';
+	import { createBilingual } from '$lib/utils/bilingual';
+	import {
+		fetchPortableKnowledgeArchive,
+		triggerBlobDownload
+	} from '$lib/documents/portable-export';
 	import type { FolderImportReport } from './KnowledgeBase/knowledge-import';
 	import {
 		clearImportReports,
@@ -97,6 +103,54 @@
 	let fileItems: any[] = [];
 	let currentDirectoryId: string | null = null;
 	let breadcrumbs: any[] = [];
+	let exporting = false;
+	let exportProgress = '';
+	let exportController: AbortController | null = null;
+	let openHealthOnLoad = false;
+	$: copy = createBilingual($i18n.language);
+
+	const portableExportHandler = async () => {
+		if (exporting || !knowledge || isExternalKnowledge) return;
+		exportController?.abort();
+		exportController = new AbortController();
+		exporting = true;
+		exportProgress = copy('准备中…', 'Preparing…');
+		try {
+			const result = await fetchPortableKnowledgeArchive({
+				token: localStorage.token,
+				knowledgeId: knowledge.id,
+				knowledgeName: knowledge.name,
+				signal: exportController.signal,
+				onProgress: (progress) => {
+					if (progress.phase === 'packaging') {
+						exportProgress = copy('打包中…', 'Packaging…');
+					} else {
+						exportProgress = `${progress.completed}/${progress.total}`;
+					}
+				}
+			});
+			triggerBlobDownload(result.blob, result.filename);
+			const totals = result.manifest.totals;
+			toast.success(
+				copy(
+					`已导出 ${totals.documents} 篇文档、${totals.attachments + totals.files} 个附件/文件${totals.issues ? `，${totals.issues} 项提示见 manifest.json` : ''}`,
+					`Exported ${totals.documents} documents and ${totals.attachments + totals.files} attachments/files${totals.issues ? `; ${totals.issues} notes in manifest.json` : ''}`
+				)
+			);
+		} catch (error) {
+			if ((error as Error)?.name === 'AbortError') {
+				toast.info(copy('已取消导出', 'Export cancelled'));
+			} else {
+				toast.error(
+					describeApiError(error, copy('导出失败，请稍后重试', 'Export failed, please try again'))
+				);
+			}
+		} finally {
+			exporting = false;
+			exportProgress = '';
+			exportController = null;
+		}
+	};
 
 	let externalTestQuery = '';
 	let externalTestResult: {
@@ -108,6 +162,10 @@
 	$: isExternalKnowledge = knowledge?.meta?.source === 'external';
 
 	let browser: KnowledgeBrowser;
+	$: if (openHealthOnLoad && browser && knowledge) {
+		openHealthOnLoad = false;
+		browser.openHealth();
+	}
 	const init = async () => {
 		await browser?.refresh();
 	};
@@ -821,6 +879,9 @@
 			if (knowledge && !Array.isArray(knowledge?.access_grants)) {
 				knowledge.access_grants = [];
 			}
+			if (get(pageUrl).searchParams.get('health') === '1') {
+				openHealthOnLoad = true;
+			}
 		} else {
 			goto('/workspace/knowledge');
 		}
@@ -835,6 +896,7 @@
 		cleanupReportsOnLogout();
 		window.removeEventListener('pagehide', cleanupReportsOnLogout);
 		if (debounceTimeout !== null) clearTimeout(debounceTimeout);
+		exportController?.abort();
 		const dropZone = document.querySelector('body');
 		dropZone?.removeEventListener('dragover', onDragOver);
 		dropZone?.removeEventListener('drop', onDrop);
@@ -935,20 +997,47 @@
 			accessRoles={['read', 'write']}
 		/>
 		<div
-			class="flex min-h-7 shrink-0 items-center justify-between gap-2 pr-0.5 {$mobile && mobileReading
+			class="flex min-h-8 shrink-0 flex-wrap items-center justify-between gap-2 pr-0.5 {$mobile && mobileReading
 				? 'hidden'
 				: ''}"
 		>
-			<button
-				type="button"
-				class="flex h-6 w-fit shrink-0 items-center gap-1 whitespace-nowrap rounded-md text-xs text-gray-400 hover:text-gray-700 dark:text-gray-600 dark:hover:text-gray-300"
-				on:click={() => goto('/workspace/knowledge')}
-				><ChevronLeft className="size-3" strokeWidth="2" />{$i18n.t('Back')}</button
-			>
-			<!-- Previous file count label: {$i18n.t('{{COUNT}} files')} -->
-			{#if knowledge.write_access}<AccessButton
-					on:click={() => (showAccessControlModal = true)}
-				/>{:else}<span class="text-xs text-gray-500">{$i18n.t('Read Only')}</span>{/if}
+			<div class="flex min-w-0 items-center gap-1.5">
+				<button
+					type="button"
+					class="flex h-8 w-fit shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-1 text-xs text-gray-400 hover:text-gray-700 dark:text-gray-600 dark:hover:text-gray-300"
+					on:click={() => goto('/workspace/knowledge')}
+					><ChevronLeft className="size-3" strokeWidth="2" />{$i18n.t('Back')}</button
+				>
+				<DocumentWorkspaceNav active="knowledge" compact />
+			</div>
+			<div class="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+				<button
+					type="button"
+					class="flex h-8 shrink-0 items-center rounded-lg border border-gray-200 px-2 text-xs text-gray-600 transition hover:bg-gray-100/60 hover:text-gray-900 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800/60 dark:hover:text-gray-100"
+					on:click={() => browser?.openHealth()}
+				>
+					{copy('健康检查', 'Health')}
+				</button>
+				<button
+					type="button"
+					class="flex h-8 max-w-[11rem] shrink-0 items-center truncate rounded-lg border border-gray-200 px-2 text-xs text-gray-600 transition hover:bg-gray-100/60 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800/60 dark:hover:text-gray-100"
+					disabled={exporting || isExternalKnowledge}
+					title={isExternalKnowledge
+						? copy('外部知识库不支持本地打包导出', 'External knowledge cannot be packaged locally')
+						: copy('导出含附件的可携带 ZIP', 'Export a portable ZIP with attachments')}
+					on:click={portableExportHandler}
+				>
+					{#if exporting}
+						<span class="truncate">{copy('导出中', 'Exporting')} {exportProgress}</span>
+					{:else}
+						{copy('导出 ZIP', 'Export ZIP')}
+					{/if}
+				</button>
+				<!-- Previous file count label: {$i18n.t('{{COUNT}} files')} -->
+				{#if knowledge.write_access}<AccessButton
+						on:click={() => (showAccessControlModal = true)}
+					/>{:else}<span class="text-xs text-gray-500">{$i18n.t('Read Only')}</span>{/if}
+			</div>
 		</div>
 		<div class="shrink-0 px-1 pb-2.5 {$mobile && mobileReading ? 'hidden' : ''}">
 			<input

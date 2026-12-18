@@ -7,6 +7,8 @@
 	import Files from './Files.svelte';
 	import FileViewer from './FileViewer.svelte';
 	import AddContentMenu from './AddContentMenu.svelte';
+	import DocumentsHealthPanel from './DocumentsHealthPanel.svelte';
+	import { createBilingual } from '$lib/utils/bilingual';
 	import ResizableSidePanel from '$lib/components/common/ResizableSidePanel.svelte';
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
 	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
@@ -28,6 +30,7 @@
 	export let onReset = () => {};
 	export let onViewerChange: (open: boolean) => void = () => {};
 	const i18n = getContext<any>('i18n');
+	$: copy = createBilingual($i18n.language);
 	let tree: Files;
 	let selected: KnowledgeFile | null = null;
 	let state = newViewerState();
@@ -46,6 +49,21 @@
 	let mobileListEl: HTMLDivElement | null = null;
 	let listScrollTop = 0;
 	let viewerOpen = false;
+	let showHealth = false;
+
+	export const openHealth = () => {
+		showHealth = true;
+	};
+	const openFromHealth = (fileId: string, filename: string) => {
+		showHealth = false;
+		const known = tree?.findFileById?.(fileId);
+		const file = known ?? ({ id: fileId, filename, name: filename } as KnowledgeFile);
+		guard(() => {
+			captureListScroll();
+			selected = file;
+			state = newViewerState();
+		});
+	};
 	$: if (viewerOpen !== ($mobile && !!selected)) {
 		viewerOpen = $mobile && !!selected;
 		onViewerChange(viewerOpen);
@@ -209,6 +227,26 @@
 					</DropdownMenu>
 				</div></Dropdown
 			>
+			<button
+				type="button"
+				title={copy('文档健康检查', 'Document health check')}
+				aria-label={copy('文档健康检查', 'Document health check')}
+				class="flex h-8 min-w-8 shrink-0 items-center justify-center gap-1 rounded-lg border border-gray-200 px-1.5 text-xs text-gray-600 transition hover:bg-gray-100/60 hover:text-gray-900 sm:h-7 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800/60 dark:hover:text-gray-100"
+				on:click={() => (showHealth = true)}
+			>
+				<svg
+					xmlns="http://www.w3.org/2000/svg"
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="1.6"
+					class="size-3.5 shrink-0"
+				>
+					<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" />
+					<path d="M9 12l2 2 4-4" />
+				</svg>
+				<span class="hidden sm:inline">{copy('健康', 'Health')}</span>
+			</button>
 			{#if knowledge.write_access}<button
 					type="button"
 					class="flex h-7 shrink-0 items-center gap-1 rounded-lg border border-gray-200 px-1.5 text-xs text-gray-600 transition hover:bg-gray-100/60 hover:text-gray-900 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800/60 dark:hover:text-gray-100"
@@ -256,6 +294,7 @@
 {#snippet viewer()}
 	{#if selected}{#key selected.id}<FileViewer
 				file={selected}
+				knowledgeId={knowledge.id}
 				writeAccess={!!knowledge.write_access && !syncing}
 				mobile={$mobile}
 				bind:state
@@ -269,3 +308,12 @@
 			{$i18n.t('Select a file to preview')}
 		</div>{/if}
 {/snippet}
+
+{#if showHealth}
+	<DocumentsHealthPanel
+		knowledgeId={knowledge.id}
+		knowledgeName={knowledge.name}
+		onClose={() => (showHealth = false)}
+		onOpenDocument={openFromHealth}
+	/>
+{/if}
