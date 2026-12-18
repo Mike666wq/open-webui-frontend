@@ -6,7 +6,9 @@ const root = join(__dirname, '../../../..', 'src/lib');
 const read = (path: string) => readFileSync(join(root, path), 'utf8');
 const modal = read('components/layout/SearchModal.svelte');
 const knowledgePreview = read('components/layout/Search/KnowledgePreview.svelte');
+const recordingPreview = read('components/layout/Search/RecordingPreview.svelte');
 const notePreview = read('components/layout/Search/NotePreview.svelte');
+const recordingsPage = read('components/notes/Recordings.svelte');
 const browser = read('components/workspace/Knowledge/KnowledgeBase/Browser.svelte');
 const fileViewer = read('components/workspace/Knowledge/KnowledgeBase/FileViewer.svelte');
 const zhCN = JSON.parse(read('i18n/locales/zh-CN/translation.json'));
@@ -16,17 +18,37 @@ describe('global search knowledge integration structure', () => {
 		expect(modal).toContain("import KnowledgePreview from './Search/KnowledgePreview.svelte';");
 		expect(modal).toContain('knowledge: BookOpen');
 		expect(modal).toContain('knowledge_file: DocumentPage');
+		expect(modal).toContain('recording: Mic');
 		expect(modal).toContain('searchKindLabel(type)');
 		expect(modal).toContain('data-testid={`search-kind-${type}`}');
 		expect(modal).toContain('data-kind={result.kind}');
 		expect(modal).toContain('<KnowledgePreview result={selected} {query} />');
+		expect(modal).toContain('<RecordingPreview result={selected} {query} />');
 		expect(modal).toContain('searchResultTarget(result, query)');
 		expect(modal).toContain('searchErrorKey(cause)');
 		expect(modal).toContain('SearchRequestError');
 		expect(modal).toContain("kind = 'all'");
-		expect(modal).toContain('isKnowledgeKind(requestedKind)');
+		expect(modal).toContain('isExtendedSearchKind(requestedKind)');
+		expect(modal).toContain('isExtendedSearchKind(item)');
 		expect(modal).toContain('Personal knowledge');
 		expect(modal).toContain('Shared knowledge');
+		expect(modal).toContain('Personal recording');
+	});
+
+	it('renders recording transcript previews from search data without extra fetches', () => {
+		expect(recordingPreview).toContain('result.preview || result.snippet');
+		expect(recordingPreview).toContain('<HighlightedText {text} {query} />');
+		expect(recordingPreview).not.toContain('fetch(');
+		expect(recordingPreview).not.toContain('recordingRequest');
+	});
+
+	it('opens recording deep links through the existing Recordings page and detail route', () => {
+		expect(recordingsPage).toContain("new URLSearchParams(location.search).get('id')");
+		expect(recordingsPage).toContain(
+			'recordingRequest<RecordingJob>(localStorage.token, `/${job.id}`)'
+		);
+		expect(recordingsPage).toContain('afterNavigate(');
+		expect(recordingsPage).toContain('activeDeepLinkId');
 	});
 
 	it('fetches knowledge previews with daily/revocation error messages and highlight support', () => {
@@ -54,6 +76,9 @@ describe('global search knowledge integration structure', () => {
 		for (const key of [
 			'Knowledge bases',
 			'Knowledge files',
+			'Recordings',
+			'Personal recording',
+			'No transcript preview available',
 			'Personal knowledge',
 			'Shared knowledge',
 			'Search access was revoked or is not permitted. Check your permissions and try again.',

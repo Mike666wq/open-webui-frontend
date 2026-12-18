@@ -1,19 +1,28 @@
 import { WEBUI_API_BASE_URL } from '$lib/constants';
 
-export type SearchKind = 'chat' | 'message' | 'note' | 'knowledge' | 'knowledge_file' | 'unknown';
+export type SearchKind =
+	| 'chat'
+	| 'message'
+	| 'note'
+	| 'recording'
+	| 'knowledge'
+	| 'knowledge_file'
+	| 'unknown';
 
 export const SEARCH_KINDS: readonly SearchKind[] = [
 	'chat',
 	'knowledge',
 	'knowledge_file',
 	'message',
-	'note'
+	'note',
+	'recording'
 ];
 
 export const SEARCH_KINDS_ORDERED: readonly SearchKind[] = [
 	'chat',
 	'message',
 	'note',
+	'recording',
 	'knowledge',
 	'knowledge_file'
 ];
@@ -33,6 +42,7 @@ export type SearchResult = {
 	pinned: boolean;
 	knowledge_id?: string;
 	file_id?: string;
+	recording_id?: string;
 };
 
 export type SearchScope = { id: string; name: string; kind: 'folder' | 'channel' | string };
@@ -73,6 +83,7 @@ export const isSearchKind = (value: unknown): value is Exclude<SearchKind, 'unkn
 export const inferSearchKind = (id: string): SearchKind => {
 	if (id.startsWith('knowledge_file:')) return 'knowledge_file';
 	if (id.startsWith('knowledge:')) return 'knowledge';
+	if (id.startsWith('recording:')) return 'recording';
 	if (id.startsWith('note:')) return 'note';
 	if (id.startsWith('message:')) return 'message';
 	if (id.startsWith('chat:') || id.startsWith('shared:')) return 'chat';
@@ -93,6 +104,19 @@ const parseKnowledgeTarget = (url: string) => {
 	}
 };
 
+const parseRecordingTarget = (url: string): string => {
+	if (!url) return '';
+	try {
+		const parsed = new URL(url, 'http://localhost');
+		if (/^\/notes\/recordings\/?$/.test(parsed.pathname)) {
+			return parsed.searchParams.get('id') || '';
+		}
+	} catch {
+		/* Keep fields derived from the payload. */
+	}
+	return '';
+};
+
 export const normalizeSearchResult = (value: unknown): SearchResult | null => {
 	if (!value || typeof value !== 'object') return null;
 	const raw = value as Record<string, unknown>;
@@ -101,11 +125,14 @@ export const normalizeSearchResult = (value: unknown): SearchResult | null => {
 	if (!id && !asString(raw.title)) return null;
 
 	const embedded = parseKnowledgeTarget(asString(raw.url));
+	const embeddedRecording = parseRecordingTarget(asString(raw.url));
 	const idBody = id.includes(':') ? id.slice(id.indexOf(':') + 1) : '';
 	let knowledge_id = asString(raw.knowledge_id).trim() || embedded.knowledge_id;
 	let file_id = asString(raw.file_id).trim() || embedded.file_id;
+	let recording_id = asString(raw.recording_id).trim() || embeddedRecording;
 	if (kind === 'knowledge' && !knowledge_id && idBody) knowledge_id = idBody;
 	if (kind === 'knowledge_file' && !file_id && idBody) file_id = idBody;
+	if (kind === 'recording' && !recording_id && idBody) recording_id = idBody;
 
 	let url = asString(raw.url).trim();
 	if (!url) {
@@ -113,6 +140,8 @@ export const normalizeSearchResult = (value: unknown): SearchResult | null => {
 			url = `/workspace/knowledge/${encodeURIComponent(knowledge_id)}`;
 		} else if (kind === 'knowledge_file' && knowledge_id && file_id) {
 			url = `/workspace/knowledge/${encodeURIComponent(knowledge_id)}?file=${encodeURIComponent(file_id)}`;
+		} else if (kind === 'recording' && recording_id) {
+			url = `/notes/recordings?id=${encodeURIComponent(recording_id)}`;
 		} else if (kind === 'note' && idBody) {
 			url = `/notes/${encodeURIComponent(idBody)}`;
 		}
@@ -135,7 +164,8 @@ export const normalizeSearchResult = (value: unknown): SearchResult | null => {
 		shared: Boolean(raw.shared),
 		pinned: Boolean(raw.pinned),
 		...(knowledge_id ? { knowledge_id } : {}),
-		...(file_id ? { file_id } : {})
+		...(file_id ? { file_id } : {}),
+		...(recording_id ? { recording_id } : {})
 	};
 };
 

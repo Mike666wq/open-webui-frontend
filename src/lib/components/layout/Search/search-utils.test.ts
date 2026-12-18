@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	extractSearchTerms,
+	isExtendedSearchKind,
 	isKnowledgeKind,
 	previewErrorMessage,
 	previewErrorKind,
@@ -29,10 +30,17 @@ describe('search kinds and context labels', () => {
 	it('labels the new knowledge kinds and knows which kinds are knowledge', () => {
 		expect(searchKindLabel('knowledge')).toBe('Knowledge bases');
 		expect(searchKindLabel('knowledge_file')).toBe('Knowledge files');
+		expect(searchKindLabel('recording')).toBe('Recordings');
 		expect(searchKindLabel('unknown-kind')).toBe('Results');
 		expect(isKnowledgeKind('knowledge')).toBe(true);
 		expect(isKnowledgeKind('knowledge_file')).toBe(true);
 		expect(isKnowledgeKind('note')).toBe(false);
+		expect(isKnowledgeKind('recording')).toBe(false);
+		expect(isExtendedSearchKind('recording')).toBe(true);
+		expect(isExtendedSearchKind('knowledge')).toBe(true);
+		expect(isExtendedSearchKind('knowledge_file')).toBe(true);
+		expect(isExtendedSearchKind('note')).toBe(false);
+		expect(isExtendedSearchKind('all')).toBe(false);
 	});
 });
 
@@ -48,7 +56,7 @@ describe('search result navigation targets', () => {
 					url: '/workspace/knowledge/kb1?file=f1'
 				})
 			)
-		).toEqual({ knowledgeId: 'kb1', fileId: 'f1', noteId: '' });
+		).toEqual({ knowledgeId: 'kb1', fileId: 'f1', recordingId: '', noteId: '' });
 
 		expect(
 			resolveSearchTarget(
@@ -58,11 +66,33 @@ describe('search result navigation targets', () => {
 					url: '/workspace/knowledge/kb2?file=f2'
 				})
 			)
-		).toEqual({ knowledgeId: 'kb2', fileId: 'f2', noteId: '' });
+		).toEqual({ knowledgeId: 'kb2', fileId: 'f2', recordingId: '', noteId: '' });
+
+		expect(
+			resolveSearchTarget(
+				baseResult({
+					id: 'recording:r1',
+					kind: 'recording',
+					recording_id: 'r1',
+					url: '/notes/recordings?id=r1'
+				})
+			)
+		).toEqual({ knowledgeId: '', fileId: '', recordingId: 'r1', noteId: '' });
+
+		expect(
+			resolveSearchTarget(
+				baseResult({
+					id: 'recording:r2',
+					kind: 'recording',
+					url: '/notes/recordings?id=r2'
+				})
+			)
+		).toMatchObject({ recordingId: 'r2', noteId: '' });
 
 		expect(resolveSearchTarget(baseResult({}))).toEqual({
 			knowledgeId: '',
 			fileId: '',
+			recordingId: '',
 			noteId: 'n1'
 		});
 	});
@@ -80,6 +110,40 @@ describe('search result navigation targets', () => {
 				'alpha beta'
 			)
 		).toBe('/workspace/knowledge/kb1?file=f1&search=alpha+beta');
+
+		expect(
+			searchResultTarget(
+				baseResult({
+					id: 'recording:r1',
+					kind: 'recording',
+					recording_id: 'r1',
+					url: '/notes/recordings?id=r1'
+				}),
+				'alpha beta'
+			)
+		).toBe('/notes/recordings?id=r1');
+		expect(
+			searchResultTarget(
+				baseResult({
+					id: 'recording:r2',
+					kind: 'recording',
+					recording_id: 'r2',
+					url: ''
+				}),
+				'alpha'
+			)
+		).toBe('/notes/recordings?id=r2');
+		expect(
+			searchResultTarget(
+				baseResult({
+					id: 'recording:r3',
+					kind: 'recording',
+					recording_id: 'r/3',
+					url: '/notes/recordings'
+				}),
+				'alpha'
+			)
+		).toBe('/notes/recordings?id=r%2F3');
 
 		expect(searchResultTarget(baseResult({}), 'alpha')).toBe('/notes/n1?page=main&search=term');
 		expect(searchResultTarget(baseResult({ url: '/notes/n1?page=main' }), 'alpha beta')).toBe(

@@ -32,11 +32,13 @@
 	import Pin from '$lib/components/icons/Pin.svelte';
 	import HighlightedText from './Search/HighlightedText.svelte';
 	import ChatPreview from './Sidebar/ChatPreview.svelte';
+	import Mic from '$lib/components/icons/Mic.svelte';
 	import NotePreview from './Search/NotePreview.svelte';
 	import KnowledgePreview from './Search/KnowledgePreview.svelte';
+	import RecordingPreview from './Search/RecordingPreview.svelte';
 	import PreviewMarkdown from './Search/PreviewMarkdown.svelte';
 	import {
-		isKnowledgeKind,
+		isExtendedSearchKind,
 		searchErrorKey,
 		searchKindLabel,
 		searchResultTarget,
@@ -75,6 +77,7 @@
 		chat: ChatBubble,
 		message: Hashtag,
 		note: Document,
+		recording: Mic,
 		knowledge: BookOpen,
 		knowledge_file: DocumentPage
 	};
@@ -97,6 +100,7 @@
 		['Shared snapshot', $i18n.t('Shared snapshot')],
 		['Personal note', $i18n.t('Personal note')],
 		['Shared note', $i18n.t('Shared note')],
+		['Personal recording', $i18n.t('Personal recording')],
 		['Personal knowledge', $i18n.t('Personal knowledge')],
 		['Shared knowledge', $i18n.t('Shared knowledge')]
 	]);
@@ -153,8 +157,11 @@
 				controller.signal
 			);
 			if (version !== generation || !show) return;
-			if (isKnowledgeKind(requestedKind) && !response.kinds.includes(requestedKind as SearchKind)) {
-				// Permissions or a legacy backend may not expose the knowledge kinds.
+			if (
+				isExtendedSearchKind(requestedKind) &&
+				!response.kinds.includes(requestedKind as SearchKind)
+			) {
+				// Permissions or a legacy backend may not expose the extended kinds.
 				kinds = response.kinds;
 				scopes = response.scopes;
 				kind = 'all';
@@ -174,10 +181,10 @@
 			if (
 				cause instanceof SearchRequestError &&
 				cause.status === 422 &&
-				isKnowledgeKind(requestedKind)
+				isExtendedSearchKind(requestedKind)
 			) {
 				// Old servers reject unknown kind values; fall back without breaking search.
-				const remaining = kinds.filter((item) => !isKnowledgeKind(item));
+				const remaining = kinds.filter((item) => !isExtendedSearchKind(item));
 				kinds = remaining.length ? remaining : ['chat'];
 				kind = 'all';
 				return;
@@ -531,6 +538,7 @@
 							aria-pressed={kind === type}
 							on:click={() => {
 								kind = type;
+								if (type === 'recording' && sharing === 'shared') sharing = 'all';
 								if (
 									!locations.some(
 										(group) => group.type === type && scope.startsWith(`${group.kind}:`)
@@ -577,6 +585,7 @@
 								aria-pressed={sharing === option.value}
 								on:click={() => {
 									sharing = option.value;
+									if (option.value === 'shared' && kind === 'recording') kind = 'all';
 									panel = null;
 									input.focus();
 								}}
@@ -802,6 +811,8 @@
 							<div class="mt-3 break-words text-xs leading-snug text-base-600 dark:text-base-300">
 								{#if selected.kind === 'note'}
 									<NotePreview id={selectedNoteId} {query} />
+								{:else if selected.kind === 'recording'}
+									<RecordingPreview result={selected} {query} />
 								{:else if selected.kind === 'knowledge' || selected.kind === 'knowledge_file'}
 									<KnowledgePreview result={selected} {query} />
 								{:else}

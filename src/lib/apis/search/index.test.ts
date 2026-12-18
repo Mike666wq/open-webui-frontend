@@ -108,6 +108,7 @@ describe('search API normalization', () => {
 	it('tolerates missing optional envelopes and infers kinds from legacy ids', () => {
 		expect(inferSearchKind('knowledge_file:abc')).toBe('knowledge_file');
 		expect(inferSearchKind('knowledge:kb1')).toBe('knowledge');
+		expect(inferSearchKind('recording:r1')).toBe('recording');
 		expect(inferSearchKind('note:n1')).toBe('note');
 		expect(inferSearchKind('message:m1')).toBe('message');
 		expect(inferSearchKind('shared:s1')).toBe('chat');
@@ -146,6 +147,71 @@ describe('search API normalization', () => {
 			knowledge_id: 'kb9',
 			file_id: 'f9',
 			url: '/workspace/knowledge/kb9?file=f9'
+		});
+	});
+
+	it('normalizes recording results with raw transcript previews and deep links', () => {
+		const response = normalizeSearchResponse({
+			items: [
+				{
+					id: 'recording:r1',
+					kind: 'recording',
+					title: 'Lecture 1',
+					context: 'Personal recording',
+					snippet: 'raw transcript snippet',
+					preview: 'raw transcript preview',
+					url: '/notes/recordings?id=r1',
+					updated_at: 1760000100,
+					shared: false,
+					pinned: false,
+					recording_id: 'r1'
+				}
+			],
+			has_more: false,
+			scopes: [],
+			kinds: ['knowledge_file', 'recording', 'note', 'chat', 'message', 'knowledge']
+		});
+
+		expect(response.kinds).toEqual([
+			'chat',
+			'message',
+			'note',
+			'recording',
+			'knowledge',
+			'knowledge_file'
+		]);
+		expect(response.items[0]).toMatchObject({
+			kind: 'recording',
+			recording_id: 'r1',
+			context: 'Personal recording',
+			snippet: 'raw transcript snippet',
+			preview: 'raw transcript preview',
+			url: '/notes/recordings?id=r1',
+			shared: false
+		});
+	});
+
+	it('derives recording ids and URLs when an older response omits fields', () => {
+		expect(
+			normalizeSearchResult({
+				id: 'recording:r9',
+				title: 'Task without kind'
+			})
+		).toMatchObject({
+			kind: 'recording',
+			recording_id: 'r9',
+			url: '/notes/recordings?id=r9'
+		});
+		expect(
+			normalizeSearchResult({
+				id: 'recording:r10',
+				kind: 'recording',
+				title: 'Task with URL id',
+				url: '/notes/recordings?id=r%2F10'
+			})
+		).toMatchObject({
+			recording_id: 'r/10',
+			url: '/notes/recordings?id=r%2F10'
 		});
 	});
 });

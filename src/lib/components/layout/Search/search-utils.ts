@@ -4,6 +4,7 @@ export const SEARCH_KIND_LABELS: Record<SearchKind, string> = {
 	chat: 'Chats',
 	message: 'Messages',
 	note: 'Notes',
+	recording: 'Recordings',
 	knowledge: 'Knowledge bases',
 	knowledge_file: 'Knowledge files',
 	unknown: 'Results'
@@ -13,6 +14,7 @@ export const SEARCH_KIND_ORDER: SearchKind[] = [
 	'chat',
 	'message',
 	'note',
+	'recording',
 	'knowledge',
 	'knowledge_file'
 ];
@@ -23,12 +25,16 @@ export const searchKindLabel = (kind: string): string =>
 export const isKnowledgeKind = (kind: string): boolean =>
 	kind === 'knowledge' || kind === 'knowledge_file';
 
+export const isExtendedSearchKind = (kind: string): boolean =>
+	kind === 'recording' || isKnowledgeKind(kind);
+
 export const isLegacySearchKind = (kind: string): boolean =>
 	kind === 'all' || kind === 'chat' || kind === 'message' || kind === 'note';
 
 export type SearchResultTarget = {
 	knowledgeId: string;
 	fileId: string;
+	recordingId: string;
 	noteId: string;
 };
 
@@ -44,6 +50,7 @@ export function resolveSearchTarget(result: SearchResult): SearchResultTarget {
 	const target: SearchResultTarget = {
 		knowledgeId: result.knowledge_id?.trim() ?? '',
 		fileId: result.file_id?.trim() ?? '',
+		recordingId: result.recording_id?.trim() ?? '',
 		noteId: ''
 	};
 	const id = result.id ?? '';
@@ -52,6 +59,9 @@ export function resolveSearchTarget(result: SearchResult): SearchResultTarget {
 	}
 	if (!target.fileId && id.startsWith('knowledge_file:')) {
 		target.fileId = id.slice('knowledge_file:'.length);
+	}
+	if (!target.recordingId && id.startsWith('recording:')) {
+		target.recordingId = id.slice('recording:'.length);
 	}
 	if (id.startsWith('note:')) {
 		target.noteId = id.slice('note:'.length);
@@ -67,8 +77,11 @@ export function resolveSearchTarget(result: SearchResult): SearchResultTarget {
 			if (!target.fileId && parsed.searchParams.get('file')) {
 				target.fileId = parsed.searchParams.get('file') ?? '';
 			}
+			if (!target.recordingId && /^\/notes\/recordings\/?$/.test(parsed.pathname)) {
+				target.recordingId = parsed.searchParams.get('id') ?? '';
+			}
 			const noteMatch = parsed.pathname.match(/^\/notes\/([^/]+)/);
-			if (!target.noteId && noteMatch) {
+			if (!target.noteId && noteMatch && noteMatch[1] !== 'recordings') {
 				target.noteId = safeDecode(noteMatch[1]);
 			}
 		} catch {
@@ -110,6 +123,12 @@ export function searchResultTarget(result: SearchResult, query = ''): string {
 		}
 		if (target.fileId) parsed.searchParams.set('file', target.fileId);
 		if (trimmedQuery) parsed.searchParams.set('search', trimmedQuery);
+	} else if (kind === 'recording') {
+		if (!parsed.pathname.startsWith('/notes/recordings')) {
+			parsed.pathname = '/notes/recordings';
+			parsed.search = '';
+		}
+		if (target.recordingId) parsed.searchParams.set('id', target.recordingId);
 	} else if (kind === 'note') {
 		if (target.noteId && !parsed.pathname.startsWith('/notes/')) {
 			parsed.pathname = `/notes/${encodeURIComponent(target.noteId)}`;
