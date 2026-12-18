@@ -20,6 +20,7 @@
 	import {
 		getKnowledgeDocument,
 		getKnowledgeDocumentVersion,
+		isFallbackDocumentError,
 		isKnowledgeDocumentConflictError,
 		knowledgeFileContentUrl,
 		listKnowledgeDocumentVersions,
@@ -104,7 +105,7 @@
 	let excelSheetNames: string[] = [];
 	let indexedEditor: FileCodeEditor;
 	let mounted = false;
-	type DocumentServiceState = 'idle' | 'loading' | 'available' | 'fallback';
+	type DocumentServiceState = 'idle' | 'loading' | 'available' | 'fallback' | 'error';
 	let docService: DocumentServiceState = 'idle';
 	let docLoadGeneration = 0;
 	let docInitKey = '';
@@ -557,7 +558,12 @@
 				(error instanceof DOMException && error.name === 'AbortError')
 			)
 				return;
-			enterDocFallback(generation, message(error));
+			if (isFallbackDocumentError(error)) {
+				enterDocFallback(generation, message(error));
+			} else {
+				docFallbackReason = message(error);
+				docService = 'error';
+			}
 		}
 	};
 
@@ -1283,7 +1289,12 @@
 	<div class="file-reader__workspace">
 		<div class="file-reader__content">
 			{#if isMarkdownDoc && docService !== 'fallback'}
-				{#if docService === 'available' && docData}
+				{#if docService === 'error'}
+					<div class="p-4 text-sm" role="alert">
+						<p>{docFallbackReason}</p>
+						<button class="min-h-10 underline" type="button" on:click={loadDocumentLibrary}>{$i18n.t('Retry')}</button>
+					</div>
+				{:else if docService === 'available' && docData}
 					{#if docConflict}
 						<div class="file-reader__banner" role="alert">
 							<p class="file-reader__banner-text">{docConflict}</p>
