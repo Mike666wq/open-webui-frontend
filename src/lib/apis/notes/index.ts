@@ -839,6 +839,34 @@ export type NoteKnowledgeUnlinkResult = {
 	mode?: 'linked' | string;
 };
 
+export type KnowledgeLinkedNoteItem = {
+	note_id: string;
+	id?: string;
+	title?: string | null;
+	href?: string | null;
+	linked_at?: number | null;
+	updated_at?: number | null;
+	source?: string | null;
+	recording_id?: string | null;
+	recording_kind?: string | null;
+	mode?: 'linked' | string | null;
+	can_open?: boolean | null;
+};
+
+export type KnowledgeLinkedNotesResponse = {
+	knowledge_id: string;
+	items: KnowledgeLinkedNoteItem[];
+	total?: number;
+	limit?: number;
+	offset?: number;
+	has_more?: boolean;
+	mode?: 'linked' | string;
+	update_policy?: string | null;
+	opens_source_note?: boolean | null;
+	auto_sync?: boolean | null;
+	content_copied?: boolean | null;
+};
+
 export type NoteKnowledgeReadiness = {
 	ready: boolean;
 	reason_code: string | null;
@@ -1087,6 +1115,46 @@ export const unlinkNoteKnowledge = async (
 	}
 
 	return res as NoteKnowledgeUnlinkResult;
+};
+
+export const getKnowledgeLinkedNotes = async (
+	token: string = '',
+	knowledgeId: string,
+	options: { limit?: number; offset?: number } = {}
+) => {
+	let error = null;
+
+	const params = new URLSearchParams();
+	if (typeof options?.limit === 'number') params.append('limit', `${options.limit}`);
+	if (typeof options?.offset === 'number') params.append('offset', `${options.offset}`);
+	const query = params.toString();
+
+	const res = await fetch(
+		`${WEBUI_API_BASE_URL}/notes/knowledge/${encodeURIComponent(knowledgeId)}/linked-notes${query ? `?${query}` : ''}`,
+		{
+			method: 'GET',
+			headers: {
+				Accept: 'application/json',
+				'Content-Type': 'application/json',
+				authorization: `Bearer ${token}`
+			}
+		}
+	)
+		.then(async (res) => {
+			if (!res.ok) throw await res.json();
+			return res.json();
+		})
+		.catch((err) => {
+			error = err?.detail ?? err;
+			console.error(err);
+			return null;
+		});
+
+	if (error) {
+		throw error;
+	}
+
+	return res as KnowledgeLinkedNotesResponse;
 };
 
 export const removeNoteKnowledgeSnapshot = async (
