@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { describeApiError } from '$lib/utils/api-error';
-	import { getContext, createEventDispatcher } from 'svelte';
+	import { getContext, createEventDispatcher, onDestroy } from 'svelte';
 	import type { Writable } from 'svelte/store';
 	import type { i18n as I18n } from 'i18next';
 	import { toast } from 'svelte-sonner';
@@ -53,7 +53,15 @@
 	$: zh = $i18n.language?.startsWith('zh');
 	const activeReport = () => (viewingLast ? lastReport : report);
 
+	let picker: HTMLInputElement | null = null;
+	const clearPicker = () => {
+		picker?.remove();
+		picker = null;
+	};
+	onDestroy(clearPicker);
+
 	const reset = () => {
+		clearPicker();
 		selection++;
 		imageChecks = [];
 		mode = 'select';
@@ -89,27 +97,25 @@
 		else input.accept = '.md,.markdown,.png,.jpg,.jpeg,.webp,.gif,.bmp,.svg,.avif';
 		input.multiple = true;
 		input.style.display = 'none';
+		clearPicker();
+		picker = input;
 		document.body.appendChild(input);
 
-		const cleanup = () => {
-			try {
-				document.body.removeChild(input);
-			} catch {}
-		};
-
 		input.onchange = () => {
+			if (picker !== input || !show) return;
 			const files = Array.from(input.files ?? []).filter(
 				(file) => !hasHiddenFolder(file.webkitRelativePath) && !file.name.startsWith('.')
 			);
-			cleanup();
+			clearPicker();
 			if (files.length > 0) {
 				onFilesPicked(files);
 			} else {
 				toast.error($i18n.t('File not found.'));
 			}
 		};
-		input.onerror = cleanup;
-		input.oncancel = cleanup;
+		input.onerror = () => {
+			if (picker === input) clearPicker();
+		};
 		input.click();
 	};
 
