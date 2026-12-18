@@ -17,10 +17,12 @@
 	import { describeApiError } from '$lib/utils/api-error';
 	import { config, user } from '$lib/stores';
 	import {
+		selectLinkableKnowledgeBases,
 		selectWritableKnowledgeBases,
 		snapshotIndexError,
 		snapshotViewState
 	} from '../note-knowledge';
+	import NoteKnowledgeLinks from './NoteKnowledgeLinks.svelte';
 
 	import BookOpen from '$lib/components/icons/BookOpen.svelte';
 	import Document from '$lib/components/icons/Document.svelte';
@@ -28,6 +30,10 @@
 	import GarbageBin from '$lib/components/icons/GarbageBin.svelte';
 
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
+
+	let zh = false;
+	$: zh = String($i18n.language ?? '').toLowerCase().startsWith('zh');
+	const copy = (chinese: string, english: string) => (zh ? chinese : english);
 
 	export let show = false;
 	export let note: any = null;
@@ -42,12 +48,19 @@
 		updatedAt: number | null;
 		canWrite: boolean;
 		exists: boolean;
+		mode: string;
+		crossDomain: boolean;
+		requiresConfirm: boolean;
+		legacy: boolean;
+		conflict: boolean;
+		lastSyncError: string | null;
 	};
 
 	let readiness: any = null;
 	let loop: any = null;
 	let loopError = '';
 	let writableBases: any[] = [];
+	let linkableBases: any[] = [];
 	let freshNote: any = null;
 	let selectedKnowledgeId = '';
 	let loading = false;
@@ -77,6 +90,7 @@
 		loop = null;
 		loopError = '';
 		writableBases = [];
+		linkableBases = [];
 		freshNote = null;
 		selectedKnowledgeId = '';
 		error = '';
@@ -135,6 +149,9 @@
 			writableBases = selectWritableKnowledgeBases(
 				noteReadiness?.knowledge_bases ?? loopReadiness?.knowledge_bases ?? []
 			);
+			linkableBases = selectLinkableKnowledgeBases(
+				noteReadiness?.knowledge_bases ?? loopReadiness?.knowledge_bases ?? []
+			);
 
 			if (!writableBases.some((base) => base.id === selectedKnowledgeId)) {
 				selectedKnowledgeId = writableBases[0]?.id ?? '';
@@ -145,6 +162,7 @@
 			error = describeApiError(e);
 			readiness = null;
 			writableBases = [];
+			linkableBases = [];
 		} finally {
 			loading = false;
 		}
@@ -181,6 +199,18 @@
 			}
 		}
 
+		const details = (snapshot: any) => ({
+			mode: 'snapshot',
+			crossDomain: snapshot?.cross_domain === true,
+			requiresConfirm: snapshot?.requires_copy_confirmation === true || snapshot?.cross_domain === true,
+			legacy: snapshot?.legacy_protocol === true || Boolean(snapshot?.legacy_namespace),
+			conflict: snapshot?.conflict === true,
+			lastSyncError:
+				(snapshot?.last_sync_error?.message as string | undefined) ??
+				snapshot?.index_error ??
+				null
+		});
+
 		for (const base of bases) {
 			const snapshot = remaining.get(base.id) ?? null;
 			remaining.delete(base.id);
@@ -192,7 +222,8 @@
 				indexError: snapshotIndexError(snapshot),
 				updatedAt: snapshot?.updated_at ?? null,
 				canWrite: true,
-				exists: snapshot?.exists !== false
+				exists: snapshot?.exists !== false,
+				...details(snapshot)
 			});
 		}
 
@@ -206,7 +237,8 @@
 				indexError: snapshotIndexError(snapshot),
 				updatedAt: snapshot.updated_at ?? null,
 				canWrite: snapshot?.can_write === true,
-				exists: snapshot?.exists !== false
+				exists: snapshot?.exists !== false,
+				...details(snapshot)
 			});
 		}
 
@@ -235,6 +267,8 @@
 				return $i18n.t('No permission to save to knowledge');
 			case 'unavailable':
 				return $i18n.t('This knowledge base is unavailable or deleted');
+			case 'conflict':
+				return copy('知识库副本已被外部修改，未覆盖', 'Knowledge copy modified externally; not overwritten');
 			default:
 				return $i18n.t('Save to knowledge');
 		}
@@ -247,6 +281,7 @@
 			case 'failed':
 			case 'no-permission':
 			case 'unavailable':
+			case 'conflict':
 				return 'bg-red-500/10 text-red-600 dark:text-red-400';
 			case 'indexing':
 				return 'bg-blue-500/10 text-blue-600 dark:text-blue-400';
@@ -280,12 +315,41 @@
 		error = '';
 
 		try {
-			const result = await syncNoteKnowledge(
-				currentToken(),
-				note.id,
-				selectedKnowledgeId,
-				force
-			);
+			let result;
+			try {
+				result = await syncNoteKnowledge(
+					currentToken(),
+					note.id,
+					selectedKnowledgeId,
+					force,
+					false
+				);
+			} catch (firstError: any) {
+				const needsConfirm =
+					firstError?.code === 'cross_domain_confirmation_required' ||
+					firstError?.requires_copy_confirmation === true;
+				if (!needsConfirm) throw firstError;
+				const confirmed =
+					typeof window !== 'undefined' &&
+					window.confirm(
+						copy(
+							'这篇笔记与目标知识库的访问权限范围不同。继续将保存一个独立快照副本；之后在原笔记中的修改不会自动共享到知识库。确认保存副本吗？',
+							'This note and the knowledge base have different access permissions. Saving creates an independent snapshot copy; later edits in the note are not shared automatically. Save the copy?'
+						)
+					);
+				if (!confirmed) {
+					error = copy('未确认跨权限范围副本，已取消。', 'Cross-permission copy was not confirmed.');
+					return;
+				}
+				const confirmCopy = true;
+				result = await syncNoteKnowledge(
+					currentToken(),
+					note.id,
+					selectedKnowledgeId,
+					force,
+					confirmCopy
+				);
+			}
 
 			if (result && result.ok === false) {
 				throw result;
@@ -371,6 +435,25 @@
 				<Spinner className="size-5" />
 			</div>
 		{:else}
+			<NoteKnowledgeLinks
+				noteId={note?.id ?? freshNote?.id ?? ''}
+				links={readiness?.links ?? []}
+				knowledgeBases={linkableBases}
+				canWrite={canWriteNote}
+				onChanged={load}
+			/>
+
+			<div class="flex flex-col gap-2" data-testid="knowledge-snapshots-section">
+				<div class="text-xs font-medium text-gray-600 dark:text-gray-300">
+					{copy('独立快照（手动同步副本）', 'Independent snapshot (manual copy)')}
+				</div>
+				<p class="text-xs text-gray-500 dark:text-gray-400">
+					{copy(
+						'独立快照是知识库中的单独副本，只在手动保存/更新时同步；后续编辑原笔记不会自动共享。',
+						'An independent snapshot is a separate copy in the knowledge base, updated only when you save manually; later note edits are not shared automatically.'
+					)}
+				</p>
+
 			{#if !canWriteNote}
 				<div class="rounded-xl bg-gray-50 dark:bg-gray-850 p-3 text-sm">
 					<div class="font-medium">{$i18n.t('No permission to save to knowledge')}</div>
@@ -462,6 +545,24 @@
 								<div role="alert" class="text-xs text-red-600 dark:text-red-400 break-words">
 									{row.indexError}
 								</div>
+							{:else if row.lastSyncError}
+								<div role="alert" class="text-xs text-red-600 dark:text-red-400 break-words">
+									{row.lastSyncError}
+								</div>
+							{/if}
+
+							{#if row.crossDomain}
+								<div class="text-xs text-amber-700 dark:text-amber-300 break-words">
+									{copy(
+										'权限范围不同：保存/更新需明确确认独立快照副本，后续原笔记修改不会自动共享。',
+										'Different permissions: saving or updating requires confirming an independent snapshot copy; later note edits are not shared automatically.'
+									)}
+								</div>
+							{/if}
+							{#if row.legacy}
+								<span class="self-start rounded-full bg-gray-200/70 dark:bg-gray-700/70 px-2 py-0.5 text-[0.7rem] text-gray-600 dark:text-gray-300">
+									{copy('旧快照协议', 'Legacy snapshot')}
+								</span>
 							{/if}
 
 							{#if row.updatedAt}
@@ -500,6 +601,7 @@
 					{/each}
 				</div>
 			{/if}
+			</div>
 
 			<div class="flex items-center justify-end pt-1">
 				<button
