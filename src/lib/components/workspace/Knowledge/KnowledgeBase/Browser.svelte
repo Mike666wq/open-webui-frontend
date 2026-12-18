@@ -1,9 +1,12 @@
 <script lang="ts">
-	import { getContext, onDestroy, tick } from 'svelte';
+	import { getContext, onDestroy, onMount, tick } from 'svelte';
 	import { getPageContext } from '$lib/utils/page';
-	const { goto } = getPageContext();
+	const { goto, url: pageUrl } = getPageContext();
 	import { beforeNavigate } from '$app/navigation';
 	import { mobile } from '$lib/stores';
+	import { getKnowledgeDocument } from '$lib/apis/knowledge/documents';
+	import { previewErrorKind } from '$lib/components/layout/Search/search-utils';
+	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Files from './Files.svelte';
 	import FileViewer from './FileViewer.svelte';
 	import AddContentMenu from './AddContentMenu.svelte';
@@ -50,10 +53,87 @@
 	let listScrollTop = 0;
 	let viewerOpen = false;
 	let showHealth = false;
+	let mounted = false;
+	let deepLinkKey: string | null = null;
+	let deepLinkQuery = '';
+	let deepLinkTargetFileId = '';
+	let deepLinkLoading = false;
+	let deepLinkError = '';
+	let deepLinkToken = 0;
 
 	export const openHealth = () => {
 		showHealth = true;
 	};
+	const clearQueryParams = (keys: string[]) => {
+		const current = $pageUrl;
+		if (!keys.some((key) => current.searchParams.has(key))) return;
+		const next = new URL(current);
+		for (const key of keys) next.searchParams.delete(key);
+		void goto(`${next.pathname}${next.search}${next.hash}`, {
+			replaceState: true,
+			noScroll: true,
+			keepFocus: true
+		});
+	};
+	const openDeepLink = async () => {
+		const fileId = ($pageUrl.searchParams.get('file') ?? '').trim();
+		const search = ($pageUrl.searchParams.get('search') ?? '').trim();
+		const token = ++deepLinkToken;
+		deepLinkQuery = search;
+		deepLinkTargetFileId = '';
+		deepLinkError = '';
+		deepLinkLoading = false;
+		if (!fileId) return;
+
+		const known = tree?.findFileById?.(fileId);
+		if (known) {
+			deepLinkTargetFileId = known.id ?? fileId;
+			selected = known;
+			state = newViewerState();
+			return;
+		}
+
+		deepLinkLoading = true;
+		try {
+			const document = await getKnowledgeDocument(localStorage.token, knowledge.id, fileId);
+			if (token !== deepLinkToken) return;
+			const filename = document.filename || fileId;
+			deepLinkTargetFileId = fileId;
+			selected = { id: fileId, filename, name: filename };
+			state = newViewerState();
+		} catch (error) {
+			if (token !== deepLinkToken) return;
+			deepLinkError =
+				previewErrorKind(error) === 'revoked'
+					? copy(
+							'该文档不存在或访问权限已撤销。',
+							'This document is no longer available or access was revoked.'
+						)
+					: copy('暂时无法加载该文档，请重试。', 'Could not load this document. Please try again.');
+		} finally {
+			if (token === deepLinkToken) deepLinkLoading = false;
+		}
+	};
+	const retryDeepLink = () => void openDeepLink();
+	const backToFiles = () => {
+		deepLinkToken += 1;
+		deepLinkLoading = false;
+		deepLinkError = '';
+		deepLinkQuery = '';
+		deepLinkTargetFileId = '';
+		clearQueryParams(['file', 'search']);
+	};
+	$: if (mounted) {
+		const nextKey = `${$pageUrl.searchParams.get('file') ?? ''}\n${$pageUrl.searchParams.get('search') ?? ''}`;
+		if (nextKey !== deepLinkKey) {
+			deepLinkKey = nextKey;
+			void openDeepLink();
+		}
+	}
+	onMount(() => {
+		mounted = true;
+	});
+
 	const openFromHealth = (fileId: string, filename: string) => {
 		showHealth = false;
 		const known = tree?.findFileById?.(fileId);
@@ -102,12 +182,18 @@
 			captureListScroll();
 			selected = file;
 			state = newViewerState();
+			deepLinkQuery = '';
+			deepLinkTargetFileId = '';
+			clearQueryParams(['file', 'search']);
 		});
 	};
 	const close = () =>
 		guard(() => {
 			selected = null;
 			state = newViewerState();
+			deepLinkQuery = '';
+			deepLinkTargetFileId = '';
+			clearQueryParams(['file', 'search']);
 			void restoreListScroll();
 		});
 	const changed = (file?: KnowledgeFile, removed?: string[]) => {
@@ -127,6 +213,8 @@
 			});
 	});
 	onDestroy(() => {
+		mounted = false;
+		deepLinkToken += 1;
 		clearTimeout(debounce);
 		onViewerChange(false);
 	});
@@ -143,13 +231,34 @@
 	}}
 	on:cancel={() => (pendingAction = null)}
 />
+{#snippet deepLinkStatus()}
+	<div
+		class="flex h-full min-h-0 w-full flex-col items-center justify-center gap-2 p-4 text-center text-xs mist-text-muted"
+	>
+		{#if deepLinkLoading}
+			<Spinner className="size-4" />
+			<span role="status">{$i18n.t('Loading document…')}</span>
+		{:else}
+			<p role="alert">{deepLinkError}</p>
+			<div class="flex flex-wrap justify-center gap-3">
+				<button type="button" class="underline" on:click={retryDeepLink}>{$i18n.t('Retry')}</button>
+				<button type="button" class="underline" on:click={backToFiles}
+					>{$i18n.t('Back to files')}</button
+				>
+			</div>
+		{/if}
+	</div>
+{/snippet}
+
 {#if $mobile}
 	<div
 		data-knowledge-browser-shell
 		class="flex h-full min-h-0 w-full flex-col overflow-hidden rounded-2xl border border-gray-100/80 bg-gray-50/60 dark:border-white/[0.04] dark:bg-white/[0.03]"
 	>
-		{#if selected}
+		{#if selected && !deepLinkLoading && !deepLinkError}
 			<div class="flex h-full min-h-0 w-full">{@render viewer()}</div>
+		{:else if deepLinkLoading || deepLinkError}
+			{@render deepLinkStatus()}
 		{:else}
 			<div class="h-full min-h-0 w-full" bind:this={mobileListEl}>{@render sidebar()}</div>
 		{/if}
@@ -292,11 +401,14 @@
 	</div>
 {/snippet}
 {#snippet viewer()}
-	{#if selected}{#key selected.id}<FileViewer
+	{#if deepLinkLoading || deepLinkError}
+		{@render deepLinkStatus()}
+	{:else if selected}{#key selected.id}<FileViewer
 				file={selected}
 				knowledgeId={knowledge.id}
 				writeAccess={!!knowledge.write_access && !syncing}
 				mobile={$mobile}
+				searchQuery={selected.id === deepLinkTargetFileId ? deepLinkQuery : ''}
 				bind:state
 				bind:saving
 				onClose={close}

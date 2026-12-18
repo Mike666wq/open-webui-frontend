@@ -5,7 +5,7 @@
 		blobToImageDataUrl,
 		renderAuthenticatedImportImages
 	} from '$lib/components/notes/markdown-import';
-	import { getContext, onDestroy, onMount } from 'svelte';
+	import { getContext, onDestroy, onMount, tick } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import DOMPurify from 'dompurify';
 	import { v4 as uuidv4 } from 'uuid';
@@ -64,6 +64,12 @@
 	} from '$lib/utils/page-chrome';
 	import PageTitle from '$lib/components/common/PageTitle.svelte';
 	import { fileName, type KnowledgeFile, type ViewerState, newViewerState } from './types';
+	import {
+		clearSearchHighlight,
+		highlightSearchInContainer,
+		WORKSPACE_SEARCH_HIGHLIGHT
+	} from '$lib/components/layout/Search/search-highlight';
+	import { previewErrorKind } from '$lib/components/layout/Search/search-utils';
 
 	export let file: KnowledgeFile;
 	export let writeAccess = false;
@@ -74,6 +80,7 @@
 	export let onClose = () => {};
 	export let onSaved = async () => {};
 	export let saving = false;
+	export let searchQuery = '';
 	const i18n = getContext<any>('i18n');
 	let zh = false;
 	$: zh = String($i18n?.language ?? '')
@@ -105,6 +112,9 @@
 	let excelSheetNames: string[] = [];
 	let indexedEditor: FileCodeEditor;
 	let mounted = false;
+	let readerRoot: HTMLDivElement;
+	let searchKey = '';
+	let searchTicket = 0;
 	type DocumentServiceState = 'idle' | 'loading' | 'available' | 'fallback' | 'error';
 	let docService: DocumentServiceState = 'idle';
 	let docLoadGeneration = 0;
@@ -559,7 +569,15 @@
 			)
 				return;
 			if (isFallbackDocumentError(error)) {
-				enterDocFallback(generation, message(error));
+				if (searchQuery.trim() && previewErrorKind(error) === 'revoked') {
+					docFallbackReason = copy(
+						'文档不存在或访问权限已撤销。',
+						'This document is no longer available or access was revoked.'
+					);
+					docService = 'error';
+				} else {
+					enterDocFallback(generation, message(error));
+				}
 			} else {
 				docFallbackReason = message(error);
 				docService = 'error';
@@ -1050,11 +1068,39 @@
 	onMount(() => {
 		mounted = true;
 	});
+	const applySearchHighlight = async () => {
+		const ticket = ++searchTicket;
+		const query = searchQuery.trim();
+		if (!query) {
+			clearSearchHighlight(WORKSPACE_SEARCH_HIGHLIGHT);
+			return;
+		}
+		await tick();
+		await tick();
+		if (ticket !== searchTicket || !mounted || !readerRoot) return;
+		const container =
+			readerRoot.querySelector<HTMLElement>('.document-markdown') ??
+			readerRoot.querySelector<HTMLElement>('.file-reader__content');
+		if (container) {
+			highlightSearchInContainer(container, query, WORKSPACE_SEARCH_HIGHLIGHT);
+		}
+	};
+	$: if (mounted) {
+		const nextSearchKey = `${searchQuery}\0${docService}\0${docData?.version ?? ''}\0${
+			docData?.content?.length ?? 0
+		}\0${state.mode}\0${originalLoaded}\0${indexedLoading}`;
+		if (nextSearchKey !== searchKey) {
+			searchKey = nextSearchKey;
+			void applySearchHighlight();
+		}
+	}
 	onDestroy(() => {
 		++request;
 		++docLoadGeneration;
 		++versionRequest;
 		++versionsRequest;
+		++searchTicket;
+		clearSearchHighlight(WORKSPACE_SEARCH_HIGHLIGHT);
 		controller?.abort();
 		indexedController?.abort();
 		docController?.abort();
@@ -1079,6 +1125,7 @@
 	https://docs.openwebui.com/license. -->
 <PageTitle title={`${name} / ${$WEBUI_NAME}`} />
 <div
+	bind:this={readerRoot}
 	use:focusLayer={expanded}
 	class:reader-expanded={expanded}
 	role={expanded ? 'dialog' : undefined}
@@ -1318,7 +1365,9 @@
 				{#if docService === 'error'}
 					<div class="p-4 text-sm" role="alert">
 						<p>{docFallbackReason}</p>
-						<button class="min-h-10 underline" type="button" on:click={loadDocumentLibrary}>{$i18n.t('Retry')}</button>
+						<button class="min-h-10 underline" type="button" on:click={loadDocumentLibrary}
+							>{$i18n.t('Retry')}</button
+						>
 					</div>
 				{:else if docService === 'available' && docData}
 					{#if docConflict}
@@ -1688,5 +1737,9 @@
 		background-color: var(--owui-paper-bg, #f8f1e6) !important;
 		background-image: none !important;
 		color: var(--owui-paper-ink, #0b1118);
+	}
+	:global(::highlight(workspace-search-match)) {
+		background-color: color-mix(in srgb, #f59e0b 38%, transparent);
+		color: inherit;
 	}
 </style>

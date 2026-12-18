@@ -5,7 +5,7 @@
 	import { onMount, getContext, tick } from 'svelte';
 	import { v4 as uuidv4 } from 'uuid';
 	import { toast } from 'svelte-sonner';
-	import { beforeNavigate } from '$app/navigation';
+	import { beforeNavigate, afterNavigate } from '$app/navigation';
 	import { models, user, showSidebar, config as backendConfig, WEBUI_NAME } from '$lib/stores';
 	import PageTitle from '$lib/components/common/PageTitle.svelte';
 	import { getNoteById, updateNoteById } from '$lib/apis/notes';
@@ -85,6 +85,8 @@
 	let recordingsPageEl: HTMLDivElement;
 	let savedListScroll = 0;
 	let detailBackButton: HTMLButtonElement;
+	let initialDeepLinkReady = false;
+	let activeDeepLinkId = '';
 	$: compactReading = compactLayout && !!selected && !compactListVisible;
 	$: visibleJobs = jobs.filter(
 		(job) =>
@@ -299,10 +301,12 @@
 				pollingError = String(e instanceof Error ? e.message : e);
 			}
 			const id = new URLSearchParams(location.search).get('id');
+			activeDeepLinkId = id ?? '';
 			if (id) {
 				await selectJob({ id } as RecordingJob);
 				compactListVisible = false;
 			}
+			initialDeepLinkReady = true;
 		}).finally(() => {
 			if (!disposed) timer = setTimeout(poll, 4000);
 		});
@@ -328,6 +332,24 @@
 		update();
 		media.addEventListener('change', update);
 		return () => media.removeEventListener('change', update);
+	});
+	afterNavigate(({ to }) => {
+		if (!initialDeepLinkReady) return;
+		const id = to?.url.searchParams.get('id') ?? '';
+		if (id === activeDeepLinkId) return;
+		activeDeepLinkId = id;
+		if (!id) {
+			if (compactLayout) compactListVisible = true;
+			return;
+		}
+		void execute(async () => {
+			await selectJob({ id } as RecordingJob);
+			if (compactLayout) {
+				compactListVisible = false;
+				await tick();
+				recordingsPageEl?.scrollTo({ top: 0 });
+			}
+		});
 	});
 
 	const openTask = async (job: RecordingJob) => {
