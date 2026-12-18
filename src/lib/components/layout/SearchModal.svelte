@@ -12,6 +12,7 @@
 	import Loader from '$lib/components/common/Loader.svelte';
 	import {
 		searchWorkspace,
+		SearchRequestError,
 		type SearchResult,
 		type SearchScope,
 		type SearchKind
@@ -21,6 +22,8 @@
 	import ChatBubble from '$lib/components/icons/ChatBubble.svelte';
 	import Hashtag from '$lib/components/icons/Hashtag.svelte';
 	import Document from '$lib/components/icons/Document.svelte';
+	import DocumentPage from '$lib/components/icons/DocumentPage.svelte';
+	import BookOpen from '$lib/components/icons/BookOpen.svelte';
 	import Adjustments from '$lib/components/icons/AdjustmentsHorizontal.svelte';
 	import ChevronDown from '$lib/components/icons/ChevronDown.svelte';
 	import XMark from '$lib/components/icons/XMark.svelte';
@@ -30,7 +33,15 @@
 	import HighlightedText from './Search/HighlightedText.svelte';
 	import ChatPreview from './Sidebar/ChatPreview.svelte';
 	import NotePreview from './Search/NotePreview.svelte';
+	import KnowledgePreview from './Search/KnowledgePreview.svelte';
 	import PreviewMarkdown from './Search/PreviewMarkdown.svelte';
+	import {
+		isKnowledgeKind,
+		searchErrorKey,
+		searchKindLabel,
+		searchResultTarget,
+		resolveSearchTarget
+	} from './Search/search-utils';
 
 	const i18n: any = getContext('i18n');
 	// Preserve translations from the former chat search and preview during extraction.
@@ -60,8 +71,14 @@
 	let generation = 0;
 	let suggesting = false;
 	let suggestionIndex = -1;
-	const icons = { chat: ChatBubble, message: Hashtag, note: Document };
-	const labels = { chat: 'Chats', message: 'Messages', note: 'Notes' };
+	const icons: Record<string, any> = {
+		chat: ChatBubble,
+		message: Hashtag,
+		note: Document,
+		knowledge: BookOpen,
+		knowledge_file: DocumentPage
+	};
+	const iconFor = (kind: string) => icons[kind] ?? Document;
 	const locations = [
 		{ kind: 'folder', label: 'Folders', type: 'chat' },
 		{ kind: 'channel', label: 'Channels', type: 'message' }
@@ -79,9 +96,12 @@
 		['Shared chat', $i18n.t('Shared chat')],
 		['Shared snapshot', $i18n.t('Shared snapshot')],
 		['Personal note', $i18n.t('Personal note')],
-		['Shared note', $i18n.t('Shared note')]
+		['Shared note', $i18n.t('Shared note')],
+		['Personal knowledge', $i18n.t('Personal knowledge')],
+		['Shared knowledge', $i18n.t('Shared knowledge')]
 	]);
 	$: selected = results[selectedIndex];
+	$: selectedNoteId = selected?.kind === 'note' ? resolveSearchTarget(selected).noteId : '';
 	$: suggestions = suggesting && !panel ? getSuggestions(query, $tags, $folders) : [];
 	$: scopeName = scopes.find((item) => item.id === scope)?.name ?? '';
 	$: canCreateNote = kinds.includes('note');
@@ -123,6 +143,7 @@
 		const controller = new AbortController();
 		request = controller;
 		const version = ++generation;
+		const requestedKind = kind;
 		loading = true;
 		error = '';
 		try {
@@ -132,6 +153,13 @@
 				controller.signal
 			);
 			if (version !== generation || !show) return;
+			if (isKnowledgeKind(requestedKind) && !response.kinds.includes(requestedKind as SearchKind)) {
+				// Permissions or a legacy backend may not expose the knowledge kinds.
+				kinds = response.kinds;
+				scopes = response.scopes;
+				kind = 'all';
+				return;
+			}
 			const existingIds = new Set(results.map((item) => item.id));
 			results =
 				nextPage === 1
@@ -142,8 +170,19 @@
 			hasMore = response.has_more;
 			page = nextPage;
 		} catch (cause) {
-			if (version === generation && !controller.signal.aborted)
-				error = $i18n.t('Search is unavailable. Please try again.');
+			if (version !== generation || controller.signal.aborted) return;
+			if (
+				cause instanceof SearchRequestError &&
+				cause.status === 422 &&
+				isKnowledgeKind(requestedKind)
+			) {
+				// Old servers reject unknown kind values; fall back without breaking search.
+				const remaining = kinds.filter((item) => !isKnowledgeKind(item));
+				kinds = remaining.length ? remaining : ['chat'];
+				kind = 'all';
+				return;
+			}
+			error = $i18n.t(searchErrorKey(cause));
 		} finally {
 			if (version === generation) loading = false;
 		}
@@ -220,7 +259,9 @@
 
 	async function open(result = selected) {
 		if (!result) return;
-		await goto(result.url);
+		const target = searchResultTarget(result, query);
+		if (!target) return;
+		await goto(target);
 		close();
 	}
 
@@ -258,6 +299,30 @@
 			panelTrigger?.focus();
 			return;
 		}
+		if (panel && panelMenu && event.target instanceof Node && panelMenu.contains(event.target)) {
+			const items = Array.from(
+				panelMenu.querySelectorAll<HTMLElement>('button:not([disabled]), a[href]')
+			);
+			const current = items.indexOf(document.activeElement as HTMLElement);
+			if (
+				items.length &&
+				(event.key === 'ArrowDown' ||
+					event.key === 'ArrowUp' ||
+					event.key === 'Home' ||
+					event.key === 'End')
+			) {
+				event.preventDefault();
+				const next =
+					event.key === 'Home'
+						? 0
+						: event.key === 'End'
+							? items.length - 1
+							: (Math.max(0, current) + (event.key === 'ArrowDown' ? 1 : -1) + items.length) %
+								items.length;
+				items[next]?.focus();
+				return;
+			}
+		}
 		if (event.key === 'Escape') return;
 		if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
 			event.preventDefault();
@@ -286,7 +351,9 @@
 
 	async function copyLink() {
 		if (!selected) return;
-		if (await copyToClipboard(new URL(selected.url, location.origin).href)) {
+		const target = searchResultTarget(selected, query);
+		if (!target) return;
+		if (await copyToClipboard(new URL(target, location.origin).href)) {
 			toast.success($i18n.t('Link copied to clipboard'));
 			panel = null;
 		} else {
@@ -375,15 +442,19 @@
 					}}><XMark className="size-3" /></button
 				>{/if}
 			<button
-				class={quietButton}
-				aria-label={`${$i18n.t('Content type')}: ${$i18n.t(kind === 'all' ? 'Everything' : labels[kind])}`}
+				class="{quietButton} min-w-0 max-w-[9.5rem]"
+				aria-label={`${$i18n.t('Content type')}: ${$i18n.t(
+					kind === 'all' ? 'Everything' : searchKindLabel(kind)
+				)}`}
+				title={$i18n.t(kind === 'all' ? 'Everything' : searchKindLabel(kind))}
 				data-search-panel
+				data-testid="search-kind-trigger"
 				aria-expanded={panel === 'types'}
 				on:click={() => togglePanel('types')}
-				>{$i18n.t(kind === 'all' ? 'Everything' : labels[kind])}<ChevronDown
-					className="size-2.5"
-				/></button
-			>
+				><span class="truncate"
+					>{$i18n.t(kind === 'all' ? 'Everything' : searchKindLabel(kind))}</span
+				><ChevronDown className="size-2.5 shrink-0" />
+			</button>
 			<button
 				class={quietButton}
 				aria-label={$i18n.t('Filters')}
@@ -447,12 +518,17 @@
 			<div class="absolute top-10 right-12 z-10" data-search-panel bind:this={panelMenu}>
 				<DropdownMenu className="min-w-32 font-normal"
 					><button
+						data-testid="search-kind-all"
+						aria-pressed={kind === 'all'}
 						on:click={() => {
 							kind = 'all';
 							panel = null;
 							input.focus();
 						}}>{$i18n.t('Everything')}</button
 					>{#each kinds as type}<button
+							data-testid={`search-kind-${type}`}
+							data-kind={type}
+							aria-pressed={kind === type}
 							on:click={() => {
 								kind = type;
 								if (
@@ -464,8 +540,8 @@
 								panel = null;
 								input.focus();
 							}}
-							><svelte:component this={icons[type]} className="size-3.5" />{$i18n.t(
-								labels[type]
+							><svelte:component this={iconFor(type)} className="size-3.5" />{$i18n.t(
+								searchKindLabel(type)
 							)}</button
 						>{/each}</DropdownMenu
 				>
@@ -548,6 +624,7 @@
 										data-search-panel
 										aria-pressed={scope === item.id}
 										on:click={() => {
+											kind = 'all';
 											scope = item.id;
 											panel = null;
 											input.focus();
@@ -606,6 +683,7 @@
 							aria-selected={selectedIndex === index}
 							tabindex="-1"
 							data-index={index}
+							data-kind={result.kind}
 							class="flex min-h-8 cursor-pointer items-center gap-2 rounded-xl px-2 py-1 text-left font-normal transition-colors duration-75 {selectedIndex ===
 							index
 								? selectionClass
@@ -619,7 +697,7 @@
 							on:dblclick={() => open(result)}
 						>
 							<svelte:component
-								this={icons[result.kind]}
+								this={iconFor(result.kind)}
 								className="size-3.5 shrink-0 text-base-500 dark:text-base-400"
 							/>
 							<div class="min-w-0 flex-1">
@@ -699,7 +777,7 @@
 								preview = false;
 								input.focus();
 							}}><ArrowLeft className="size-3" /><span>{$i18n.t('Back')}</span></button
-						><span>{$i18n.t(labels[selected.kind])}</span>
+						> <span>{$i18n.t(searchKindLabel(selected.kind))}</span>
 					</div>
 					{#if selected.kind === 'chat'}
 						<div class="truncate px-3 pb-1 text-[0.8125rem] font-normal">{selected.title}</div>
@@ -713,7 +791,9 @@
 						</div>
 					{:else}
 						<div class="min-h-0 flex-1 overflow-y-auto px-3 pb-3 scrollbar-hidden">
-							<h2 class="text-[0.8125rem] font-normal leading-5 break-words">{selected.title}</h2>
+							<h2 class="text-[0.8125rem] font-normal leading-5 break-words">
+								<HighlightedText text={selected.title} {query} />
+							</h2>
 							<div class="mt-1 text-[0.6875rem] text-base-500 dark:text-base-400">
 								{contextLabels.get(selected.context) ?? selected.context} · {formatSearchDate(
 									selected.updated_at
@@ -721,7 +801,9 @@
 							</div>
 							<div class="mt-3 break-words text-xs leading-snug text-base-600 dark:text-base-300">
 								{#if selected.kind === 'note'}
-									<NotePreview id={selected.id.slice(5)} {query} />
+									<NotePreview id={selectedNoteId} {query} />
+								{:else if selected.kind === 'knowledge' || selected.kind === 'knowledge_file'}
+									<KnowledgePreview result={selected} {query} />
 								{:else}
 									<PreviewMarkdown
 										id={`message-preview-${selected.id}`}
