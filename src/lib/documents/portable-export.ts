@@ -9,6 +9,11 @@ import {
 	getKnowledgeDocument,
 	listKnowledgeDirectoryFiles
 } from '$lib/apis/knowledge/documents';
+import {
+	PORTABLE_OFFLINE_INDEX_PATH,
+	buildPortableOfflineReaderHtml,
+	type PortableOfflineEntry
+} from './portable-offline-reader';
 
 export type ExportAttachment = {
 	ref: string;
@@ -472,8 +477,11 @@ export const buildPortableKnowledgeZip = async (
 		...deps.limits
 	};
 	const usedPaths = new Set<string>();
-	// Reserve the manifest and top-level folders to avoid accidental collision.
+	// Reserve the manifest, offline reader entry and top-level folders to avoid
+	// accidental collisions with exported knowledge files.
 	usedPaths.add('manifest.json');
+	usedPaths.add(PORTABLE_OFFLINE_INDEX_PATH);
+	const offlineEntries: PortableOfflineEntry[] = [];
 
 	const issues: ExportIssue[] = [];
 	const documentEntries: ExportDocumentEntry[] = [];
@@ -571,7 +579,7 @@ export const buildPortableKnowledgeZip = async (
 		let blob: Blob;
 		try {
 			blob = await deps.fetchBlob(fileId);
-		} catch (error) {
+		} catch {
 			if (signal?.aborted) throw abortError();
 			return 'download_failed';
 		}
@@ -593,6 +601,16 @@ export const buildPortableKnowledgeZip = async (
 		};
 		attachmentEntryByFileId.set(fileId, entry);
 		attachmentEntries.push(entry);
+		const attachmentName = entry.path.split('/').pop() || entry.file_id;
+		offlineEntries.push({
+			kind: 'attachment',
+			file_id: fileId,
+			title: attachmentName,
+			path: entry.path,
+			display_path: `附件/${attachmentName}`,
+			size: entry.size,
+			content_type: entry.content_type
+		});
 		totalBytes += blob.size;
 		archiveFileCount++;
 		return { path: zipPath, entry, reused: false };
@@ -695,7 +713,7 @@ export const buildPortableKnowledgeZip = async (
 		totalBytes += contentBytes;
 		archiveFileCount++;
 
-		return {
+		const entry: ExportDocumentEntry = {
 			file_id: node.file.id,
 			filename: detail.filename || node.filename,
 			path: zipPath,
@@ -703,6 +721,17 @@ export const buildPortableKnowledgeZip = async (
 			index_state: detail.index_state ?? null,
 			attachments: attachmentRecords
 		};
+		offlineEntries.push({
+			kind: 'document',
+			file_id: node.file.id,
+			title: entry.filename,
+			path: zipPath,
+			display_path: zipPath.replace(/^documents\//, '') || entry.filename,
+			source: rewritten.content,
+			version: entry.version,
+			index_state: entry.index_state
+		});
+		return entry;
 	};
 
 	const textNodes = allocatedFiles.filter((item) => item.textDocument);
@@ -770,6 +799,15 @@ export const buildPortableKnowledgeZip = async (
 			totalBytes += blob.size;
 			archiveFileCount++;
 			const existing = attachmentEntryByFileId.get(node.file.id);
+			offlineEntries.push({
+				kind: 'file',
+				file_id: node.file.id,
+				title: node.filename,
+				path: zipPath,
+				display_path: zipPath.replace(/^documents\//, '') || node.filename,
+				size: blob.size,
+				content_type: blob.type || mimeOf(node.file)
+			});
 			if (!existing) {
 				const entry: ExportAttachmentEntry = {
 					file_id: node.file.id,
@@ -824,6 +862,15 @@ export const buildPortableKnowledgeZip = async (
 	};
 
 	await zip.addText('manifest.json', `${JSON.stringify(manifest, null, 2)}\n`, { compress: true });
+	await zip.addText(
+		PORTABLE_OFFLINE_INDEX_PATH,
+		buildPortableOfflineReaderHtml({
+			knowledgeName,
+			exportedAt: manifest.exported_at,
+			entries: offlineEntries
+		}),
+		{ compress: true }
+	);
 	onProgress?.({ phase: 'packaging', completed: completedUnits, total: totalUnits });
 	const blob = await zip.generate(signal);
 	const archiveName = `${sanitizePathSegment(knowledgeName, 'knowledge')}.zip`;

@@ -62,7 +62,7 @@ describe('whole-library export through real API wiring', () => {
 			Object.keys(zip.files)
 				.filter((key) => !zip.files[key].dir)
 				.sort()
-		).toEqual(['attachments/a.png', 'documents/guide.md', 'manifest.json']);
+		).toEqual(['attachments/a.png', 'documents/guide.md', 'index.html', 'manifest.json']);
 		const markdown = await zip.file('documents/guide.md')!.async('string');
 		expect(markdown).toContain('![local](../attachments/a.png)');
 		expect(markdown).toContain('![ext](https://example.com/x.png)');
