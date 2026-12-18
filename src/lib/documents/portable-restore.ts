@@ -1,6 +1,7 @@
 import JSZip from 'jszip';
 import { v4 as uuidv4 } from 'uuid';
 import {
+	addFileToKnowledgeById,
 	batchCreateKnowledgeDirectories,
 	createNewKnowledge,
 	getKnowledgeImportOperation,
@@ -1262,7 +1263,7 @@ export const planPortableRestore = (
 				path: targetPath,
 				ref: entry.archivePath
 			});
-			if (existing?.id && existing.has_original !== false) {
+			if (existing?.id && existing.has_original !== false && existing.id === entry.originalFileId) {
 				reuseUrls[entry.archivePath] = `/api/v1/files/${existing.id}/content`;
 			}
 			continue;
@@ -1361,14 +1362,34 @@ export const createPortableRestoreDeps = (token: string): PortableRestoreDeps =>
 	confirmOperation: (knowledgeId, operationId) =>
 		getKnowledgeImportOperation(token, knowledgeId, operationId),
 	uploadOriginalFile: async (knowledgeId, file, directoryId) => {
-		const uploaded = await uploadFile(token, file, {
-			knowledge_id: knowledgeId,
-			directory_id: directoryId
-		});
+		// Upload as an original attachment (no text extraction/vectorization), then
+		// link explicitly. Relying on upload metadata auto-linking runs after
+		// processing, so an unsupported or failed extractor leaves the file
+		// uploaded but detached from the library.
+		const uploaded = await uploadFile(
+			token,
+			file,
+			{
+				knowledge_id: knowledgeId,
+				directory_id: directoryId
+			},
+			false,
+			false
+		);
 		if (!uploaded || typeof uploaded.id !== 'string' || !uploaded.id || uploaded.error) {
 			throw new Error(
 				typeof uploaded?.error === 'string' ? uploaded.error : 'File upload was not confirmed'
 			);
+		}
+		const linked = await addFileToKnowledgeById(
+			token,
+			knowledgeId,
+			uploaded.id,
+			directoryId,
+			false
+		);
+		if (!linked) {
+			throw new Error('File upload was not linked to the knowledge base');
 		}
 		return { id: uploaded.id };
 	},
@@ -1622,7 +1643,7 @@ export const restorePortableArchive = async (
 		createdKnowledgeBase: false,
 		directoriesPrepared: 0,
 		succeeded: [],
-		skipped: plan.skippedOperations,
+		skipped: [...plan.skippedOperations],
 		failed: [],
 		pending: [],
 		issues: [...plan.issues],
@@ -1744,6 +1765,9 @@ export const restorePortableArchive = async (
 	}
 
 	const knownArchivePaths = new Set(inspection.entries.map((entry) => entry.archivePath));
+	const skippedByArchivePath = new Map(
+		plan.skippedOperations.map((operation) => [operation.archivePath, operation])
+	);
 	const readBudget = { total: 0 };
 	const resolveDirectoryId = (directoryPath: string): string | null => {
 		if (!directoryPath) return null;
@@ -1847,7 +1871,42 @@ export const restorePortableArchive = async (
 					ref: external
 				});
 			}
+			const conflictingRefs = rewritten.unresolved.filter(
+				(unresolved) =>
+					unresolved.code === 'image_not_restored' &&
+					!!unresolved.path &&
+					skippedByArchivePath.has(unresolved.path)
+			);
+			if (conflictingRefs.length > 0) {
+				// A same-name existing file with different content was skipped. Importing
+				// this document with the package-relative path would let the existing
+				// library file resolve as its image, pairing the text with wrong bytes.
+				const reasons = conflictingRefs.map(
+					(unresolved) =>
+						`${unresolved.ref} -> ${skippedByArchivePath.get(unresolved.path!)?.targetPath}`
+				);
+				report.skipped.push({
+					key: operation.key,
+					kind: operation.kind,
+					archivePath: operation.archivePath,
+					targetPath: operation.targetPath,
+					reason: 'conflicting_image_dependency'
+				});
+				for (const unresolved of conflictingRefs) {
+					addIssue({
+						level: 'skipped',
+						code: 'conflicting_image_dependency',
+						path: operation.archivePath,
+						ref: unresolved.ref,
+						detail: reasons.join('; ')
+					});
+				}
+				return;
+			}
 			const file = new File([rewritten.content], operation.filename, { type: 'text/markdown' });
+			const indexText =
+				buildRestoreIndexText(rewritten.content, operation.directoryPath).trim() ||
+				operation.filename;
 			const input: KnowledgeImportFile = {
 				file,
 				kind: 'markdown',
@@ -1855,7 +1914,7 @@ export const restorePortableArchive = async (
 				sourcePath: operation.targetPath,
 				sourceHash: await deps.computeFileHash(file),
 				operationId: pendingOperations[operation.key] || newOperationId(),
-				indexText: buildRestoreIndexText(rewritten.content, operation.directoryPath)
+				indexText
 			};
 			const pendingOperationId = pendingOperations[operation.key];
 			const fileId = await submitImport(input, {
@@ -1969,13 +2028,16 @@ export const restorePortableArchive = async (
 	const hasBlockingUnresolved = issues.some(
 		(issue) => issue.level === 'missing' || issue.level === 'limited'
 	);
+	const hasSkippedDependencies = report.skipped.some(
+		(operation) => operation.reason === 'conflicting_image_dependency'
+	);
 	if (cancelled) {
 		report.status = 'cancelled';
 	} else if (report.fatalError) {
 		report.status = 'failed';
 	} else if (report.failed.length > 0) {
 		report.status = Object.keys(completed).length > 0 ? 'completed_with_errors' : 'failed';
-	} else if (hasBlockingUnresolved) {
+	} else if (hasBlockingUnresolved || hasSkippedDependencies) {
 		report.status = 'completed_with_errors';
 	} else {
 		report.status = 'completed';

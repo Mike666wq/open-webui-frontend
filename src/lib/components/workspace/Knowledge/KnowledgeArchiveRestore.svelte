@@ -225,6 +225,11 @@
 					'目标库已有同名路径，将复制重命名',
 					'Existing path will be copied with a new name'
 				);
+			case 'conflicting_image_dependency':
+				return copy(
+					'引用的图片与目标库同名文件冲突，已跳过该文档（请改用复制重命名或新知识库）',
+					'Referenced image conflicts with an existing target file; document skipped'
+				);
 			case 'missing_manifest_entry':
 				return copy('清单引用的文件不在压缩包内', 'Manifest entry is missing from ZIP');
 			case 'missing_image_file':

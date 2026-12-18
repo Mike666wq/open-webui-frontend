@@ -800,7 +800,7 @@ describe('export -> inspect -> restore roundtrip', () => {
 });
 
 describe('existing target conflicts and no silent overwrite', () => {
-	it('skips existing paths, reports them and reuses readable file URLs instead of overwriting', async () => {
+	it('skips existing paths, reports them and does not reuse unverified files instead of overwriting', async () => {
 		const inspection = await inspectResult(await createCleanArchive());
 		const existingFiles = new Map([
 			['readme.md', { id: 'old-doc', has_original: true }],
@@ -815,11 +815,7 @@ describe('existing target conflicts and no silent overwrite', () => {
 
 		expect(plan.operations).toEqual([]);
 		expect(plan.skippedOperations).toHaveLength(3);
-		expect(plan.reuseUrls).toEqual({
-			'documents/pic.png': '/api/v1/files/old-pic/content',
-			'documents/readme.md': '/api/v1/files/old-doc/content',
-			'documents/manual.pdf': '/api/v1/files/old-pdf/content'
-		});
+		expect(plan.reuseUrls).toEqual({});
 		expect(plan.issues.filter((issue) => issue.code === 'existing_conflict_skipped')).toHaveLength(
 			3
 		);
@@ -868,6 +864,60 @@ describe('existing target conflicts and no silent overwrite', () => {
 		expect(state.byTargetPath.has('pic (copy).png')).toBe(true);
 		expect(state.byTargetPath.has('readme.md')).toBe(false);
 		expect(state.byTargetPath.has('pic.png')).toBe(false);
+		const copiedPic = state.byTargetPath.get('pic (copy).png')!;
+		const copiedDoc = state.byTargetPath.get('readme (copy 2).md')!;
+		expect(copiedDoc.text).toContain(`![pic](/api/v1/files/${copiedPic.id}/content)`);
+	});
+
+	it('does not bind a newly restored document to a skipped same-name image with different content', async () => {
+		const inspection = await inspectResult(await createCleanArchive());
+		const plan = planPortableRestore(inspection, {
+			existingPaths: ['pic.png'],
+			existingFiles: new Map([['pic.png', { id: 'old-pic', has_original: true }]]),
+			strategy: 'skip'
+		});
+		expect(plan.reuseUrls).toEqual({});
+		expect(plan.operations.map((operation) => operation.kind)).toEqual(['file', 'document']);
+
+		const { deps, state } = makeMockDeps();
+		const report = await restorePortableArchive({
+			plan,
+			target: { mode: 'existing', knowledgeId: 'kb-existing', name: 'Existing' },
+			deps
+		});
+		expect(report.status).toBe('completed_with_errors');
+		expect(state.byTargetPath.has('pic.png')).toBe(false);
+		expect(state.byTargetPath.has('readme.md')).toBe(false);
+		expect(state.byTargetPath.has('manual.pdf')).toBe(true);
+		expect(state.importAttempts).toEqual([]);
+		expect(
+			report.skipped.some(
+				(operation) =>
+					operation.targetPath === 'readme.md' &&
+					operation.reason === 'conflicting_image_dependency'
+			)
+		).toBe(true);
+		expect(
+			report.issues.some(
+				(issue) =>
+					issue.level === 'skipped' &&
+					issue.code === 'conflicting_image_dependency' &&
+					issue.ref === './pic.png'
+			)
+		).toBe(true);
+	});
+
+	it('reuses a skipped existing image URL only when it is the same original file id', async () => {
+		const inspection = await inspectResult(await createCleanArchive());
+		const manifestImage = inspection.manifest!.files.find((entry) => entry.filename === 'pic.png')!;
+		const plan = planPortableRestore(inspection, {
+			existingPaths: ['pic.png'],
+			existingFiles: new Map([['pic.png', { id: manifestImage.file_id, has_original: true }]]),
+			strategy: 'skip'
+		});
+		expect(plan.reuseUrls).toEqual({
+			'documents/pic.png': `/api/v1/files/${manifestImage.file_id}/content`
+		});
 	});
 });
 
@@ -1447,6 +1497,28 @@ describe('retry, confirmation and cancellation', () => {
 			DEFAULT_PORTABLE_RESTORE_LIMITS.maxFileBytes
 		);
 	});
+	it('falls back to the filename when a restored Markdown document has empty index text', async () => {
+		const inspection = await inspectPortableArchive(
+			await makeManifestZip(
+				{ 'documents/empty.md': '' },
+				baseManifest({
+					documents: [{ file_id: 'd1', filename: 'empty.md', path: 'documents/empty.md' }]
+				})
+			)
+		);
+		expect(inspection.issues.some((issue) => issue.level === 'blocker')).toBe(false);
+		const plan = planPortableRestore(inspection);
+		const { deps, state } = makeMockDeps();
+		const report = await restorePortableArchive({
+			plan,
+			target: { mode: 'new', name: 'Empty Doc' },
+			deps
+		});
+		expect(report.status).toBe('completed');
+		expect(state.importDetails).toHaveLength(1);
+		expect(state.importDetails[0].input.indexText).toBe('empty.md');
+		expect(state.importDetails[0].text).toBe('');
+	});
 });
 
 describe('real API dependency wiring', () => {
@@ -1495,16 +1567,26 @@ describe('real API dependency wiring', () => {
 				expect(importResult).not.toBeNull();
 				return json(importResult);
 			}
-			if (url.includes('/files/upload-1/process/status')) {
-				return new Response('', { status: 200 });
+			if (url.endsWith('/knowledge/kb-new/file/add')) {
+				const body = JSON.parse(String(init?.body));
+				expect(body).toEqual({
+					file_id: 'upload-1',
+					directory_id: 'dir-guide',
+					process: false
+				});
+				return json({ id: 'kb-new', files: [{ id: 'upload-1' }] });
 			}
 			if (url.includes('/files/?') && url.includes('managed_temporary=true')) {
+				expect(url).toContain('process=false');
 				const form = init?.body as FormData;
 				expect(JSON.parse(String(form.get('metadata')))).toMatchObject({
 					knowledge_id: 'kb-new',
 					directory_id: 'dir-guide'
 				});
 				return json({ id: 'upload-1' });
+			}
+			if (url.includes('/files/upload-1/process/status')) {
+				throw new Error('Original uploads must not stream processing status');
 			}
 			throw new Error(`Unexpected request: ${url}`);
 		});
