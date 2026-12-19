@@ -1,4 +1,5 @@
 <script>
+	import '$lib/styles/qiyue-studio.css';
 	import { getPageContext } from '$lib/utils/page';
 	const { goto } = getPageContext();
 
@@ -71,7 +72,7 @@
 	};
 </script>
 
-<div class="w-full max-h-full">
+<div data-qy-paper="material" class="qy-kb-editor w-full max-h-full">
 	{#if modal}
 		<div class="flex justify-between items-center dark:text-base-100 px-4 pt-3 pb-2">
 			<h3 class="text-sm font-medium">
@@ -114,7 +115,7 @@
 	{/if}
 
 	<form
-		class="flex flex-col {modal ? 'px-4 pb-3' : 'max-w-lg mx-auto mt-10 mb-10'}"
+		class="qy-kb-editor__form flex flex-col {modal ? 'px-4 pb-3' : 'max-w-lg mx-auto mt-10 mb-10'}"
 		on:submit|preventDefault={() => {
 			submitHandler();
 		}}

@@ -1,4 +1,5 @@
 <script>
+	import '$lib/styles/qiyue-studio.css';
 	import { getPageContext } from '$lib/utils/page';
 	const { goto, url: pageUrl, tab: pageTab } = getPageContext();
 
@@ -47,14 +48,15 @@
 </ConfirmDialog>
 
 <div
-	class="flex flex-col w-full h-full max-h-full transition-width duration-200 ease-in-out {$showSidebar &&
+	data-qy-paper="note"
+	class="qy-notes-page flex flex-col w-full h-full max-h-full transition-width duration-200 ease-in-out {$showSidebar &&
 	!pageTab
 		? 'md:max-w-[calc(100%-var(--sidebar-width))]'
 		: ''} max-w-full"
 >
-	<div class="flex-1 max-h-full overflow-y-auto">
+	<div class="qy-notes-scroll flex-1 max-h-full overflow-y-auto">
 		{#if loaded}
-			<div class="h-full pb-1 px-1.5 md:px-2.5">
+			<div class="qy-notes-stage h-full pb-1 px-1.5 md:px-2.5">
 				<Notes />
 			</div>
 		{:else}

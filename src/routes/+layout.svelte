@@ -852,7 +852,7 @@ import { refreshChatList, resetChatListState, setChatTitle } from '$lib/stores/c
 		}
 		if (event.type === 'call') {
 			desktopEvent.set({ type: 'call' });
-			await goto('/');
+			await goto('/?chat=1');
 			return;
 		}
 		if (event.type === 'theme:update' && event.data?.theme) {

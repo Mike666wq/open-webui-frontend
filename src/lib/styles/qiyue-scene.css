@@ -1,0 +1,52 @@
+/*
+ * Qiyue workspace outer-shell integration.
+ *
+ * Token values live in the Qiyue Appearance layer (`qiyue/appearance.css`):
+ *   html[data-qy-scene="original|mist|dusk|plain"] -> --qy-scene-bg
+ *   [data-qy-paper="material"|"note"]              -> --qy-paper, --qy-panel,
+ *                                                     --qy-ink, --qy-muted,
+ *                                                     --qy-line, --qy-accent
+ *
+ * This file only applies those tokens to the existing Open WebUI/Mist top-level
+ * containers and document paper roots. Every selector is scoped to
+ * html[data-qy-scene] so the default appearance is unaffected when no Qiyue
+ * scene is active, and page-level styles can still override the low-specificity
+ * paper defaults below.
+ */
+
+html[data-qy-scene]:not([data-owui-appearance='on']) {
+	background: var(--qy-scene-bg) !important;
+	background-attachment: fixed;
+	background-repeat: no-repeat;
+	background-size: cover;
+}
+
+html[data-qy-scene]:not([data-owui-appearance='on']) body {
+	background-color: transparent !important;
+	background-image: none !important;
+}
+
+/* Top-level containers: the workspace/chat shell and the workspace page
+ * scroller all sit directly on the selected scene background. When the
+ * legacy Mist appearance (canvas or wallpaper) is active it owns the outer
+ * background, so these containers stay transparent and let it show through. */
+html[data-qy-scene]:not([data-owui-appearance='on']) .owui-mist-app,
+html[data-qy-scene]:not([data-owui-appearance='on']) .owui-app-shell,
+html[data-qy-scene]:not([data-owui-appearance='on']) .owui-workspace-home,
+html[data-qy-scene]:not([data-owui-appearance='on']) #workspace-layout,
+html[data-qy-scene]:not([data-owui-appearance='on']) #workspace-container {
+	background: var(--qy-scene-bg) !important;
+	background-attachment: fixed;
+	background-repeat: no-repeat;
+	background-size: cover;
+}
+
+/* Document paper surfaces consume the inherited tokens from the Appearance
+ * layer. :where() keeps specificity low so reader pages can add their own
+ * layout styles without fighting the global scene contract. */
+html[data-qy-scene] :where([data-qy-paper='material']),
+html[data-qy-scene] :where([data-qy-paper='note']) {
+	background-color: var(--qy-paper);
+	border-color: var(--qy-line);
+	color: var(--qy-ink);
+}

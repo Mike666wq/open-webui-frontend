@@ -43,33 +43,33 @@
 				onClose();
 			}}
 		>
-			<div class="flex max-h-[70dvh] flex-col">
+			<div data-qy-paper="note" class="qy-note-panel flex max-h-[70dvh] flex-col">
 				<slot />
 			</div>
 		</Drawer>
 	{/if}
 {:else}
-	<ResizableSidePanel
-		bind:open={show}
-		bind:width={panelWidth}
-		{minWidth}
-		{side}
-		{resizerId}
-		{storageKey}
-		subtleDivider={floating}
-		minSiblingWidth={360}
-		{closeOnDragBelowMinWidth}
-		{onClose}
-		className="h-full z-10"
-	>
-		<div class="flex h-full max-h-full min-h-full">
-			<div
-				class="w-full z-40 pointer-events-auto overflow-hidden scrollbar-hidden flex flex-col {floating
-					? ''
-					: 'bg-base-0 dark:bg-base-900'}"
-			>
-				<slot />
+		<ResizableSidePanel
+			bind:open={show}
+			bind:width={panelWidth}
+			{minWidth}
+			{side}
+			{resizerId}
+			{storageKey}
+			subtleDivider={floating}
+			minSiblingWidth={360}
+			{closeOnDragBelowMinWidth}
+			{onClose}
+			className="h-full z-10"
+		>
+			<div data-qy-paper="note" class="qy-note-panel flex h-full max-h-full min-h-full">
+				<div
+					class="w-full z-40 pointer-events-auto overflow-hidden scrollbar-hidden flex flex-col {floating
+						? ''
+						: 'bg-base-0 dark:bg-base-900'}"
+				>
+					<slot />
+				</div>
 			</div>
-		</div>
-	</ResizableSidePanel>
+		</ResizableSidePanel>
 {/if}

@@ -33,7 +33,7 @@ describe('fork: chat load and sidebar recovery', () => {
 		expect(chat).toContain('resolveLoadedChatModels(');
 		const catchStart = chat.indexOf('getChatById failed');
 		const catchBlock = chat.slice(catchStart, catchStart + 900);
-		expect(catchBlock).toContain("await goto('/')");
+		expect(catchBlock).toContain('await goto(CHAT_HOME_HREF)');
 		expect(catchBlock).toContain('loadFailure = error');
 		expect(catchBlock).toContain('toast.error');
 	});

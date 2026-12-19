@@ -87,6 +87,9 @@
 	let detailBackButton: HTMLButtonElement;
 	let initialDeepLinkReady = false;
 	let activeDeepLinkId = '';
+	let uploadPanelOpen = false;
+	let uploadPanelTouched = false;
+	let uploadPanelEl: HTMLElement;
 	$: compactReading = compactLayout && !!selected && !compactListVisible;
 	$: visibleJobs = jobs.filter(
 		(job) =>
@@ -305,6 +308,9 @@
 			if (id) {
 				await selectJob({ id } as RecordingJob);
 				compactListVisible = false;
+				if (selected) uploadPanelOpen = false;
+			} else if (!uploadPanelTouched) {
+				uploadPanelOpen = jobs.length === 0;
 			}
 			initialDeepLinkReady = true;
 		}).finally(() => {
@@ -344,6 +350,7 @@
 		}
 		void execute(async () => {
 			await selectJob({ id } as RecordingJob);
+			if (selected && !uploading) uploadPanelOpen = false;
 			if (compactLayout) {
 				compactListVisible = false;
 				await tick();
@@ -359,6 +366,7 @@
 			await tick();
 			recordingsPageEl?.scrollTo({ top: 0 });
 		}
+		if (!uploading) uploadPanelOpen = false;
 		if (selected?.id === job.id) return;
 		await execute(() => selectJob(job));
 		if (compactLayout) {
@@ -366,6 +374,16 @@
 			detailBackButton?.focus({ preventScroll: true });
 		}
 	};
+
+	async function toggleUploadPanel(force?: boolean) {
+		if (uploading) return;
+		uploadPanelTouched = true;
+		uploadPanelOpen = typeof force === 'boolean' ? force : !uploadPanelOpen;
+		if (uploadPanelOpen) {
+			await tick();
+			recordingsPageEl?.scrollTo({ top: 0 });
+		}
+	}
 
 	const showTaskList = async () => {
 		compactListVisible = true;
@@ -392,6 +410,8 @@
 			selectedFile = null;
 			if (fileInput) fileInput.value = '';
 			jobs = [job, ...jobs.filter((item) => item.id !== job.id)];
+			uploadPanelOpen = false;
+			uploadPanelTouched = true;
 			try {
 				await selectJob(job);
 				if (compactLayout) {
@@ -556,43 +576,55 @@
 <PageTitle title={$i18n.t('Recording to document') + ' / ' + $WEBUI_NAME} />
 <div
 	bind:this={recordingsPageEl}
+	data-qy-paper="material"
 	class="recordings-page w-full min-w-0 h-full overflow-y-auto {$showSidebar
 		? 'md:max-w-[calc(100%-var(--sidebar-width))]'
 		: ''}"
 >
 	<div
-		class="recordings-surface mx-auto min-h-full max-w-6xl px-4 py-6 md:px-8 md:py-8 {compactReading
+		class="recordings-surface mx-auto min-h-full max-w-6xl {compactReading
 			? 'recordings-detail-mode'
 			: 'space-y-6'}"
 	>
 		<header
-			class="recording-header flex items-center justify-between gap-3 {compactReading
-				? 'hidden'
-				: ''}"
+			class="recording-header {compactReading ? 'hidden' : ''}"
+			data-testid="recording-header"
 		>
-			<div>
-				<a class="text-sm underline" href="/notes">← {$i18n.t('Notes')}</a>
-				<h1 class="text-2xl md:text-3xl font-semibold tracking-tight mt-3">
-					{$i18n.t('Recording to document')}
-				</h1>
+			<div class="recording-header__row">
+				<a class="recording-back" href="/notes">← {$i18n.t('Notes')}</a>
+				<button
+					type="button"
+					class="upload-trigger"
+					aria-expanded={uploadPanelOpen}
+					aria-controls="recording-upload-panel"
+					data-testid="toggle-upload-panel"
+					disabled={uploading}
+					on:click={() => toggleUploadPanel()}
+				>
+					<span class="upload-trigger__mark" aria-hidden="true">{uploadPanelOpen ? '×' : '+'}</span>
+					<span>{uploadPanelOpen ? $i18n.t('Hide') : $i18n.t('Upload recording')}</span>
+				</button>
+			</div>
+			<div class="recording-heading">
+				<h1>{$i18n.t('Recording to document')}</h1>
+				<p class="recording-intro">
+					{$i18n.t(
+						'Upload a recording, keep the transcript, then optionally create class notes or meeting minutes.'
+					)}
+				</p>
 			</div>
 		</header>
-		<p class="text-sm text-gray-500 {compactReading ? 'hidden' : ''}">
-			{$i18n.t(
-				'Upload a recording, keep the transcript, then optionally create class notes or meeting minutes.'
-			)}
-		</p>
-		{#if error}<div role="alert" class="rounded-xl bg-red-500/10 p-3 text-sm break-words">
+		{#if error}<div role="alert" class="recordings-alert recordings-alert--error break-words">
 				{error}
 				<button class="ml-3 underline" on:click={() => (error = '')}>{$i18n.t('Dismiss')}</button>
 			</div>{/if}
-		{#if removedTaskNotice}<p role="status" class="rounded-xl bg-amber-500/10 p-3 text-sm">
+		{#if removedTaskNotice}<p role="status" class="recordings-alert recordings-alert--warn">
 				{removedTaskNotice}
 			</p>{/if}
 		{#if pollingError}<div
 				data-testid="recording-poll-warning"
 				role="status"
-				class="rounded-xl bg-amber-500/10 p-3 text-sm break-words"
+				class="recordings-alert recordings-alert--warn break-words"
 			>
 				{$i18n.t(
 					'Task status could not be refreshed. Background transcription may still be running; this page will retry automatically.'
@@ -601,208 +633,180 @@
 			</div>{/if}
 		{#if configuration && !configuration.configured}<div
 				role="status"
-				class="rounded-xl bg-amber-500/10 p-3 text-sm"
+				class="recordings-alert recordings-alert--warn"
 			>
 				{$i18n.t('Configure cloud speech-to-text in Admin Settings → Audio before uploading.')}
 				<p class="mt-1">{configuration.reason}</p>
 			</div>{/if}
-		<section
-			class="upload-panel rounded-2xl border border-gray-200 dark:border-gray-700 p-5 md:p-6 space-y-4"
-			aria-label={$i18n.t('Upload recording')}
-		>
-			<div class="section-heading">
-				<span class="step-number">01</span>
-				<div>
-					<h2 class="font-semibold">{$i18n.t('Upload recording')}</h2>
-					<p class="section-caption">
-						{$i18n.t('Choose an audio file and transcription model to create a document.')}
-					</p>
-				</div>
-			</div>
-			{#if $backendConfig?.features?.enable_provider_model_capabilities}<p
-					id="recording-model-label"
-					class="text-sm"
-				>
-					{$i18n.t('Transcription model')}
-				</p>
-				<ProviderModelSelect
-					purpose="transcription"
-					labelledBy="recording-model-label"
-					bind:value={selectedModelRef}
-					disabled={uploading}
-					on:change={() => (uploadKey = uuidv4())}
-				/>{/if}
-			<label
-				for="recording-file"
-				class="flex min-w-0 cursor-pointer flex-wrap items-center gap-3 rounded-xl border border-dashed border-gray-400 bg-white/70 p-4 focus-within:ring-2 focus-within:ring-blue-500 dark:border-gray-600 dark:bg-gray-900/70"
+		{#if uploadPanelOpen}
+			<section
+				id="recording-upload-panel"
+				bind:this={uploadPanelEl}
+				class="upload-panel"
+				aria-label={$i18n.t('Upload recording')}
+				data-testid="upload-panel"
 			>
-				<span
-					class="flex min-h-11 shrink-0 items-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"
-				>
-					{$i18n.t(selectedFile ? 'Change recording file' : 'Choose recording file')}
-				</span>
-				<span class="min-w-0 flex-1 text-sm">
-					<span class="block break-all"
-						>{selectedFile?.name ?? $i18n.t('No recording selected')}</span
-					>
-					{#if selectedFile}<span class="text-xs text-gray-500"
-							>{(selectedFile.size / 1024 / 1024).toFixed(1)} MB</span
-						>{:else}<span class="text-xs text-gray-500">M4A · MP3 · WAV · WebM · OGG · FLAC</span
-						>{/if}
-				</span>
-				<input
-					id="recording-file"
-					bind:this={fileInput}
-					aria-label={$i18n.t('Choose recording file')}
-					type="file"
-					accept="audio/*,.m4a,.mp3,.wav,.webm,.ogg,.flac,.aac,.amr"
-					disabled={uploading}
-					on:change={(e) => {
-						selectedFile = e.currentTarget.files?.[0] ?? null;
-						uploadKey = uuidv4();
-					}}
-					class="sr-only"
-				/>
-			</label>
-			{#if selectedFile}<button
-					type="button"
-					class="text-xs underline"
-					disabled={uploading}
-					on:click={() => {
-						selectedFile = null;
-						fileInput.value = '';
-						uploadKey = uuidv4();
-					}}>{$i18n.t('Clear selected recording')}</button
-				>{/if}
-			<p class="text-xs text-gray-500">
-				{$i18n.t('Ordinary Mandarin · original audio is retained until you delete it.')}
-				{#if configuration}{configuration.effective_max_size_mb ?? configuration.max_size_mb} MB · {Math.floor(
-						configuration.max_duration_seconds / 60
-					)}
-					{$i18n.t('minutes')} · {$i18n.t('Existing upload limits also apply.')}{/if}
-			</p>
-			<button
-				class="primary"
-				disabled={!selectedFile ||
-					uploading ||
-					busy ||
-					(!configuration?.configured && !selectedModelRef)}
-				on:click={upload}
-				>{uploading
-					? `${progress}% · ${$i18n.t('Uploading')}`
-					: $i18n.t('Start transcription')}</button
-			>
-			{#if uploading}<progress class="w-full" max="100" value={progress}></progress>{/if}
-			<p class="text-xs text-gray-500">
-				{$i18n.t(
-					'After submission, transcription continues when you leave this page. Uploading requires keeping this page open.'
-				)}
-			</p>
-		</section>
-		{#if configuration && $user?.role === 'admin'}
-			<details class="recording-settings text-sm">
-				<summary
-					><span
-						><span class="block font-medium">{$i18n.t('Recording settings')}</span><span
-							class="section-caption"
-							>{$i18n.t(
-								'Upload limits and transcription output format · administrators only'
-							)}</span
-						></span
-					><span class="settings-chevron" aria-hidden="true">⌄</span></summary
-				>
-				<div class="flex flex-wrap items-end gap-3 p-3">
-					<label
-						>{$i18n.t('Maximum size (MB)')}<input
-							class="field w-28"
-							type="number"
-							min="1"
-							max="2048"
-							bind:value={configuration.max_size_mb}
-						/></label
-					>
-					<label
-						>{$i18n.t('Maximum duration (seconds)')}<input
-							class="field w-32"
-							type="number"
-							min="60"
-							max="43200"
-							bind:value={configuration.max_duration_seconds}
-						/></label
-					>
-					<label
-						>{$i18n.t('ASR response format')}<select
-							class="field"
-							bind:value={configuration.response_format}
-							><option value="json">JSON</option><option value="verbose_json">Verbose JSON</option
-							><option value="diarized_json">Diarized JSON</option></select
-						></label
-					>
+				<div class="upload-panel__head">
+					<div class="section-heading">
+						<span class="step-number">01</span>
+						<div>
+							<h2>{$i18n.t('Upload recording')}</h2>
+							<p class="section-caption">
+								{$i18n.t('Choose an audio file and transcription model to create a document.')}
+							</p>
+						</div>
+					</div>
 					<button
-						class="secondary"
-						disabled={busy}
-						on:click={() =>
-							execute(async () => {
-								await recordingRequest(localStorage.token, '/config', 'POST', {
-									max_size_mb: configuration!.max_size_mb,
-									max_duration_seconds: configuration!.max_duration_seconds,
-									response_format: configuration!.response_format
-								});
-								configuration = await recordingRequest(localStorage.token, '/config');
-								toast.success($i18n.t('Saved'));
-							})}>{$i18n.t('Save')}</button
+						type="button"
+						class="upload-panel__close"
+						aria-label={$i18n.t('Close')}
+						disabled={uploading}
+						on:click={() => toggleUploadPanel(false)}>×</button
 					>
-					<p class="w-full text-xs text-gray-500">
-						{$i18n.t(
-							'Keep JSON unless your ASR documents support for another format. A model name alone does not provide timestamps or speakers.'
-						)}
-					</p>
 				</div>
-			</details>
+				{#if $backendConfig?.features?.enable_provider_model_capabilities}<p
+						id="recording-model-label"
+						class="upload-label text-sm"
+					>
+						{$i18n.t('Transcription model')}
+					</p>
+					<ProviderModelSelect
+						purpose="transcription"
+						labelledBy="recording-model-label"
+						bind:value={selectedModelRef}
+						disabled={uploading}
+						on:change={() => (uploadKey = uuidv4())}
+					/>{/if}
+				<label for="recording-file" class="upload-drop">
+					<span class="upload-drop__button">
+						{$i18n.t(selectedFile ? 'Change recording file' : 'Choose recording file')}
+					</span>
+					<span class="upload-drop__file min-w-0 flex-1">
+						<span class="upload-drop__name block break-all"
+							>{selectedFile?.name ?? $i18n.t('No recording selected')}</span
+						>
+						{#if selectedFile}<span class="upload-drop__hint text-xs"
+								>{(selectedFile.size / 1024 / 1024).toFixed(1)} MB</span
+							>{:else}<span class="upload-drop__hint text-xs"
+								>M4A · MP3 · WAV · WebM · OGG · FLAC</span
+							>{/if}
+					</span>
+					<input
+						id="recording-file"
+						bind:this={fileInput}
+						aria-label={$i18n.t('Choose recording file')}
+						type="file"
+						accept="audio/*,.m4a,.mp3,.wav,.webm,.ogg,.flac,.aac,.amr"
+						disabled={uploading}
+						on:change={(e) => {
+							selectedFile = e.currentTarget.files?.[0] ?? null;
+							uploadKey = uuidv4();
+						}}
+						class="sr-only"
+					/>
+				</label>
+				{#if selectedFile}<button
+						type="button"
+						class="upload-clear text-xs underline"
+						disabled={uploading}
+						on:click={() => {
+							selectedFile = null;
+							fileInput.value = '';
+							uploadKey = uuidv4();
+						}}>{$i18n.t('Clear selected recording')}</button
+					>{/if}
+				<p class="upload-note text-xs">
+					{$i18n.t('Ordinary Mandarin · original audio is retained until you delete it.')}
+					{#if configuration}{configuration.effective_max_size_mb ?? configuration.max_size_mb} MB · {Math.floor(
+							configuration.max_duration_seconds / 60
+						)}
+						{$i18n.t('minutes')} · {$i18n.t('Existing upload limits also apply.')}{/if}
+				</p>
+				<button
+					class="primary upload-submit"
+					disabled={!selectedFile ||
+						uploading ||
+						busy ||
+						(!configuration?.configured && !selectedModelRef)}
+					on:click={upload}
+					>{uploading
+						? `${progress}% · ${$i18n.t('Uploading')}`
+						: $i18n.t('Start transcription')}</button
+				>
+				{#if uploading}<progress class="upload-progress w-full" max="100" value={progress}
+					></progress>{/if}
+				<p class="upload-note text-xs">
+					{$i18n.t(
+						'After submission, transcription continues when you leave this page. Uploading requires keeping this page open.'
+					)}
+				</p>
+			</section>
 		{/if}
-		<div class="recording-workspace grid gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]">
+		<div
+			class="recording-workspace grid gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]"
+			data-testid="recording-workspace"
+		>
 			<section
 				aria-label={$i18n.t('Transcription tasks')}
-				class="min-w-0 space-y-2 {compactLayout && selected && !compactListVisible ? 'hidden' : ''}"
+				data-testid="recording-tasks"
+				class="tasks-panel min-w-0 {compactLayout && selected && !compactListVisible
+					? 'hidden'
+					: ''}"
 			>
-				<div class="flex items-center justify-between gap-2">
-					<h2 class="font-semibold">{$i18n.t('Transcription tasks')}</h2>
-					<span class="task-count">{jobs.length}{more ? '+' : ''}</span>
+				<div class="tasks-panel__head">
+					<div class="tasks-panel__title">
+						<h2>{$i18n.t('Transcription tasks')}</h2>
+						<span class="task-count">{jobs.length}{more ? '+' : ''}</span>
+					</div>
+					<label class="tasks-filter">
+						<span class="sr-only">{$i18n.t('Filter recording tasks')}</span>
+						<select
+							class="field"
+							aria-label={$i18n.t('Filter recording tasks')}
+							bind:value={taskFilter}
+							><option value="all">{$i18n.t('All tasks')}</option><option value="audio"
+								>{$i18n.t('Audio available')}</option
+							><option value="removed">{$i18n.t('Audio deleted')}</option></select
+						>
+					</label>
 				</div>
-				<p class="section-caption">
+				<p class="section-caption tasks-panel__caption">
 					{$i18n.t(
 						'Deleting audio keeps its task and documents. Delete the task separately to remove it from this list.'
 					)}
 				</p>
-				<label class="block"
-					><span class="sr-only">{$i18n.t('Filter recording tasks')}</span><select
-						class="field w-full"
-						aria-label={$i18n.t('Filter recording tasks')}
-						bind:value={taskFilter}
-						><option value="all">{$i18n.t('All tasks')}</option><option value="audio"
-							>{$i18n.t('Audio available')}</option
-						><option value="removed">{$i18n.t('Audio deleted')}</option></select
-					></label
-				>
-				{#each visibleJobs as job (job.id)}<button
-						class="task w-full text-left rounded-xl border p-4"
-						aria-pressed={selected?.id === job.id}
-						class:chosen={selected?.id === job.id}
-						disabled={busy}
-						on:click={() => openTask(job)}
-						><span class="block truncate font-medium">{job.title}</span><span
-							class="text-xs text-gray-500"
-							>{$i18n.t(stateNames[job.state] ?? job.state)} · {timeLabel(job.duration)} · {job.completed_chunks}/{job.total_chunks}</span
-						>
-						<span class="audio-badge" class:audio-removed={!job.source_present}
-							>{$i18n.t(job.source_present ? 'Audio available' : 'Audio deleted')}</span
-						>
-					</button>{/each}
-				{#if !visibleJobs.length}<p class="empty-tasks text-sm">
-						{$i18n.t(jobs.length ? 'No tasks match this filter.' : 'No recordings yet.')}
-					</p>{/if}
+				<div class="tasks-list" role="list">
+					{#each visibleJobs as job (job.id)}<button
+							type="button"
+							class="task material-row w-full text-left"
+							data-task-id={job.id}
+							aria-pressed={selected?.id === job.id}
+							class:chosen={selected?.id === job.id}
+							class:audio-removed={!job.source_present}
+							disabled={busy}
+							on:click={() => openTask(job)}
+							><span class="task-status-dot" class:is-active={active(job)} aria-hidden="true"
+							></span><span class="task-copy min-w-0 flex-1">
+								<span class="task-title">{job.title}</span>
+								<span class="task-meta">
+									{$i18n.t(stateNames[job.state] ?? job.state)} · {timeLabel(job.duration)} · {job.completed_chunks}/{job.total_chunks}
+								</span>
+							</span><span class="audio-badge" class:audio-removed={!job.source_present}
+								>{$i18n.t(job.source_present ? 'Audio available' : 'Audio deleted')}</span
+							>
+						</button>{/each}
+				</div>
+				{#if !visibleJobs.length}<div class="empty-tasks">
+						<p>{$i18n.t(jobs.length ? 'No tasks match this filter.' : 'No recordings yet.')}</p>
+						{#if !jobs.length && !uploadPanelOpen}<button
+								type="button"
+								class="primary empty-tasks__action"
+								data-testid="empty-upload-recording"
+								on:click={() => toggleUploadPanel(true)}>{$i18n.t('Upload recording')}</button
+							>{/if}
+					</div>{/if}
 				{#if more && jobs.length}<button
-						class="secondary"
+						class="secondary tasks-panel__more"
 						disabled={busy}
 						on:click={() =>
 							execute(async () => {
@@ -816,25 +820,46 @@
 					>{/if}
 			</section>
 			{#if selected && (!compactLayout || !compactListVisible)}
-				<section class="document-panel min-w-0 space-y-4" aria-label={$i18n.t('Recording details')}>
+				<section class="document-panel min-w-0" aria-label={$i18n.t('Recording details')}>
 					{#if compactLayout}
-						<button
-							bind:this={detailBackButton}
-							type="button"
-							class="secondary back-to-tasks inline-flex items-center gap-1"
-							on:click={showTaskList}>← {$i18n.t('Back to tasks')}</button
-						>
+						<div class="detail-mobile-bar">
+							<button
+								bind:this={detailBackButton}
+								type="button"
+								class="secondary back-to-tasks inline-flex items-center gap-1"
+								on:click={showTaskList}>← {$i18n.t('Back to tasks')}</button
+							>
+							<button
+								type="button"
+								class="upload-trigger upload-trigger--compact"
+								aria-expanded={uploadPanelOpen}
+								aria-controls="recording-upload-panel"
+								data-testid="detail-toggle-upload"
+								disabled={uploading}
+								on:click={() => toggleUploadPanel()}
+							>
+								<span class="upload-trigger__mark" aria-hidden="true"
+									>{uploadPanelOpen ? '×' : '+'}</span
+								>
+								<span>{uploadPanelOpen ? $i18n.t('Hide') : $i18n.t('Upload recording')}</span>
+							</button>
+						</div>
 					{/if}
-					<h2 class="text-lg font-semibold break-words">{selected.title}</h2>
-					<p role="status" class="text-sm">
-						{$i18n.t(stateNames[selected.state] ?? selected.state)} · {$i18n.t(
-							'Completed segments'
-						)}: {selected.completed_chunks}/{selected.total_chunks}
-					</p>
+					<div class="document-heading">
+						<h2 class="break-words">{selected.title}</h2>
+						<p role="status" class="document-status">
+							<span class="status-pill" class:is-active={active(selected)}>
+								{$i18n.t(stateNames[selected.state] ?? selected.state)}
+							</span>
+							<span>
+								{$i18n.t('Completed segments')}: {selected.completed_chunks}/{selected.total_chunks}
+							</span>
+						</p>
+					</div>
 					{#if selectedErrorView}<div
 							role="alert"
 							data-testid="recording-error"
-							class="rounded-xl bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-200 space-y-1"
+							class="recordings-alert recordings-alert--warn space-y-1"
 						>
 							<p class="font-medium">{selectedErrorView.title}</p>
 							<p class="break-words">{selectedErrorView.summary}</p>
@@ -854,7 +879,7 @@
 										class="whitespace-pre-wrap break-words font-mono">{selectedErrorView.raw}</pre>{/if}
 							</details>
 						</div>{/if}
-					<div class="flex flex-wrap gap-2">
+					<div class="document-actions flex flex-wrap gap-2">
 						{#if active(selected)}<button
 								class="secondary"
 								disabled={busy}
@@ -891,7 +916,7 @@
 							>{/if}
 					</div>
 					{#if ['failed', 'interrupted', 'cancelled'].includes(selected.state) && selected.source_present}
-						<details class="rounded border p-2 text-sm">
+						<details class="document-inline-details">
 							<summary>{$i18n.t('Restart with a selected model')}</summary>
 							<ProviderModelSelect
 								purpose="transcription"
@@ -922,11 +947,94 @@
 							>
 						</details>
 					{/if}
+					{#if selected.state === 'completed'}
+						{#if missingNotes.has(documentId || selected.note_id)}
+							<div
+								role="status"
+								class="recordings-alert recordings-alert--warn"
+								data-testid="recording-note-missing"
+							>
+								{$i18n.t(
+									'The linked note was deleted or is unavailable. Transcription is complete and its original snapshot is still available below. Restore the note from Resources & Storage if needed.'
+								)}
+								<button
+									class="underline ml-2"
+									disabled={busy}
+									on:click={() => execute(() => loadDocument(documentId || selected!.note_id))}
+									>{$i18n.t('Check note again')}</button
+								>
+							</div>
+						{:else}<div class="recordings-alert recordings-alert--ok" role="status">
+								{$i18n.t(
+									'Transcription is complete. The transcript was saved automatically as a private note.'
+								)}
+								<a class="ml-2 underline" href={`/notes/${selected.note_id}`}
+									>{$i18n.t('Open transcript note')}</a
+								>
+							</div>{/if}
+						<div class="transcript-card">
+							<div class="transcript-card__head">
+								<h3>1 · {$i18n.t('Edit and save notes')}</h3>
+								<span class="status-pill" class:is-dirty={dirty}
+									>{$i18n.t(dirty ? 'Unsaved changes' : 'Saved to notes')}</span
+								>
+							</div>
+							<div class="transcript-card__body">
+								<label class="block text-sm"
+									>{$i18n.t('Document')}<select
+										class="field w-full"
+										disabled={busy}
+										bind:value={documentId}
+										on:change={() => execute(() => loadDocument(documentId))}
+										>{#each documents as id, index}<option value={id}
+												>{index === 0
+													? $i18n.t('Transcript')
+													: `${$i18n.t('Organized notes')} ${index}`}</option
+											>{/each}</select
+									></label
+								>
+								{#if note}
+									<label class="block text-sm"
+										>{$i18n.t('Document title')}<input
+											class="field w-full"
+											bind:value={documentTitle}
+											disabled={busy}
+											maxlength="255"
+										/></label
+									>
+									{#if actionErrors.save}<p role="alert" class="text-sm text-red-600">
+											{actionErrors.save}
+										</p>{/if}
+									<textarea
+										aria-label={$i18n.t('Document content')}
+										class="field w-full min-h-80 text-sm"
+										bind:value={content}
+										disabled={busy}
+									></textarea>
+									<div class="flex flex-wrap items-center gap-2">
+										<button
+											class="primary"
+											disabled={busy || !dirty}
+											on:click={() => execute(save, 'save')}
+											>{$i18n.t(working === 'save' ? 'Saving document' : 'Save')}</button
+										><a class="secondary" href={`/notes/${note.id}`}>{$i18n.t('Open in notes')}</a
+										>{#each ['txt', 'md'] as ext}<button
+												class="secondary"
+												on:click={() => download(content, note.title, ext)}
+												>{$i18n.t('Export document')} {ext.toUpperCase()}</button
+											>{/each}
+									</div>{/if}
+							</div>
+						</div>
+					{/if}
+
 					{#if selected.source_present}
-						<p class="text-xs">{$i18n.t('Original recording')} · {timeLabel(selected.duration)}</p>
+						<p class="audio-caption">
+							{$i18n.t('Original recording')} · {timeLabel(selected.duration)}
+						</p>
 						{#key `${selected.id}:${audioReload}`}
 							<audio
-								class="w-full"
+								class="audio-player w-full"
 								bind:this={audio}
 								src={`${recordingsUrl}/${selected.id}/audio`}
 								controls
@@ -1088,82 +1196,7 @@
 									>{/each}
 							</div>
 						</details>
-						{#if missingNotes.has(documentId || selected.note_id)}
-							<div
-								role="status"
-								class="rounded-xl border border-amber-400 p-3 text-sm"
-								data-testid="recording-note-missing"
-							>
-								{$i18n.t(
-									'The linked note was deleted or is unavailable. Transcription is complete and its original snapshot is still available below. Restore the note from Resources & Storage if needed.'
-								)}
-								<button
-									class="underline ml-2"
-									disabled={busy}
-									on:click={() => execute(() => loadDocument(documentId || selected!.note_id))}
-									>{$i18n.t('Check note again')}</button
-								>
-							</div>
-						{:else}<div
-								class="rounded-xl border border-green-500/30 bg-green-500/5 p-3 text-sm"
-								role="status"
-							>
-								{$i18n.t(
-									'Transcription is complete. The transcript was saved automatically as a private note.'
-								)}
-								<a class="ml-2 underline" href={`/notes/${selected.note_id}`}
-									>{$i18n.t('Open transcript note')}</a
-								>
-							</div>{/if}
-						<h3 class="font-medium">1 · {$i18n.t('Edit and save notes')}</h3>
-						<label class="block text-sm"
-							>{$i18n.t('Document')}<select
-								class="field w-full"
-								disabled={busy}
-								bind:value={documentId}
-								on:change={() => execute(() => loadDocument(documentId))}
-								>{#each documents as id, index}<option value={id}
-										>{index === 0
-											? $i18n.t('Transcript')
-											: `${$i18n.t('Organized notes')} ${index}`}</option
-									>{/each}</select
-							></label
-						>
-						{#if note}
-							<label class="block text-sm"
-								>{$i18n.t('Document title')}<input
-									class="field w-full"
-									bind:value={documentTitle}
-									disabled={busy}
-									maxlength="255"
-								/></label
-							>
-							<p class="text-xs" role="status">
-								{$i18n.t(dirty ? 'Unsaved changes' : 'Saved to notes')}
-							</p>
-							{#if actionErrors.save}<p role="alert" class="text-sm text-red-600">
-									{actionErrors.save}
-								</p>{/if}
-							<textarea
-								aria-label={$i18n.t('Document content')}
-								class="field w-full min-h-80 text-sm"
-								bind:value={content}
-								disabled={busy}
-							></textarea>
-							<div class="flex flex-wrap items-center gap-2">
-								<button
-									class="primary"
-									disabled={busy || !dirty}
-									on:click={() => execute(save, 'save')}
-									>{$i18n.t(working === 'save' ? 'Saving document' : 'Save')}</button
-								><a class="secondary" href={`/notes/${note.id}`}>{$i18n.t('Open in notes')}</a
-								>{#each ['txt', 'md'] as ext}<button
-										class="secondary"
-										on:click={() => download(content, note.title, ext)}
-										>{$i18n.t('Export document')} {ext.toUpperCase()}</button
-									>{/each}
-							</div>{/if}
-						<div class="border-t dark:border-gray-800 pt-3 space-y-2">
+						<div class="document-section-card space-y-2">
 							<h3 class="font-medium text-sm">2 · {$i18n.t('Create organized notes')}</h3>
 							<p class="text-xs text-gray-500">
 								{$i18n.t(
@@ -1248,7 +1281,7 @@
 										</li>{/each}
 								</ul>
 							</div>{/if}
-						{#if note}<div class="border-t dark:border-gray-800 pt-3 space-y-2">
+						{#if note}<div class="document-section-card space-y-2">
 								<h3 class="font-medium text-sm">
 									3 · {$i18n.t('Add or update knowledge snapshot')}
 								</h3>
@@ -1350,96 +1383,905 @@
 					{$i18n.t('Select a recording to see its progress and documents.')}
 				</p>{/if}
 		</div>
+		{#if configuration && $user?.role === 'admin'}
+			<details class="recording-settings text-sm">
+				<summary
+					><span
+						><span class="block font-medium">{$i18n.t('Recording settings')}</span><span
+							class="section-caption"
+							>{$i18n.t(
+								'Upload limits and transcription output format · administrators only'
+							)}</span
+						></span
+					><span class="settings-chevron" aria-hidden="true">⌄</span></summary
+				>
+				<div class="flex flex-wrap items-end gap-3 p-3">
+					<label
+						>{$i18n.t('Maximum size (MB)')}<input
+							class="field w-28"
+							type="number"
+							min="1"
+							max="2048"
+							bind:value={configuration.max_size_mb}
+						/></label
+					>
+					<label
+						>{$i18n.t('Maximum duration (seconds)')}<input
+							class="field w-32"
+							type="number"
+							min="60"
+							max="43200"
+							bind:value={configuration.max_duration_seconds}
+						/></label
+					>
+					<label
+						>{$i18n.t('ASR response format')}<select
+							class="field"
+							bind:value={configuration.response_format}
+							><option value="json">JSON</option><option value="verbose_json">Verbose JSON</option
+							><option value="diarized_json">Diarized JSON</option></select
+						></label
+					>
+					<button
+						class="secondary"
+						disabled={busy}
+						on:click={() =>
+							execute(async () => {
+								await recordingRequest(localStorage.token, '/config', 'POST', {
+									max_size_mb: configuration!.max_size_mb,
+									max_duration_seconds: configuration!.max_duration_seconds,
+									response_format: configuration!.response_format
+								});
+								configuration = await recordingRequest(localStorage.token, '/config');
+								toast.success($i18n.t('Saved'));
+							})}>{$i18n.t('Save')}</button
+					>
+					<p class="w-full text-xs text-gray-500">
+						{$i18n.t(
+							'Keep JSON unless your ASR documents support for another format. A model name alone does not provide timestamps or speakers.'
+						)}
+					</p>
+				</div>
+			</details>
+		{/if}
 	</div>
 </div>
 
 <style>
-	.recordings-detail-mode {
+	.recordings-page[data-qy-paper='material'] {
+		--rec-paper: var(--qy-paper, #f7f0e2);
+		--rec-ink: var(--qy-ink, #1d2b25);
+		--rec-muted: var(--qy-muted, #657168);
+		--rec-line: var(--qy-line, rgb(32 52 43 / 0.15));
+		--rec-accent: var(--qy-accent, #b75734);
+		--rec-panel: var(--qy-panel, #fffaf0);
+		--rec-panel-soft: color-mix(in srgb, var(--rec-panel) 74%, var(--rec-paper));
+		--rec-accent-soft: color-mix(in srgb, var(--rec-accent) 12%, transparent);
+		--rec-ok: #4f7a62;
+		--rec-warn: #a35e29;
+		--rec-serif: 'Songti SC', 'STSong', 'Noto Serif SC', 'Source Han Serif SC', 'SimSun', serif;
+		color-scheme: light;
+		color: var(--rec-ink);
+		background-color: var(--rec-paper);
+		background-image: linear-gradient(
+			180deg,
+			color-mix(in srgb, var(--rec-paper) 84%, #fffdf7) 0,
+			transparent 17rem
+		);
+		scrollbar-color: color-mix(in srgb, var(--rec-ink) 22%, transparent) transparent;
+	}
+	:global(.dark) .recordings-page[data-qy-paper='material'] {
+		--rec-paper: var(--qy-paper, #0f1b1a);
+		--rec-ink: var(--qy-ink, #eef3e8);
+		--rec-muted: var(--qy-muted, #a4b2a7);
+		--rec-line: var(--qy-line, rgb(220 235 222 / 0.15));
+		--rec-accent: var(--qy-accent, #e59467);
+		--rec-panel: var(--qy-panel, #172725);
+		--rec-ok: #8bb79e;
+		--rec-warn: #e2ad78;
+		color-scheme: dark;
+		background-image: linear-gradient(
+			180deg,
+			color-mix(in srgb, var(--rec-paper) 82%, #223532) 0,
+			transparent 17rem
+		);
+	}
+	.recordings-surface {
+		padding: 0 1rem 2.6rem;
+	}
+	.recordings-page :global(.text-gray-500),
+	.recordings-page :global(.text-gray-600),
+	.recordings-page :global(.text-gray-400) {
+		color: var(--rec-muted) !important;
+	}
+	.recordings-page :global(.text-red-600) {
+		color: var(--rec-accent) !important;
+	}
+	.recording-header {
+		position: sticky;
+		top: 0;
+		z-index: 30;
 		display: flex;
 		flex-direction: column;
-		gap: 1.5rem;
+		gap: 0.6rem;
+		margin: 0 -1rem 0.25rem;
+		padding: 0.8rem 1rem 0.75rem;
+		border-bottom: 1px solid var(--rec-line);
+		background: var(--rec-paper);
+		background: color-mix(in srgb, var(--rec-paper) 92%, transparent);
+		backdrop-filter: blur(16px) saturate(1.08);
+		-webkit-backdrop-filter: blur(16px) saturate(1.08);
 	}
-	.recordings-detail-mode > .recording-workspace {
-		display: contents;
+	.recording-header.hidden {
+		display: none;
 	}
-	.recordings-detail-mode > .document-panel {
-		order: 1;
+	.recording-header__row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
 	}
-	.recordings-detail-mode > .upload-panel {
-		order: 2;
-	}
-	.recordings-detail-mode > .recording-settings {
-		order: 3;
-	}
-	.recording-header a {
-		color: var(--recording-muted);
+	.recording-back {
+		display: inline-flex;
+		align-items: center;
+		min-height: 2rem;
+		color: var(--rec-muted);
+		font-size: 0.78rem;
 		text-decoration: none;
+		transition: color 0.15s;
 	}
-	.recording-header a:hover {
-		text-decoration: underline;
+	.recording-back:hover {
+		color: var(--rec-accent);
 	}
-	.recordings-page {
-		--recording-muted: #526174;
-		--recording-border: #dbe1e8;
-		--recording-card: #fff;
-		--recording-soft: #f4f7fb;
-		color: #172334;
+	.recording-heading {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+		min-width: 0;
 	}
-	:global(.dark) .recordings-page {
-		--recording-muted: #b6c1ce;
-		--recording-border: #384454;
-		--recording-card: #1c2939;
-		--recording-soft: #223145;
-		color: #edf2f7;
+	.recording-heading h1 {
+		margin: 0;
+		color: var(--rec-ink);
+		font-family: var(--rec-serif);
+		font-size: 1.9rem;
+		font-weight: 700;
+		letter-spacing: 0.03em;
+		line-height: 1.25;
+		overflow-wrap: anywhere;
 	}
-	.recordings-page :global(.text-gray-500) {
-		color: var(--recording-muted);
+	.recording-heading h1::after {
+		content: '';
+		display: block;
+		width: 2.4rem;
+		height: 2px;
+		margin-top: 0.4rem;
+		border-radius: 2px;
+		background: var(--rec-accent);
+	}
+	.recording-intro {
+		max-width: 44rem;
+		margin: 0.1rem 0 0;
+		color: var(--rec-muted);
+		font-size: 0.8rem;
+		line-height: 1.65;
+	}
+	.upload-trigger {
+		display: inline-flex;
+		flex: 0 0 auto;
+		align-items: center;
+		justify-content: center;
+		gap: 0.4rem;
+		min-height: 2.2rem;
+		padding: 0.35rem 0.75rem 0.35rem 0.45rem;
+		border: 1px solid color-mix(in srgb, var(--rec-accent) 42%, var(--rec-line));
+		border-radius: 999px;
+		background: var(--rec-panel);
+		color: var(--rec-ink);
+		font-size: 0.78rem;
+		font-weight: 600;
+		line-height: 1.2;
+		box-shadow: 0 1px 0 color-mix(in srgb, var(--rec-ink) 7%, transparent);
+		transition:
+			background 0.16s,
+			border-color 0.16s,
+			transform 0.16s;
+	}
+	.upload-trigger:hover:not(:disabled) {
+		border-color: var(--rec-accent);
+		background: var(--rec-accent-soft);
+	}
+	.upload-trigger:active:not(:disabled) {
+		transform: translateY(1px);
+	}
+	.upload-trigger__mark {
+		display: grid;
+		place-items: center;
+		width: 1.15rem;
+		height: 1.15rem;
+		border-radius: 50%;
+		background: var(--rec-accent);
+		color: var(--rec-paper);
+		font-size: 0.82rem;
+		font-weight: 700;
+		line-height: 1;
+	}
+	.recordings-alert {
+		margin: 0 0 0.85rem;
+		padding: 0.75rem 0.9rem;
+		border: 1px solid var(--rec-line);
+		border-radius: 0.85rem;
+		font-size: 0.78rem;
+		line-height: 1.65;
+	}
+	.recordings-alert--error {
+		border-color: color-mix(in srgb, var(--rec-accent) 34%, transparent);
+		background: var(--rec-accent-soft);
+		color: var(--rec-accent);
+	}
+	.recordings-alert--warn {
+		border-color: color-mix(in srgb, var(--rec-warn) 34%, transparent);
+		background: color-mix(in srgb, var(--rec-warn) 10%, transparent);
+		color: var(--rec-warn);
+	}
+	.recordings-alert--ok {
+		border-color: color-mix(in srgb, var(--rec-ok) 34%, transparent);
+		background: color-mix(in srgb, var(--rec-ok) 10%, transparent);
+		color: var(--rec-ok);
+	}
+	.recordings-alert details {
+		margin-top: 0.35rem;
+		border: 0;
+		background: transparent;
+		padding: 0;
+	}
+	.recordings-alert details > summary {
+		display: inline-flex;
+		min-height: 0;
+		padding: 0.2rem 0;
+		color: inherit;
+		font-size: 0.72rem;
+		font-weight: 600;
+	}
+	.recordings-alert details > summary::after {
+		display: none;
+	}
+	.upload-panel {
+		display: flex;
+		flex-direction: column;
+		gap: 0.9rem;
+		margin: 1rem 0 1.25rem;
+		padding: 1rem;
+		border: 1px solid var(--rec-line);
+		border-radius: 1.15rem;
+		background: var(--rec-panel);
+		box-shadow: 0 16px 36px -30px color-mix(in srgb, var(--rec-ink) 52%, transparent);
+	}
+	.upload-panel__head {
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 0.75rem;
 	}
 	.section-heading {
 		display: flex;
 		align-items: center;
-		gap: 0.85rem;
+		gap: 0.75rem;
+		min-width: 0;
 	}
-	.step-number {
-		display: grid;
-		place-items: center;
-		flex-shrink: 0;
-		width: 2.5rem;
-		height: 2.5rem;
-		border-radius: 0.85rem;
-		background: #2563eb;
-		color: white;
-		font-size: 0.8rem;
-		font-weight: 600;
+	.section-heading h2 {
+		margin: 0;
+		color: var(--rec-ink);
+		font-family: var(--rec-serif);
+		font-size: 1.08rem;
+		font-weight: 700;
+		line-height: 1.35;
 	}
 	.section-caption {
 		display: block;
-		margin-top: 0.25rem;
-		color: var(--recording-muted);
+		margin: 0.2rem 0 0;
+		color: var(--rec-muted);
+		font-size: 0.75rem;
+		line-height: 1.6;
+	}
+	.step-number {
+		display: grid;
+		flex: 0 0 auto;
+		place-items: center;
+		width: 2rem;
+		height: 2rem;
+		border: 1px solid color-mix(in srgb, var(--rec-accent) 34%, transparent);
+		border-radius: 50%;
+		background: var(--rec-accent-soft);
+		color: var(--rec-accent);
+		font-size: 0.68rem;
+		font-weight: 700;
+		letter-spacing: 0.04em;
+	}
+	.upload-panel__close {
+		display: grid;
+		flex: 0 0 auto;
+		place-items: center;
+		width: 2rem;
+		height: 2rem;
+		border: 1px solid var(--rec-line);
+		border-radius: 50%;
+		background: var(--rec-panel-soft);
+		color: var(--rec-muted);
+		font-size: 1rem;
+		line-height: 1;
+		transition:
+			color 0.15s,
+			border-color 0.15s,
+			background 0.15s;
+	}
+	.upload-panel__close:hover:not(:disabled) {
+		border-color: var(--rec-accent);
+		background: var(--rec-accent-soft);
+		color: var(--rec-accent);
+	}
+	.upload-label {
+		margin: 0;
+		color: var(--rec-ink);
+		font-size: 0.78rem;
+		font-weight: 600;
+	}
+	.upload-drop {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.75rem;
+		min-width: 0;
+		min-height: 3.8rem;
+		padding: 0.85rem;
+		border: 1px dashed color-mix(in srgb, var(--rec-accent) 42%, var(--rec-line));
+		border-radius: 0.95rem;
+		background: var(--rec-panel-soft);
+		cursor: pointer;
+		transition:
+			border-color 0.16s,
+			background 0.16s;
+	}
+	.upload-drop:hover {
+		border-color: var(--rec-accent);
+		background: color-mix(in srgb, var(--rec-accent-soft) 55%, var(--rec-panel-soft));
+	}
+	.upload-drop:focus-within {
+		outline: 2px solid var(--rec-accent);
+		outline-offset: 2px;
+	}
+	.upload-drop__button {
+		display: inline-flex;
+		flex: 0 0 auto;
+		align-items: center;
+		justify-content: center;
+		min-height: 2.35rem;
+		padding: 0.45rem 0.8rem;
+		border-radius: 0.7rem;
+		background: var(--rec-accent);
+		color: var(--rec-paper);
+		font-size: 0.78rem;
+		font-weight: 600;
+		line-height: 1.25;
+	}
+	.upload-drop__file {
+		display: flex;
+		flex-direction: column;
+		gap: 0.15rem;
+		min-width: 0;
+		color: var(--rec-ink);
+		font-size: 0.8rem;
+	}
+	.upload-drop__name {
+		font-weight: 600;
+		overflow-wrap: anywhere;
+	}
+	.upload-drop__hint {
+		color: var(--rec-muted);
+		font-size: 0.7rem;
+	}
+	.upload-clear {
+		align-self: flex-start;
+		color: var(--rec-muted);
+		font-size: 0.72rem;
+		text-decoration: underline;
+		text-underline-offset: 2px;
+	}
+	.upload-clear:hover:not(:disabled) {
+		color: var(--rec-accent);
+	}
+	.upload-note {
+		margin: 0;
+		color: var(--rec-muted);
+		font-size: 0.72rem;
+		line-height: 1.65;
+	}
+	.upload-submit {
+		align-self: flex-start;
+		min-width: 9rem;
+	}
+	.upload-progress {
+		height: 0.4rem;
+		border: 0;
+		border-radius: 999px;
+		overflow: hidden;
+		accent-color: var(--rec-accent);
+	}
+	.recording-workspace {
+		display: grid;
+		align-items: start;
+		gap: 1.25rem;
+		margin-top: 1.25rem;
+		min-width: 0;
+	}
+	.tasks-panel {
+		display: flex;
+		flex-direction: column;
+		gap: 0.65rem;
+		min-width: 0;
+		padding: 0.95rem;
+		border: 1px solid var(--rec-line);
+		border-radius: 1.15rem;
+		background: var(--rec-panel);
+		box-shadow: 0 16px 36px -32px color-mix(in srgb, var(--rec-ink) 45%, transparent);
+	}
+	.tasks-panel.hidden {
+		display: none;
+	}
+	.tasks-panel__head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+	}
+	.tasks-panel__title {
+		display: flex;
+		align-items: center;
+		gap: 0.45rem;
+		min-width: 0;
+	}
+	.tasks-panel__title h2 {
+		margin: 0;
+		color: var(--rec-ink);
+		font-family: var(--rec-serif);
+		font-size: 1.02rem;
+		font-weight: 700;
+		line-height: 1.35;
+	}
+	.task-count {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-width: 1.45rem;
+		padding: 0.08rem 0.42rem;
+		border: 1px solid var(--rec-line);
+		border-radius: 999px;
+		background: var(--rec-panel-soft);
+		color: var(--rec-muted);
+		font-size: 0.68rem;
+		font-variant-numeric: tabular-nums;
+	}
+	.tasks-filter {
+		flex: 0 1 auto;
+		min-width: 0;
+	}
+	.tasks-filter .field {
+		width: auto;
+		max-width: 10.5rem;
+		min-height: 2rem;
+		margin-top: 0;
+		padding: 0.3rem 0.55rem;
+		font-size: 0.72rem;
+	}
+	.tasks-panel__caption {
+		margin: 0;
+		font-size: 0.7rem;
+		line-height: 1.55;
+	}
+	.tasks-list {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+	}
+	.task {
+		position: relative;
+		display: flex;
+		align-items: center;
+		gap: 0.65rem;
+		width: 100%;
+		min-width: 0;
+		min-height: 3.3rem;
+		padding: 0.65rem 0.2rem 0.65rem 0.45rem;
+		border: 0;
+		border-bottom: 1px solid var(--rec-line);
+		border-radius: 0;
+		background: transparent;
+		color: var(--rec-ink);
+		font: inherit;
+		line-height: 1.5;
+		text-align: left;
+		transition:
+			background 0.16s,
+			padding-left 0.16s,
+			border-color 0.16s;
+	}
+	.tasks-list .task:last-child {
+		border-bottom: 0;
+	}
+	.task::before {
+		content: '';
+		position: absolute;
+		top: 0.55rem;
+		bottom: 0.55rem;
+		left: 0;
+		width: 3px;
+		border-radius: 3px;
+		background: var(--rec-accent);
+		transform: scaleY(0);
+		transition: transform 0.16s;
+	}
+	.task:hover:not(:disabled) {
+		padding-left: 0.65rem;
+		background: color-mix(in srgb, var(--rec-accent) 5%, transparent);
+	}
+	.task:hover::before,
+	.task.chosen::before {
+		transform: scaleY(1);
+	}
+	.task.chosen {
+		padding-left: 0.65rem;
+		border-radius: 0.75rem;
+		border-bottom-color: transparent;
+		background: var(--rec-accent-soft);
+	}
+	.task.chosen + .task {
+		border-top-left-radius: 0;
+	}
+	.task-status-dot {
+		flex: 0 0 auto;
+		width: 0.5rem;
+		height: 0.5rem;
+		border: 1.5px solid var(--rec-muted);
+		border-radius: 50%;
+		opacity: 0.75;
+	}
+	.task-status-dot.is-active {
+		border-color: var(--rec-accent);
+		background: var(--rec-accent);
+		opacity: 1;
+	}
+	.task-copy {
+		display: flex;
+		flex-direction: column;
+		gap: 0.12rem;
+		min-width: 0;
+	}
+	.task-title {
+		display: block;
+		overflow: hidden;
+		color: var(--rec-ink);
+		font-size: 0.84rem;
+		font-weight: 600;
+		line-height: 1.4;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.task-meta {
+		display: block;
+		overflow: hidden;
+		color: var(--rec-muted);
+		font-size: 0.68rem;
+		font-variant-numeric: tabular-nums;
+		line-height: 1.45;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.audio-badge {
+		display: inline-flex;
+		flex: 0 0 auto;
+		align-items: center;
+		padding: 0.12rem 0.42rem;
+		border: 1px solid var(--rec-line);
+		border-radius: 999px;
+		background: var(--rec-panel-soft);
+		color: var(--rec-muted);
+		font-size: 0.62rem;
+		line-height: 1.45;
+		white-space: nowrap;
+	}
+	.audio-badge.audio-removed {
+		border-style: dashed;
+		background: transparent;
+		opacity: 0.85;
+	}
+	.empty-tasks {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 0.65rem;
+		margin-top: 0.15rem;
+		padding: 1rem;
+		border: 1px dashed var(--rec-line);
+		border-radius: 0.9rem;
+		background: var(--rec-panel-soft);
+		color: var(--rec-muted);
 		font-size: 0.78rem;
 		line-height: 1.6;
 	}
-	.upload-panel,
-	.document-panel {
-		background: var(--recording-card);
-		border: 1px solid var(--recording-border);
-		box-shadow: 0 3px 16px rgb(0 0 0 / 0.025);
+	.empty-tasks p {
+		margin: 0;
+	}
+	.tasks-panel__more {
+		width: 100%;
+		margin-top: 0.35rem;
 	}
 	.document-panel {
-		padding: 1.5rem;
-		border-radius: 1rem;
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+		min-width: 0;
+		padding: 1rem;
+		border: 1px solid var(--rec-line);
+		border-radius: 1.2rem;
+		background: var(--rec-panel);
+		box-shadow: 0 20px 46px -36px color-mix(in srgb, var(--rec-ink) 50%, transparent);
+	}
+	.detail-mobile-bar {
+		position: sticky;
+		top: 0;
+		z-index: 15;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		margin: -1rem -1rem 0.15rem;
+		padding: 0.65rem 0.85rem;
+		border-bottom: 1px solid var(--rec-line);
+		border-radius: 1.15rem 1.15rem 0 0;
+		background: var(--rec-paper);
+		background: color-mix(in srgb, var(--rec-paper) 90%, transparent);
+		backdrop-filter: blur(14px);
+		-webkit-backdrop-filter: blur(14px);
+	}
+	.back-to-tasks {
+		min-height: 2.2rem;
+		padding: 0.35rem 0.65rem;
+		font-size: 0.75rem;
+	}
+	.document-heading {
+		display: flex;
+		flex-direction: column;
+		gap: 0.4rem;
+		min-width: 0;
+	}
+	.document-heading h2 {
+		margin: 0;
+		color: var(--rec-ink);
+		font-family: var(--rec-serif);
+		font-size: 1.32rem;
+		font-weight: 700;
+		letter-spacing: 0.015em;
+		line-height: 1.38;
+		overflow-wrap: anywhere;
+	}
+	.document-status {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.4rem 0.7rem;
+		margin: 0;
+		color: var(--rec-muted);
+		font-size: 0.74rem;
+		line-height: 1.55;
+	}
+	.status-pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3rem;
+		padding: 0.12rem 0.52rem;
+		border: 1px solid var(--rec-line);
+		border-radius: 999px;
+		background: var(--rec-panel-soft);
+		color: var(--rec-muted);
+		font-size: 0.66rem;
+		letter-spacing: 0.02em;
+		line-height: 1.5;
+		white-space: nowrap;
+	}
+	.status-pill::before {
+		content: '';
+		width: 5px;
+		height: 5px;
+		border-radius: 50%;
+		background: currentColor;
+		opacity: 0.8;
+	}
+	.status-pill.is-active {
+		border-color: color-mix(in srgb, var(--rec-accent) 44%, transparent);
+		background: var(--rec-accent-soft);
+		color: var(--rec-accent);
+	}
+	.status-pill.is-dirty {
+		border-color: color-mix(in srgb, var(--rec-warn) 44%, transparent);
+		background: color-mix(in srgb, var(--rec-warn) 10%, transparent);
+		color: var(--rec-warn);
+	}
+	.document-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+	}
+	.transcript-card {
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
+		padding: 0.95rem;
+		border: 1px solid color-mix(in srgb, var(--rec-accent) 26%, var(--rec-line));
+		border-left: 3px solid var(--rec-accent);
+		border-radius: 0.95rem;
+		background: color-mix(in srgb, var(--rec-panel) 76%, var(--rec-paper));
+	}
+	.transcript-card__head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+	}
+	.transcript-card__head h3 {
+		margin: 0;
+		color: var(--rec-ink);
+		font-family: var(--rec-serif);
+		font-size: 1rem;
+		font-weight: 700;
+		line-height: 1.4;
+	}
+	.transcript-card__body {
+		display: flex;
+		flex-direction: column;
+		gap: 0.62rem;
+		min-width: 0;
+		color: var(--rec-ink);
+	}
+	.transcript-card__body label {
+		display: flex;
+		flex-direction: column;
+		gap: 0.28rem;
+		margin: 0;
+		color: var(--rec-muted);
+		font-size: 0.72rem;
+		line-height: 1.45;
+	}
+	.transcript-card__body .field {
+		width: 100%;
+		margin-top: 0;
+		padding: 0.55rem 0.7rem;
+		border: 1px solid var(--rec-line);
+		border-radius: 0.72rem;
+		background: var(--rec-paper);
+		color: var(--rec-ink);
+		font-size: 0.8rem;
+		line-height: 1.6;
+	}
+	.transcript-card__body textarea.field {
+		min-height: 21rem;
+		padding: 0.9rem 1rem;
+		font-family: var(--rec-serif);
+		font-size: 0.95rem;
+		line-height: 1.88;
+		resize: vertical;
+	}
+	.transcript-card__body > .flex {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem;
+	}
+	.audio-caption {
+		margin: 0.25rem 0 0;
+		color: var(--rec-muted);
+		font-size: 0.72rem;
+		font-weight: 600;
+		letter-spacing: 0.02em;
+		line-height: 1.5;
+	}
+	.audio-player {
+		display: block;
+		width: 100%;
+		accent-color: var(--rec-accent);
+		border-radius: 0.75rem;
+	}
+	.audio-deletion-notice {
+		margin: 0;
+		padding: 0.75rem 0.9rem;
+		border: 1px dashed var(--rec-line);
+		border-radius: 0.85rem;
+		background: var(--rec-panel-soft);
+		color: var(--rec-muted);
+		font-size: 0.76rem;
+		line-height: 1.65;
+	}
+	.document-panel details {
+		border: 1px solid var(--rec-line);
+		border-radius: 0.85rem;
+		background: color-mix(in srgb, var(--rec-panel) 68%, transparent);
+		padding: 0 0.85rem;
+	}
+	.document-panel details > summary {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		padding: 0.68rem 0;
+		color: var(--rec-ink);
+		font-size: 0.78rem;
+		font-weight: 600;
+		cursor: pointer;
+		list-style: none;
+	}
+	.document-panel details > summary::-webkit-details-marker {
+		display: none;
+	}
+	.document-panel details > summary::after {
+		content: '⌄';
+		color: var(--rec-muted);
+		font-size: 0.9rem;
+		line-height: 1;
+		transition: transform 0.15s;
+	}
+	.document-panel details[open] > summary::after {
+		transform: rotate(180deg);
+	}
+	.document-panel details[open] > summary {
+		border-bottom: 1px solid var(--rec-line);
+	}
+	.document-panel details > :not(summary) {
+		margin-top: 0.7rem;
+		margin-bottom: 0.7rem;
+	}
+	.document-section-card {
+		padding: 0.95rem;
+		border: 1px solid var(--rec-line);
+		border-radius: 0.95rem;
+		background: color-mix(in srgb, var(--rec-panel) 68%, var(--rec-paper));
+	}
+	.document-section-card h3 {
+		margin: 0;
+		color: var(--rec-ink);
+		font-family: var(--rec-serif);
+		font-size: 0.96rem;
+		font-weight: 700;
+		line-height: 1.4;
+	}
+	.document-section-card p {
+		color: var(--rec-muted);
+		font-size: 0.74rem;
+		line-height: 1.65;
+	}
+	.recording-workspace > p {
+		margin: 0;
+		padding: 1.5rem 1rem;
+		border: 1px dashed var(--rec-line);
+		border-radius: 1.1rem;
+		background: color-mix(in srgb, var(--rec-panel) 55%, transparent);
+		color: var(--rec-muted);
+		font-size: 0.8rem;
+		line-height: 1.65;
+		text-align: center;
 	}
 	.recording-settings {
-		border: 1px solid var(--recording-border);
+		margin-top: 1.25rem;
+		border: 1px solid var(--rec-line);
 		border-radius: 1rem;
-		background: var(--recording-card);
+		background: var(--rec-panel);
 	}
 	.recording-settings > summary {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 1rem;
-		padding: 1rem 1.25rem;
+		gap: 0.75rem;
+		padding: 0.85rem 1rem;
+		color: var(--rec-ink);
 		cursor: pointer;
 		list-style: none;
 	}
@@ -1447,122 +2289,197 @@
 		display: none;
 	}
 	.recording-settings[open] > summary {
-		border-bottom: 1px solid var(--recording-border);
+		border-bottom: 1px solid var(--rec-line);
+	}
+	.recording-settings > div {
+		padding: 1rem;
+	}
+	.recording-settings label {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+		color: var(--rec-muted);
+		font-size: 0.72rem;
 	}
 	.settings-chevron {
-		font-size: 1.4rem;
+		font-size: 1.2rem;
+		line-height: 1;
 		transition: transform 0.15s;
 	}
 	.recording-settings[open] .settings-chevron {
 		transform: rotate(180deg);
 	}
-	.recording-settings > div {
-		padding: 1.25rem;
+	.recordings-detail-mode {
+		display: block;
 	}
-	.task-count {
-		padding: 0.15rem 0.55rem;
-		border-radius: 0.5rem;
-		background: var(--recording-soft);
-		color: var(--recording-muted);
-		font-size: 0.75rem;
+	.recordings-detail-mode .recording-workspace {
+		margin-top: 0.85rem;
 	}
-	.audio-badge {
-		display: table;
-		margin-top: 0.6rem;
-		padding: 0.15rem 0.5rem;
-		border-radius: 0.4rem;
-		font-size: 0.7rem;
-		color: var(--recording-muted);
-		background: var(--recording-soft);
+	.field {
+		display: block;
+		min-height: 2.35rem;
+		margin-top: 0.25rem;
+		padding: 0.5rem 0.7rem;
+		border: 1px solid var(--rec-line);
+		border-radius: 0.7rem;
+		background: var(--rec-panel);
+		color: var(--rec-ink);
+		font-size: 0.82rem;
+		line-height: 1.5;
 	}
-	.audio-removed {
-		border: 1px dashed var(--recording-border);
+	.field :global(option) {
+		background: var(--rec-panel);
+		color: var(--rec-ink);
 	}
-	.audio-deletion-notice {
-		padding: 0.8rem 1rem;
-		border-radius: 0.75rem;
-		background: var(--recording-soft);
-		color: var(--recording-muted);
+	.primary,
+	.secondary {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.35rem;
+		min-height: 2.35rem;
+		padding: 0.45rem 0.85rem;
+		border: 1px solid transparent;
+		border-radius: 0.7rem;
+		font-size: 0.8rem;
+		font-weight: 600;
+		line-height: 1.35;
+		text-decoration: none;
+		transition:
+			background 0.15s,
+			border-color 0.15s,
+			color 0.15s,
+			transform 0.15s;
 	}
-	.empty-tasks {
-		padding: 1.25rem;
-		border: 1px dashed var(--recording-border);
-		border-radius: 0.75rem;
-		color: var(--recording-muted);
+	.primary {
+		background: var(--rec-accent);
+		color: var(--rec-paper);
 	}
-	@media (max-width: 640px) {
-		.document-panel {
-			padding: 1rem;
-		}
+	.primary:hover:not(:disabled) {
+		background: color-mix(in srgb, var(--rec-accent) 86%, var(--rec-ink));
 	}
-
-	.recordings-surface {
-		background-color: rgb(var(--mist-surface-rgb, 255 255 255) / 0.96);
+	.secondary {
+		border-color: var(--rec-line);
+		background: var(--rec-panel);
+		color: var(--rec-ink);
+	}
+	.secondary:hover:not(:disabled) {
+		border-color: color-mix(in srgb, var(--rec-accent) 45%, var(--rec-line));
+		background: var(--rec-accent-soft);
+		color: var(--rec-accent);
+	}
+	.document-section-card .secondary:hover {
+		color: var(--rec-accent);
+	}
+	.primary:active:not(:disabled),
+	.secondary:active:not(:disabled) {
+		transform: translateY(1px);
+	}
+	button:disabled {
+		cursor: not-allowed;
+		opacity: 0.48;
 	}
 	.recordings-page :global(button:focus-visible),
+	.recordings-page :global(a:focus-visible),
 	.recordings-page :global(summary:focus-visible),
 	.recordings-page :global(select:focus-visible),
 	.recordings-page :global(textarea:focus-visible),
 	.recordings-page :global(input:focus-visible) {
-		outline: 2px solid #3b82f6;
-		outline-offset: 3px;
+		outline: 2px solid var(--rec-accent);
+		outline-offset: 2px;
 	}
-	.document-panel :global(h3) {
-		padding-top: 0.35rem;
+	.recordings-page :global(input[type='checkbox']) {
+		accent-color: var(--rec-accent);
 	}
-	.field :global(option) {
-		background: var(--recording-card);
-		color: inherit;
+	.recordings-page :global(input),
+	.recordings-page :global(select),
+	.recordings-page :global(textarea) {
+		color-scheme: inherit;
 	}
-	.field {
-		display: block;
-		margin-top: 0.25rem;
-		padding: 0.55rem 0.7rem;
-		border: 1px solid rgb(128 128 128 / 0.3);
-		border-radius: 0.7rem;
-		background: transparent;
-		color: inherit;
-	}
-	.primary,
-	.secondary {
-		min-height: 2.5rem;
-		padding: 0.55rem 0.9rem;
-		border-radius: 0.7rem;
-		font-size: 0.9rem;
-		line-height: 1.5;
-	}
-	.primary {
-		background: #2563eb;
-		color: white;
-	}
-	.secondary {
-		border: 1px solid rgb(128 128 128 / 0.35);
-	}
-	button:disabled {
-		opacity: 0.45;
-		cursor: not-allowed;
-	}
-	.task {
-		border-color: var(--recording-border);
-		background: var(--recording-card);
-		line-height: 1.55;
-		transition:
-			border-color 0.15s,
-			background 0.15s;
-	}
-	.task > span {
-		line-height: 1.6;
-	}
-	@media (max-width: 640px) {
-		.back-to-tasks {
-			min-height: 2.75rem;
+	@media (max-width: 639px) {
+		.recordings-surface {
+			padding: 0 0.85rem 2.2rem;
+		}
+		.recording-header {
+			margin: 0 -0.85rem 0.2rem;
+			padding: 0.7rem 0.85rem 0.65rem;
+		}
+		.recording-heading h1 {
+			font-size: 1.55rem;
+		}
+		.recording-intro {
+			font-size: 0.74rem;
+		}
+		.upload-trigger {
+			padding-right: 0.55rem;
+			font-size: 0.72rem;
+		}
+		.upload-panel,
+		.document-panel {
+			padding: 0.85rem;
+			border-radius: 1rem;
+		}
+		.upload-submit,
+		.empty-tasks__action {
+			width: 100%;
+		}
+		.detail-mobile-bar {
+			margin: -0.85rem -0.85rem 0.1rem;
+			padding: 0.6rem 0.75rem;
+			border-radius: 0.95rem 0.95rem 0 0;
+		}
+		.document-heading h2 {
+			font-size: 1.18rem;
+		}
+		.transcript-card {
+			padding: 0.8rem;
+		}
+		.transcript-card__body textarea.field {
+			min-height: 18rem;
+			padding: 0.8rem;
+		}
+		.task {
+			padding: 0.62rem 0.1rem 0.62rem 0.4rem;
+		}
+		.audio-badge {
+			font-size: 0.58rem;
+			padding: 0.1rem 0.35rem;
+		}
+		.tasks-panel,
+		.document-section-card {
+			padding: 0.85rem;
 		}
 	}
-	.task:hover {
-		border-color: #729be1;
+	@media (min-width: 768px) {
+		.recordings-surface {
+			padding: 0 2rem 3rem;
+		}
+		.recording-header {
+			margin: 0 -2rem 0.25rem;
+			padding: 0.95rem 2rem 0.85rem;
+		}
+		.upload-panel {
+			padding: 1.15rem 1.25rem;
+		}
+		.document-panel {
+			padding: 1.35rem 1.45rem;
+		}
 	}
-	.chosen {
-		border-color: #3b82f6;
-		background: rgb(59 130 246 / 0.08);
+	@media (min-width: 1024px) {
+		.recording-workspace {
+			grid-template-columns: minmax(15.5rem, 17.5rem) minmax(0, 1fr);
+			gap: 1.75rem;
+			margin-top: 1.5rem;
+		}
+		.tasks-panel {
+			position: sticky;
+			top: 6.6rem;
+			max-height: calc(100dvh - 8rem);
+			overflow-y: auto;
+			scrollbar-width: thin;
+		}
+		.document-heading h2 {
+			font-size: 1.45rem;
+		}
 	}
 </style>

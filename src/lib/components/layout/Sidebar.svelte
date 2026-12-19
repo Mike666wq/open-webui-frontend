@@ -55,6 +55,8 @@
 	import { writable } from 'svelte/store';
 
 	const i18n: any = getContext('i18n');
+	$: copy = createBilingual($i18n.language);
+	$: homeActive = isWorkspaceHomeUrl($page.url);
 	const appLayout = getContext<AppLayoutContext | undefined>('appLayout');
 	// Preserve the former app sidebar label for i18n extraction.
 	// t('App navigation')
@@ -113,7 +115,11 @@ import Tooltip from '../common/Tooltip.svelte';
 	import SearchIcon from './Sidebar/icons/Search.svelte';
 	import SearchModal from './SearchModal.svelte';
 	import Sidebar from '../icons/Sidebar.svelte';
+	import HomeIcon from '../icons/Home.svelte';
 	import WorkspaceIcon from './Sidebar/icons/Workspace.svelte';
+	import { createBilingual } from '$lib/utils/bilingual';
+	import { CHAT_HOME_HREF, isWorkspaceHomeUrl } from '$lib/utils/workspace-home';
+	import Appearance from '$lib/components/qiyue/Appearance.svelte';
 	import HotkeyHint from '../common/HotkeyHint.svelte';
 	import Dropdown from '../common/Dropdown.svelte';
 	import DropdownMenu from '../common/DropdownMenu.svelte';
@@ -1005,7 +1011,12 @@ import Tooltip from '../common/Tooltip.svelte';
 		if (!link || link.target === '_blank' || link.hasAttribute('download')) return;
 		if (link.closest('#sidebar-chat-item')?.querySelector('[role="checkbox"]')) return;
 		if (link.pathname.startsWith('/c/') && link.pathname !== `/c/${$chatId}`) return;
-		if (link.pathname === '/' && !link.search) return;
+		const linkUrl = new URL(link.href);
+		if (
+			linkUrl.pathname === '/' &&
+			(!linkUrl.search || linkUrl.searchParams.get('chat') === '1')
+		)
+			return;
 		if (openSidebarPage(link.href, link.getAttribute('aria-label') || link.textContent?.trim())) {
 			event.preventDefault();
 			event.stopImmediatePropagation();
@@ -1025,7 +1036,7 @@ import Tooltip from '../common/Tooltip.svelte';
 			url.origin !== location.origin ||
 			!pageTabKey(url) ||
 			url.pathname.startsWith('/c/') ||
-			(url.pathname === '/' && !url.search)
+			(url.pathname === '/' && (!url.search || url.searchParams.get('chat') === '1'))
 		)
 			return;
 		const item = {
@@ -1046,8 +1057,9 @@ import Tooltip from '../common/Tooltip.svelte';
 		selectedFolder.set(null);
 		closeMobileSidebar();
 
-		if (appLayout?.initNewChat) await appLayout.initNewChat({ preserveTabs: true });
-		else await goto('/');
+		if (!isWorkspaceHomeUrl($page.url) && appLayout?.initNewChat)
+			await appLayout.initNewChat({ preserveTabs: true });
+		else await goto(CHAT_HOME_HREF);
 	};
 
 	const itemClickHandler = async () => {
@@ -1192,10 +1204,37 @@ import Tooltip from '../common/Tooltip.svelte';
 					</div>
 
 					<div class="">
+						<Tooltip content={copy('工作台', 'Home')} placement="right">
+							<a
+								class="cursor-pointer flex size-8 items-center justify-center transition group {homeActive
+									? 'text-base-900 dark:text-base-100'
+									: ''}"
+								href="/"
+								draggable="false"
+								aria-label={copy('工作台', 'Home')}
+								aria-current={homeActive ? 'page' : undefined}
+								on:click={closeMobileSidebar}
+							>
+								<div
+									class="self-center flex size-[calc(30px*var(--app-text-scale,1))] items-center justify-center rounded-lg transition group-hover:bg-base-100 dark:group-hover:bg-base-900 {homeActive
+										? 'bg-base-100 dark:bg-base-900'
+										: ''}"
+								>
+									<HomeIcon className="size-4" strokeWidth="1.5" />
+								</div>
+							</a>
+						</Tooltip>
+					</div>
+
+					<div class="qy-rail-appearance flex items-center justify-center">
+						<Appearance />
+					</div>
+
+					<div class="">
 						<Tooltip content={$i18n.t('New Chat')} placement="right">
 							<a
 								class=" cursor-pointer flex size-8 items-center justify-center transition group"
-								href="/"
+								href="/?chat=1"
 								draggable="false"
 								on:click={async (e) => {
 									e.stopImmediatePropagation();
@@ -1325,7 +1364,7 @@ import Tooltip from '../common/Tooltip.svelte';
 						class="flex items-center rounded-xl size-8.5 {$mobile
 							? 'h-full'
 							: 'shrink-0'} justify-center hover:bg-base-100 dark:hover:bg-base-900 transition no-drag-region"
-						href="/"
+						href="/?chat=1"
 						draggable="false"
 						aria-label={$i18n.t('New Chat')}
 						on:click={newChatHandler}
@@ -1341,7 +1380,7 @@ import Tooltip from '../common/Tooltip.svelte';
 						/>
 					</a>
 
-					<a href="/" class="flex min-w-0 flex-1 px-0.5" on:click={newChatHandler}>
+					<a href="/?chat=1" class="flex min-w-0 flex-1 px-0.5" on:click={newChatHandler}>
 						<!-- LICENSE covers this Open WebUI sidebar name.
 					Do not alter, remove, obscure, or replace it except as LICENSE permits:
 					https://docs.openwebui.com/license. -->
@@ -1426,7 +1465,7 @@ import Tooltip from '../common/Tooltip.svelte';
 							<a
 								id="sidebar-new-chat-button"
 								class="group grow flex items-center space-x-2 rounded-xl px-2 py-1.5 hover:bg-base-100 dark:hover:bg-base-900 transition outline-none"
-								href="/"
+								href="/?chat=1"
 								draggable="false"
 								on:click={newChatHandler}
 								aria-label={$i18n.t('New Chat')}
@@ -1441,6 +1480,32 @@ import Tooltip from '../common/Tooltip.svelte';
 
 								<HotkeyHint name="newChat" className=" hover-reveal " />
 							</a>
+						</div>
+
+						<div class="px-1 flex justify-center text-base-700 dark:text-base-300" data-id="home">
+							<a
+								id="sidebar-home-button"
+								class="grow flex items-center space-x-2 rounded-xl px-2 py-1.5 transition hover:bg-base-100 dark:hover:bg-base-900 {homeActive
+									? 'bg-base-100 dark:bg-base-900'
+									: ''}"
+								href="/"
+								draggable="false"
+								on:click={closeMobileSidebar}
+								aria-label={copy('工作台', 'Home')}
+								aria-current={homeActive ? 'page' : undefined}
+							>
+								<div class="self-center flex size-4 shrink-0 items-center justify-center">
+									<HomeIcon className="size-4" strokeWidth="1.5" />
+								</div>
+
+								<div class="flex flex-1 self-center translate-y-[0.5px]">
+									<div class=" self-center text-[0.8125rem] leading-5">{copy('工作台', 'Home')}</div>
+								</div>
+							</a>
+						</div>
+
+						<div class="px-1 py-0.5 flex justify-center text-base-700 dark:text-base-300" data-id="appearance">
+							<Appearance />
 						</div>
 
 						<div id="pinned-menu-items-list">
@@ -1587,5 +1652,19 @@ import Tooltip from '../common/Tooltip.svelte';
 			will-change: transform;
 			touch-action: pan-y;
 		}
+	}
+
+	.qy-rail-appearance :global(button.qy-ap-trigger) {
+		width: 30px;
+		min-width: 30px;
+		height: 30px;
+		min-height: 30px;
+		padding: 0;
+		border-radius: 9px;
+	}
+
+	.qy-rail-appearance :global(.qy-ap-trigger-label),
+	.qy-rail-appearance :global(.qy-ap-trigger-dots) {
+		display: none;
 	}
 </style>

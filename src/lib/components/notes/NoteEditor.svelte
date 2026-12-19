@@ -1,4 +1,6 @@
 <script lang="ts">
+	import '$lib/styles/qiyue-studio.css';
+	import Appearance from '$lib/components/qiyue/Appearance.svelte';
 	import NoteKnowledgeModal from './Notes/NoteKnowledgeModal.svelte';
 	import NoteOutline from './NoteOutline.svelte';
 	import { focusLayer } from '$lib/components/common/focusLayer';
@@ -1900,13 +1902,14 @@ ${content}
 />
 <div
 	bind:this={noteRoot}
+	data-qy-paper="note"
 	use:focusLayer={expandedNote}
 	role={expandedNote ? 'dialog' : undefined}
 	aria-modal={expandedNote ? true : undefined}
 	aria-label={expandedNote ? note?.title : undefined}
 	class:note-expanded={expandedNote}
+	class="note-root qy-note-editor w-full h-full flex"
 	data-reader-active={$pageActive ? 'true' : 'false'}
-	class="note-root w-full h-full flex"
 >
 	<ReadingContinuityPrompt
 		prompt={continuityPrompt}
@@ -1986,6 +1989,9 @@ ${content}
 									{/if}
 								{/if}
 								<NoteOutline {editor} />
+								<span class="qy-reader-appearance">
+									<Appearance />
+								</span>
 								<button
 									type="button"
 									class="note-header__action note-header__fullscreen shrink-0 rounded-lg border px-2 py-1 text-xs"
@@ -2567,6 +2573,9 @@ ${content}
 								onDownload={(pageId, format) => downloadHandler(format, pageId)}
 							/>
 						</NotePanel>
+						<aside class="qy-note-outline-rail-host" aria-label={$i18n.t('Contents')}>
+							<NoteOutline {editor} rail />
+						</aside>
 						<div class="relative min-w-0 flex-1 h-full flex flex-col">
 							<div
 								class="note-reading min-w-0 flex-1 h-full overflow-auto relative flex flex-col"
@@ -3014,24 +3023,24 @@ ${content}
 		.note-header__action,
 		.note-header__bar :global(button[aria-label]),
 		.note-meta-row button {
-			min-height: 2.25rem;
+			min-height: 2.5rem;
 		}
 		.note-header__bar :global(button[aria-label]) {
-			min-width: 2.25rem;
+			min-width: 2.5rem;
 		}
 		.note-title-input {
-			font-size: clamp(1.25rem, 5.8vw, 1.5rem);
-			padding-block: 0.3rem;
+			font-size: clamp(1.15rem, 5.2vw, 1.4rem);
+			padding-block: 0.25rem;
 		}
 		.note-header {
-			gap: 0.05rem;
+			gap: 0.2rem;
 		}
 		.note-meta-row {
-			padding-bottom: 0.15rem;
-			gap: 0.15rem 0.45rem;
+			padding-bottom: 0.25rem;
+			gap: 0.3rem 0.5rem;
 		}
 		:global(.note-meta-row button) {
-			min-height: 2.25rem;
+			min-height: 2.5rem;
 		}
 		:global(.note-assistant-dock button[aria-label]) {
 			min-height: 36px !important;

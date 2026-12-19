@@ -1,4 +1,5 @@
 <script lang="ts">
+	import '$lib/styles/qiyue-studio.css';
 	import { withListFocus } from '$lib/utils/listFocus';
 	import type { WorkspaceContext } from '$lib/types';
 	import { getPageContext } from '$lib/utils/page';
@@ -432,11 +433,19 @@
 		/>
 	</Modal>
 
-	<div bind:this={listElement} class="space-y-0">
-		<div class="px-1 pt-0.5 md:px-2">
-			<DocumentWorkspaceNav active="knowledge" />
-		</div>
-		<div class="flex h-8 w-full items-center gap-2">
+	<div data-qy-paper="material" class="qy-knowledge-page">
+		<div
+			bind:this={listElement}
+			class="qy-knowledge-sheet qy-knowledge-list space-y-0"
+		>
+			<div class="qy-knowledge-heading">
+				<h2>{$i18n.t('Knowledge')}</h2>
+				<p>{copy('按主题整理的资料与文档', 'Reference libraries, organized by topic')}</p>
+			</div>
+			<div class="qy-knowledge-nav px-1 pt-0.5 md:px-2">
+				<DocumentWorkspaceNav active="knowledge" />
+			</div>
+			<div class="qy-knowledge-tools flex h-8 w-full items-center gap-2">
 			<div class="flex min-w-0 flex-1">
 				<div class=" self-center ml-1 mr-3">
 					<Search className="size-3.5" />
@@ -510,7 +519,7 @@
 			{#if (items ?? []).length !== 0}
 				<div class="@container">
 					<div
-						class="grid grid-cols-[minmax(0,1fr)_9rem_8rem_9.5rem] items-center gap-x-4 px-2 @max-[48rem]:grid-cols-[minmax(0,1fr)_7rem_9.5rem] @max-[48rem]:gap-x-3 @max-[36rem]:grid-cols-[minmax(0,1fr)_9.5rem] @max-[36rem]:gap-x-2 min-h-6 text-xs text-base-500 dark:text-base-400"
+						class="qy-knowledge-columns grid grid-cols-[minmax(0,1fr)_9rem_8rem_9.5rem] items-center gap-x-4 px-2 @max-[48rem]:grid-cols-[minmax(0,1fr)_7rem_9.5rem] @max-[48rem]:gap-x-3 @max-[36rem]:grid-cols-[minmax(0,1fr)_9.5rem] @max-[36rem]:gap-x-2 min-h-6 text-xs text-base-500 dark:text-base-400"
 					>
 						<button
 							class="flex min-w-0 flex-1 items-center gap-1 py-0.5 text-left"
@@ -546,11 +555,11 @@
 						<span class="sr-only">{$i18n.t('Actions')}</span>
 					</div>
 
-					<div class="grid gap-y-0.5">
+					<div class="qy-knowledge-rows grid gap-y-0.5">
 						{#each items as item}
 							{@const metaPreview = getKnowledgeMetaPreview(item)}
 							<div
-								class="grid grid-cols-[minmax(0,1fr)_9rem_8rem_9.5rem] items-center gap-x-4 px-2 @max-[48rem]:grid-cols-[minmax(0,1fr)_7rem_9.5rem] @max-[48rem]:gap-x-3 @max-[36rem]:grid-cols-[minmax(0,1fr)_9.5rem] @max-[36rem]:gap-x-2 min-h-12 rounded-lg py-1.5 hover:bg-base-1000/[0.03] dark:hover:bg-base-0/[0.03] group cursor-pointer text-left"
+								class="qy-knowledge-row grid grid-cols-[minmax(0,1fr)_9rem_8rem_9.5rem] items-center gap-x-4 px-2 @max-[48rem]:grid-cols-[minmax(0,1fr)_7rem_9.5rem] @max-[48rem]:gap-x-3 @max-[36rem]:grid-cols-[minmax(0,1fr)_9.5rem] @max-[36rem]:gap-x-2 min-h-12 rounded-lg py-1.5 hover:bg-base-1000/[0.03] dark:hover:bg-base-0/[0.03] group cursor-pointer text-left"
 								role="presentation"
 								on:click={(e) => {
 									if (shouldIgnoreRowClick(e.target)) return;
@@ -738,6 +747,7 @@
 				<Spinner className="size-4" />
 			</div>
 		{/if}
+		</div>
 	</div>
 {:else}
 	<div class="w-full h-full flex justify-center items-center">

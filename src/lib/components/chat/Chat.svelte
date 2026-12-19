@@ -116,6 +116,11 @@
 	import { routeAvatarAnimation } from '$lib/utils/voice-avatar';
 	import { createTemporaryChatId, isSavedChatId, isTemporaryChatId } from '$lib/utils/chatId';
 	import { canUseTemporaryChats } from '$lib/utils/settings-access';
+	import {
+		buildChatHomeHref,
+		CHAT_HOME_HREF,
+		updateTemporaryChatSearch
+	} from '$lib/utils/workspace-home';
 	import { resolveLocalizedModelPromptSuggestions } from '$lib/utils/localizedContent';
 	import { resumeTemporaryChat } from '$lib/apis';
 	import {
@@ -212,7 +217,7 @@
 
 	export let chatIdProp = '';
 	export let initialPage = '';
-	let mainChatHref = '/';
+	let mainChatHref = CHAT_HOME_HREF;
 	// Unsaved chats have no /c/ page, so they keep the new-chat address set by initNewChat.
 	$: if (isSavedChatId($chatId)) mainChatHref = `/c/${$chatId}`;
 	export let embedded = false;
@@ -309,15 +314,24 @@
 			? null
 			: async (value: boolean) => {
 					// The URL keeps a choice that differs from the default across reloads.
-					const search =
-						value === ($settings?.temporaryChatByDefault ?? false)
-							? ''
-							: `?temporary-chat=${value}`;
+					const defaultTemporary =
+						isTemporaryEnforced() ||
+						!!canUseTemporaryChats({ user: $user, config: $config });
+					const search = updateTemporaryChatSearch(
+						location.pathname,
+						location.search,
+						value,
+						defaultTemporary
+					);
 					if (location.pathname !== '/' && !location.pathname.startsWith('/folders/')) {
-						await goto(`/${search}`);
+						await goto(buildChatHomeHref(search));
 						return;
 					}
-					window.history.replaceState(window.history.state, '', `${location.pathname}${search}`);
+					window.history.replaceState(
+						window.history.state,
+						'',
+						`${location.pathname}${search}${location.hash}`
+					);
 					if ($chatId) await initNewChat({ temporary: value });
 					else temporaryChat.set(value);
 				};
@@ -1207,7 +1221,7 @@
 		if (chatIdProp) {
 			await loadChat(signal);
 		} else if (!embedded) {
-			await goto('/');
+			await goto(CHAT_HOME_HREF);
 		} else {
 			loading = false;
 		}
@@ -1887,7 +1901,7 @@
 					clearPresence();
 					chat = null;
 					history = { messages: {}, currentId: null };
-					if (!embedded) await goto('/');
+					if (!embedded) await goto(CHAT_HOME_HREF);
 				}
 			} finally {
 				if (chatRefresh?.id === id) chatRefresh = null;
@@ -3204,9 +3218,9 @@
 			? (structuredClone($selectedFolder) as FolderDetails)
 			: null;
 		const searchParams = url?.searchParams ?? new URLSearchParams();
-		mainChatHref = '/';
+		mainChatHref = CHAT_HOME_HREF;
 		if (url?.pathname === '/') {
-			mainChatHref += url.search + url.hash;
+			mainChatHref = buildChatHomeHref(url.search, url.hash);
 		}
 		if (destinationFolder?.id) mainChatHref = `/folders/${destinationFolder.id}`;
 
@@ -3238,8 +3252,20 @@
 		}
 
 		// The slimmed build only keeps temporary chat: new conversations are never saved.
+		const enforcedTemporary = isTemporaryEnforced();
+		const canUseTemporary =
+			enforcedTemporary || !!canUseTemporaryChats({ user: $user, config: $config });
+		const urlTemporary = searchParams.get('temporary-chat');
+		const requestedTemporary =
+			temporary !== undefined
+				? temporary
+				: urlTemporary === 'true'
+					? true
+					: urlTemporary === 'false'
+						? false
+						: undefined;
 		temporaryChat.set(
-			isTemporaryEnforced() || !!canUseTemporaryChats({ user: $user, config: $config })
+			enforcedTemporary || (canUseTemporary && (requestedTemporary ?? true))
 		);
 
 		const availableModels = ($models ?? [])
@@ -3347,7 +3373,7 @@
 		await voiceCall.set(false);
 
 		if (!embedded && !preserveTabs && $page.url.pathname.includes('/c/')) {
-			window.history.replaceState(window.history.state, '', `/`);
+			window.history.replaceState(window.history.state, '', CHAT_HOME_HREF);
 		}
 
 		autoScroll = true;
@@ -3561,7 +3587,7 @@
 				// Only a chat that is definitely gone goes back home. A transient
 				// or unauthorised failure keeps the URL and offers a retry.
 				if (isChatNotFoundError(error) && !isChatUnauthorizedError(error)) {
-					if (!embedded) await goto('/');
+					if (!embedded) await goto(CHAT_HOME_HREF);
 				} else if (!signal.aborted) {
 					const detail = describeApiError(error, $i18n.t('Failed to load chat'));
 					toast.error(detail, {
@@ -3810,7 +3836,7 @@
 			activeChatId: $chatId
 		});
 		chat = null;
-		if (!embedded) await goto('/');
+		if (!embedded) await goto(CHAT_HOME_HREF);
 		else loading = false;
 		return false;
 	};
@@ -6162,7 +6188,7 @@
 				if (res?.archived) closeChatTabs(id);
 			} else {
 				initNewChat();
-				await goto('/');
+				await goto(CHAT_HOME_HREF);
 			}
 			await refreshChatList(localStorage.token, { refreshPinned: true });
 			await refreshFolderChatLists();
@@ -6202,7 +6228,7 @@
 				closeChatTabs(id);
 				if (!embedded) {
 					initNewChat();
-					await goto('/');
+					await goto(CHAT_HOME_HREF);
 				}
 				await refreshChatList(localStorage.token, { refreshPinned: true });
 				await refreshFolderChatLists();

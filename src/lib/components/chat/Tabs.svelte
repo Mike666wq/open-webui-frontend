@@ -130,6 +130,12 @@
 		isTemporaryChatId
 	} from '$lib/utils/chatId';
 	import { getChatView } from '$lib/apis/chats/view';
+	import { canUseTemporaryChats } from '$lib/utils/settings-access';
+	import {
+		CHAT_HOME_HREF,
+		isMainChatUrl,
+		updateTemporaryChatSearch
+	} from '$lib/utils/workspace-home';
 
 	const i18n = getContext<any>('i18n');
 	const appLayout = getContext<AppLayoutContext | undefined>('appLayout');
@@ -214,7 +220,7 @@
 		chatTabRequest.set(null);
 		if (mainTabFolder?.canEdit) openFeatureTab('chat');
 	}
-	export let mainChatHref = '/';
+	export let mainChatHref = CHAT_HOME_HREF;
 	export let tabTitleEditor: import('svelte').Snippet | undefined = undefined;
 	/** Double-clicking the main chat tab renames the chat. */
 	export let onRenameMainTab: (() => void) | null = null;
@@ -798,7 +804,7 @@
 			pendingPageTab = request;
 			return;
 		}
-		if ((url.pathname === '/' && !url.search) || request.href === mainChatHref) {
+		if (isMainChatUrl(url) || request.href === mainChatHref) {
 			focusMainChat();
 			return;
 		}
@@ -837,7 +843,7 @@
 	};
 	const navigatePageTab = async (id: string, href: string) => {
 		const url = new URL(href, location.origin);
-		if (url.pathname === '/' && !url.search) {
+		if (isMainChatUrl(url)) {
 			await closeTab(id);
 			focusMainChat();
 			return;
@@ -1973,9 +1979,16 @@
 			const url = new URL(href, location.origin);
 			if (active?.id === mainChatTabId && !isSavedChatId(chatId)) {
 				// delete() re-encodes the other parameters even when it removes nothing.
-				if ($temporaryChat !== true)
-					url.searchParams.set('temporary-chat', String($temporaryChat));
-				else if (url.searchParams.has('temporary-chat')) url.searchParams.delete('temporary-chat');
+				const defaultTemporary = !!canUseTemporaryChats({
+					user: $user,
+					config: $config
+				});
+				url.search = updateTemporaryChatSearch(
+					url.pathname,
+					url.search,
+					$temporaryChat,
+					defaultTemporary
+				);
 			} else if (active?.id === mainChatTabId && url.pathname === get(page).url.pathname) {
 				// Keep the query, such as ?message=, so a reload lands there again.
 				url.search = get(page).url.search;
