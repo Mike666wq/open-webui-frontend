@@ -1,0 +1,211 @@
+/* ============================================================
+   栖页 · 管理员外围外壳（暖纸 + 深青墨色）
+   作用域限定在 .qy-admin-shell：仅覆盖 /admin 外层导航条、
+   内容区留白与用户/用户组页签条外观。
+   不涉及管理员权限、路由、链接行为、Settings Modal（由 #58 负责）。
+   ============================================================ */
+
+.qy-admin-shell {
+	--qyad-paper: #f8f2e5;
+	--qyad-paper-hi: #fcf8ee;
+	--qyad-warm: #efe7d9;
+	--qyad-ink: #1b2928;
+	--qyad-ink-soft: #4f5d58;
+	--qyad-ink-muted: #6d7670;
+	--qyad-pine: #0f4643;
+	--qyad-pine-deep: #082f30;
+	--qyad-hover-bg: rgba(15, 70, 67, 0.07);
+	--qyad-active-bg: rgba(15, 70, 67, 0.11);
+	--qyad-active-line: rgba(15, 70, 67, 0.3);
+	--qyad-accent: #c2542f;
+	--qyad-gold: #c9954f;
+	--qyad-line: rgba(27, 41, 40, 0.14);
+	--qyad-serif: 'Songti SC', 'STSong', 'Noto Serif SC', 'Source Han Serif SC', 'SimSun', serif;
+	--qyad-sans: 'Inter', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei',
+		sans-serif;
+	--qyad-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.86' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.09'/%3E%3C/svg%3E");
+	background-color: var(--qyad-paper);
+	background-image: var(--qyad-grain);
+	color: var(--qyad-ink);
+	font-family: var(--qyad-sans);
+	scrollbar-width: thin;
+	scrollbar-color: var(--qyad-active-line) transparent;
+}
+
+html.dark .qy-admin-shell {
+	--qyad-paper: #17232d;
+	--qyad-paper-hi: #111b24;
+	--qyad-warm: #1e2c37;
+	--qyad-ink: #f0ebe0;
+	--qyad-ink-soft: #b8b3a8;
+	--qyad-ink-muted: #98a3a6;
+	--qyad-pine: #8fb6cc;
+	--qyad-pine-deep: #c2dceb;
+	--qyad-hover-bg: rgba(143, 182, 204, 0.08);
+	--qyad-active-bg: rgba(143, 182, 204, 0.15);
+	--qyad-active-line: rgba(143, 182, 204, 0.36);
+	--qyad-accent: #e08b65;
+	--qyad-gold: #d6a96a;
+	--qyad-line: rgba(220, 228, 234, 0.13);
+	background-color: var(--qyad-paper);
+	color: var(--qyad-ink);
+}
+
+/* ---------- 顶部管理员导航条 ---------- */
+.qy-admin-shell .qy-admin-nav {
+	position: relative;
+	background-color: var(--qyad-paper-hi);
+	background-image: var(--qyad-grain);
+	padding: 0.6rem 0.85rem;
+	border-bottom: 1px solid var(--qyad-line);
+	box-shadow: 0 12px 26px -24px rgba(0, 12, 14, 0.42);
+}
+
+.qy-admin-shell .qy-admin-nav a {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 2.1rem;
+	padding: 0.34rem 0.82rem;
+	border: 1px solid transparent;
+	border-radius: 999px;
+	font-family: var(--qyad-serif);
+	font-size: 0.86rem;
+	font-weight: 600;
+	line-height: 1.3;
+	letter-spacing: 0.02em;
+	white-space: nowrap;
+	text-decoration: none;
+	transition:
+		color 0.18s ease,
+		background-color 0.18s ease,
+		border-color 0.18s ease;
+}
+
+.qy-admin-shell .qy-admin-nav a.text-base-300 {
+	color: var(--qyad-ink-soft);
+	background: transparent;
+	border-color: transparent;
+}
+
+.qy-admin-shell .qy-admin-nav a.text-base-300:hover {
+	color: var(--qyad-pine-deep);
+	background: var(--qyad-hover-bg);
+}
+
+.qy-admin-shell .qy-admin-nav a:not(.text-base-300) {
+	color: var(--qyad-pine-deep);
+	background: var(--qyad-active-bg);
+	border-color: var(--qyad-active-line);
+}
+
+.qy-admin-shell .qy-admin-nav a:focus-visible {
+	outline: 2px solid var(--qyad-accent);
+	outline-offset: 2px;
+}
+
+.qy-admin-shell #sidebar-toggle-button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 2.1rem;
+	height: 2.1rem;
+	padding: 0;
+	border: 1px solid var(--qyad-line);
+	border-radius: 10px;
+	background: var(--qyad-paper);
+	color: var(--qyad-ink-soft);
+	cursor: pointer;
+	transition:
+		background-color 0.18s ease,
+		border-color 0.18s ease,
+		color 0.18s ease;
+}
+
+.qy-admin-shell #sidebar-toggle-button:hover {
+	background: var(--qyad-warm);
+	border-color: var(--qyad-active-line);
+	color: var(--qyad-pine-deep);
+}
+
+.qy-admin-shell #sidebar-toggle-button:focus-visible {
+	outline: 2px solid var(--qyad-accent);
+	outline-offset: 2px;
+}
+
+.qy-admin-shell #sidebar-toggle-button > div {
+	display: grid;
+	place-items: center;
+	padding: 0;
+}
+
+/* ---------- 管理员内容区 ---------- */
+.qy-admin-shell .qy-admin-content {
+	padding: 0.85rem 0.9rem 1.4rem;
+	color: var(--qyad-ink);
+	scrollbar-width: thin;
+	scrollbar-color: var(--qyad-active-line) transparent;
+}
+
+/* ---------- 管理员 · 用户/用户组页签条 ---------- */
+.qy-admin-shell #users-tabs-container {
+	gap: 0.4rem;
+	margin: 0 0 0.85rem;
+	padding: 0.4rem;
+	border: 1px solid var(--qyad-line);
+	border-radius: 14px;
+	background-color: var(--qyad-paper-hi);
+	background-image: var(--qyad-grain);
+	box-shadow: 0 12px 26px -24px rgba(0, 12, 14, 0.38);
+}
+
+.qy-admin-shell #users-tabs-container a {
+	display: flex;
+	align-items: center;
+	gap: 0.45rem;
+	min-width: fit-content;
+	min-height: 2.1rem;
+	padding: 0.38rem 0.78rem;
+	border: 1px solid transparent;
+	border-radius: 10px;
+	font-family: var(--qyad-sans);
+	font-size: 0.84rem;
+	font-weight: 500;
+	line-height: 1.35;
+	text-decoration: none;
+	transition:
+		color 0.18s ease,
+		background-color 0.18s ease,
+		border-color 0.18s ease;
+}
+
+.qy-admin-shell #users-tabs-container a.text-base-300 {
+	color: var(--qyad-ink-soft);
+	background: transparent;
+	border-color: transparent;
+}
+
+.qy-admin-shell #users-tabs-container a.text-base-300:hover {
+	color: var(--qyad-pine-deep);
+	background: var(--qyad-hover-bg);
+}
+
+.qy-admin-shell #users-tabs-container a:not(.text-base-300) {
+	color: var(--qyad-pine-deep);
+	background: var(--qyad-active-bg);
+	border-color: var(--qyad-active-line);
+	font-weight: 600;
+}
+
+.qy-admin-shell #users-tabs-container a:focus-visible {
+	outline: 2px solid var(--qyad-accent);
+	outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.qy-admin-shell .qy-admin-nav a,
+	.qy-admin-shell #users-tabs-container a,
+	.qy-admin-shell #sidebar-toggle-button {
+		transition: none;
+	}
+}

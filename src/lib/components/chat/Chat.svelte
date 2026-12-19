@@ -68,7 +68,8 @@
 		showFileNavPath,
 		showFileNavDir,
 		chatRequestQueues,
-		desktopEvent
+		desktopEvent,
+		visibleControls
 	} from '$lib/stores';
 	import { refreshChatList, refreshFolderChatLists, setChatTitle } from '$lib/stores/chatList';
 	import { updateFolderById } from '$lib/apis/folders';
@@ -121,6 +122,14 @@
 		CHAT_HOME_HREF,
 		updateTemporaryChatSearch
 	} from '$lib/utils/workspace-home';
+	import {
+		canAttachMaterialFile,
+		clearStagedMaterialAsk,
+		discardStagedMaterialAskForOtherUser,
+		isMaterialAskFile,
+		isMaterialAskHash,
+		resolveMaterialAskRequest
+	} from './materialAsk';
 	import { resolveLocalizedModelPromptSuggestions } from '$lib/utils/localizedContent';
 	import { resumeTemporaryChat } from '$lib/apis';
 	import {
@@ -178,6 +187,9 @@
 	import { createOpenAITextStream } from '$lib/apis/streaming';
 	import { getFunctions } from '$lib/apis/functions';
 	import { initiateOAuthRedirect } from '$lib/apis/configs';
+
+	import '$lib/styles/qiyue-studio.css';
+	import '$lib/styles/qiyue-chat.css';
 
 	import Banner from '../common/Banner.svelte';
 	import MessageInput from '$lib/components/chat/MessageInput.svelte';
@@ -720,6 +732,39 @@
 	export let prompt = '';
 	let chatFiles: any[] = [];
 	export let files: any[] = [];
+	let materialAsk: {
+		knowledgeId: string;
+		fileId: string;
+		fileName?: string;
+	} | null = null;
+	let materialAskOwnerId = '';
+	let materialAskUserId = '';
+	// Account switches cancel any active or pending material handoff before the
+	// next render; the staged request is also owner-bound in materialAsk.ts.
+	$: {
+		const currentUserId = String($user?.id ?? '').trim();
+		if (currentUserId !== materialAskUserId) {
+			materialAskUserId = currentUserId;
+			discardStagedMaterialAskForOtherUser(currentUserId);
+			if (materialAsk && materialAskOwnerId !== currentUserId) {
+				const ref = materialAsk;
+				materialAsk = null;
+				materialAskOwnerId = '';
+				files = files.filter((file) => !isMaterialAskFile(file, ref));
+			}
+		}
+	}
+	$: if (materialAsk && !files.some((file) => isMaterialAskFile(file, materialAsk))) {
+		materialAsk = null;
+		materialAskOwnerId = '';
+	}
+	const clearMaterialAskAttachment = () => {
+		if (!materialAsk) return;
+		const ref = materialAsk;
+		materialAsk = null;
+		materialAskOwnerId = '';
+		files = files.filter((file) => !isMaterialAskFile(file, ref));
+	};
 	let machineContext: MachineContext | null = null;
 	const askFile = async (instruction: string, file: FilesystemFile) => {
 		if (selectedModels.includes('')) throw new Error($i18n.t('Model not selected'));
@@ -3069,8 +3114,14 @@
 		routeChanged = !embedded;
 		stopAudio();
 	});
-	beforeNavigate(() => {
-		if (!loading && !$temporaryChat) void saveDraft(getChatInputDraft(), getDraftChatId(), false);
+	beforeNavigate((navigation) => {
+		const materialHandoff = isMaterialAskHash(navigation?.to?.url?.hash);
+		if (materialHandoff && saveDraftTimeout) {
+			clearTimeout(saveDraftTimeout);
+			saveDraftTimeout = null;
+		}
+		if (!loading && !$temporaryChat && !materialHandoff)
+			void saveDraft(getChatInputDraft(), getDraftChatId(), false);
 		bridge?.end();
 		pendingUrlActions = null;
 	});
@@ -3213,7 +3264,25 @@
 		temporary,
 		url = initialPage || preserveTabs ? undefined : $page.url
 	} = {}) => {
-		if (!loading && !$temporaryChat) void saveDraft(getChatInputDraft(), getDraftChatId(), false);
+		const materialHash = url?.pathname === '/' ? String(url.hash ?? '') : '';
+		const materialHandoffHash = isMaterialAskHash(materialHash);
+		const resolvedMaterialAsk = materialHandoffHash
+			? resolveMaterialAskRequest({
+					hash: materialHash,
+					userId: $user?.id,
+					canAttach: canAttachMaterialFile({ visibleControls: $visibleControls, user: $user }),
+					storage: typeof localStorage !== 'undefined' ? localStorage : null,
+					now: Date.now()
+				})
+			: null;
+		if (materialHandoffHash) {
+			if (saveDraftTimeout) {
+				clearTimeout(saveDraftTimeout);
+				saveDraftTimeout = null;
+			}
+		} else if (!loading && !$temporaryChat) {
+			void saveDraft(getChatInputDraft(), getDraftChatId(), false);
+		}
 		const destinationFolder = $selectedFolder
 			? (structuredClone($selectedFolder) as FolderDetails)
 			: null;
@@ -3221,6 +3290,12 @@
 		mainChatHref = CHAT_HOME_HREF;
 		if (url?.pathname === '/') {
 			mainChatHref = buildChatHomeHref(url.search, url.hash);
+		}
+		if (materialHandoffHash) {
+			mainChatHref = buildChatHomeHref(url?.search ?? '');
+			if (typeof window !== 'undefined' && window.location?.hash) {
+				window.history.replaceState(window.history.state, '', mainChatHref);
+			}
 		}
 		if (destinationFolder?.id) mainChatHref = `/folders/${destinationFolder.id}`;
 
@@ -3378,13 +3453,19 @@
 
 		autoScroll = true;
 
-		const input = preserveInput ? { prompt, files, controls: getChatInputControls() } : null;
+		const input =
+			preserveInput && !materialHandoffHash
+				? { prompt, files, controls: getChatInputControls() }
+				: null;
 		// resetInput() must stay last: the selected model's defaults override the draft's selection.
 		prompt = '';
 		files = [];
-		const chatInputPrompt = (await restoreChatInput(sessionStorage.getItem(getChatInputKey())))
-			? prompt
-			: null;
+		materialAsk = null;
+		materialAskOwnerId = '';
+		const chatInputPrompt =
+			!materialHandoffHash && (await restoreChatInput(sessionStorage.getItem(getChatInputKey())))
+				? prompt
+				: null;
 		if (input) files = [...input.files, ...files];
 		if (signal.aborted) return;
 		// Clear the previous chat first, so its id and history don't affect the new chat's defaults.
@@ -3489,12 +3570,34 @@
 		}
 
 		if (signal.aborted) return;
+		if (materialHandoffHash) {
+			const resolved = resolvedMaterialAsk;
+			if (resolved?.applied && resolved.ref && resolved.attachment) {
+				const ownerId = String($user?.id ?? '').trim();
+				const attachment = resolved.attachment;
+				files = [attachment, ...files.filter((file) => !isMaterialAskFile(file, resolved.ref))];
+				materialAsk = {
+					knowledgeId: resolved.ref.knowledgeId,
+					fileId: resolved.ref.fileId,
+					fileName: resolved.ref.fileName || attachment.name
+				};
+				materialAskOwnerId = ownerId;
+			} else {
+				materialAsk = null;
+				materialAskOwnerId = '';
+			}
+			const cleanHref = buildChatHomeHref(url?.search ?? '');
+			mainChatHref = cleanHref;
+			if (typeof window !== 'undefined' && window.location?.hash) {
+				window.history.replaceState(window.history.state, '', cleanHref);
+			}
+		}
 		if (preserveTabs) tabs?.focusMainChat();
 		loading = false;
 		await tick();
 		if (signal.aborted) return;
 		// The new-chat input stays mounted through set-up, so set its text either way.
-		messageInput?.setText(input?.prompt || chatInputPrompt || '');
+		messageInput?.setText(materialHandoffHash ? '' : input?.prompt || chatInputPrompt || '');
 		if (modelSearch) await openModelSelectorWithSearch(modelSearch);
 
 		// Consume call requests or the acknowledged Tether handoff.
@@ -6100,6 +6203,7 @@
 	const getChatInputDraft = () => ({
 		prompt,
 		files: files
+			.filter((file) => !(materialAsk && isMaterialAskFile(file, materialAsk)))
 			.filter(
 				(file) =>
 					file.type !== 'image' && !(file.file instanceof File) && file.status !== 'uploading'
@@ -6112,14 +6216,53 @@
 		...getChatInputControls()
 	});
 
+	const stripMaterialAskFiles = (inputFiles: any[] = []) =>
+		Array.isArray(inputFiles)
+			? inputFiles.filter((file) => !(materialAsk && isMaterialAskFile(file, materialAsk)))
+			: [];
+
+	const sanitizeDraft = (draft: any) => {
+		if (!draft || typeof draft !== 'object') return draft;
+		const sanitized = { ...draft };
+		if (Array.isArray(draft.files)) {
+			sanitized.files = stripMaterialAskFiles(draft.files)
+				.filter(
+					(file) =>
+						file?.type !== 'image' && !(file?.file instanceof File) && file?.status !== 'uploading'
+				)
+				.map((file) => ({
+					...file,
+					user: undefined,
+					access_grants: undefined
+				}));
+		}
+		return sanitized;
+	};
+
+	// While the handoff is untouched (no question typed, only the referenced
+	// material attached), keep the previous draft intact instead of overwriting
+	// it with an empty prompt; the attachment itself never enters storage.
+	const isUntouchedMaterialHandoffDraft = (draft: any) => {
+		if (!materialAsk) return false;
+		if (typeof draft?.prompt !== 'string' || draft.prompt.trim().length > 0) return false;
+		if (!Array.isArray(draft?.files)) return true;
+		return !stripMaterialAskFiles(draft.files).some(
+			(file) => file?.type !== 'image' && file?.status !== 'uploading'
+		);
+	};
+
 	const saveDraft = async (draft: any, chatId: string | null = null, debounce = true) => {
 		if (saveDraftTimeout) {
 			clearTimeout(saveDraftTimeout);
+			saveDraftTimeout = null;
 		}
 
-		if (draft.prompt !== null && draft.prompt.length < MAX_DRAFT_LENGTH) {
+		if (isUntouchedMaterialHandoffDraft(draft)) return;
+		const safeDraft = sanitizeDraft(draft);
+
+		if (safeDraft.prompt !== null && safeDraft.prompt.length < MAX_DRAFT_LENGTH) {
 			const key = getChatInputKey(chatId);
-			const write = () => sessionStorage.setItem(key, JSON.stringify(draft));
+			const write = () => sessionStorage.setItem(key, JSON.stringify(safeDraft));
 			if (debounce) {
 				saveDraftTimeout = setTimeout(write, 500);
 			} else {
@@ -6129,6 +6272,11 @@
 			sessionStorage.removeItem(getChatInputKey(chatId));
 		}
 	};
+
+	onDestroy(() => {
+		if (saveDraftTimeout) clearTimeout(saveDraftTimeout);
+		clearStagedMaterialAsk();
+	});
 
 	const oauthRedirectHandler = async (
 		tool: {
@@ -6505,6 +6653,9 @@
 		: ' '} w-full max-w-full min-w-0 flex flex-col"
 	id={chatContainerId}
 	data-chat={embedded ? instanceId : 'main'}
+	data-qy-chat={embedded ? 'embedded' : 'main'}
+	data-qy-paper={embedded ? undefined : 'note'}
+	class:qy-chat-shell={!embedded}
 	role="presentation"
 	on:dragover|capture={(event) => tabs?.handleChatDragOver(event)}
 	on:drop|capture={(event) => tabs?.handleChatDrop(event)}
@@ -6527,6 +6678,7 @@
 				class:hidden={fullWidthTabs && !mainChatActive}
 				style={fullWidthTabs ? mainChatStyle : undefined}
 				data-main-chat-pane
+				class:qy-chat-sheet={!embedded}
 				data-chat-id={$chatId}
 				data-panel-group={fullWidthTabs ? mainChatGroupId : undefined}
 				on:focusin={() => fullWidthTabs && tabs?.focusMainChat()}
@@ -6657,7 +6809,7 @@
 					{/if}
 					<div
 						id="chat-pane"
-						class="flex min-h-0 flex-col flex-auto z-10 w-full @container {embeddedCollapsed
+						class="qy-chat-pane flex min-h-0 flex-col flex-auto z-10 w-full @container {embeddedCollapsed
 							? 'overflow-visible'
 							: 'overflow-auto'}"
 					>
@@ -6734,7 +6886,7 @@
 							{:else}
 								<div
 									id={embedded ? messageInputDropzoneId : undefined}
-									class=" pb-2 {dragged ? 'z-0' : 'z-10'}"
+									class="qy-chat-composer pb-2 {dragged ? 'z-0' : 'z-10'}"
 								>
 									<MessageInput
 										{selectedMachineId}
@@ -6762,6 +6914,7 @@
 										onParamChange={saveParam}
 										bind:files
 										bind:prompt
+										{materialAsk}
 										bind:autoScroll
 										bind:selectedToolIds
 										bind:selectedSkillIds
@@ -6806,6 +6959,7 @@
 											}
 										}}
 										onWebSearchToggle={handleWebSearchToggle}
+										on:removeMaterialAsk={clearMaterialAskAttachment}
 										on:chatVariables={() => {
 											showChatVariablesModal = true;
 										}}
@@ -6959,7 +7113,7 @@
 							</div>
 						{:else}
 							<div
-								class="flex h-full {$selectedFolder
+								class="qy-chat-empty-host flex h-full {$selectedFolder
 									? 'min-h-0 flex-1 overflow-hidden'
 									: 'items-center'}"
 							>
@@ -6988,6 +7142,7 @@
 									bind:messageInput
 									bind:files
 									bind:prompt
+									{materialAsk}
 									bind:autoScroll
 									bind:selectedToolIds
 									bind:selectedSkillIds
@@ -7016,6 +7171,7 @@
 									onQueueEdit={editQueuedMessage}
 									onQueueDelete={deleteQueuedMessage}
 									onWebSearchToggle={handleWebSearchToggle}
+									on:removeMaterialAsk={clearMaterialAskAttachment}
 									on:chatVariables={() => {
 										showChatVariablesModal = true;
 									}}

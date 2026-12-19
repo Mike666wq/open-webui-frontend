@@ -1,0 +1,943 @@
+/* ============================================================
+   栖页 · 登录页外框与登录卡（暖纸 + 深青山川）
+   全部选择器限定在 #auth-page 内，仅覆盖视觉外观：
+   不改变鉴权、OAuth、跳转逻辑，不遮挡任何表单/品牌/页脚元素。
+   ============================================================ */
+
+#auth-page {
+	--qya-paper: #f8f2e5;
+	--qya-paper-hi: #fcf8ee;
+	--qya-paper-warm: #efe7d9;
+	--qya-ink: #1b2928;
+	--qya-ink-soft: #4f5d58;
+	--qya-ink-muted: #6d7670;
+	--qya-pine: #0f4643;
+	--qya-pine-deep: #082f30;
+	--qya-pine-hover: #0b3b39;
+	--qya-accent: #c2542f;
+	--qya-gold: #c9954f;
+	--qya-line: rgba(27, 41, 40, 0.16);
+	--qya-line-strong: rgba(27, 41, 40, 0.28);
+	--qya-field: #fffdf7;
+	--qya-serif: 'Songti SC', 'STSong', 'Noto Serif SC', 'Source Han Serif SC', 'SimSun', serif;
+	--qya-sans: 'Inter', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei',
+		sans-serif;
+	--qya-on-dark: #f4eddd;
+	--qya-on-dark-soft: rgba(239, 243, 231, 0.76);
+	--qya-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.86' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.11'/%3E%3C/svg%3E");
+	position: relative;
+	isolation: isolate;
+	overflow: hidden;
+	background: #062a2c;
+	color: var(--qya-on-dark);
+	font-family: var(--qya-sans);
+}
+
+/* ---------- 深青山川底图 ---------- */
+#auth-page .qy-auth-base {
+	pointer-events: none;
+	background: linear-gradient(180deg, #032024 0%, #0a383a 36%, #164a48 58%, #062a2c 100%);
+}
+
+#auth-page .qy-auth-scene {
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	overflow: hidden;
+	pointer-events: none;
+}
+
+#auth-page .qy-auth-scene::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	background:
+		linear-gradient(
+			180deg,
+			rgba(4, 24, 26, 0.34) 0%,
+			rgba(4, 24, 26, 0) 24%,
+			rgba(4, 24, 26, 0.06) 54%,
+			rgba(4, 24, 26, 0.52) 100%
+		),
+		linear-gradient(
+			90deg,
+			rgba(4, 24, 26, 0.36) 0%,
+			rgba(4, 24, 26, 0.04) 48%,
+			rgba(4, 24, 26, 0.3) 100%
+		);
+}
+
+#auth-page .qy-auth-scene-svg {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+
+#auth-page .qya-cloud {
+	animation: qyAuthCloudDrift 22s ease-in-out infinite alternate;
+}
+
+#auth-page .qya-cloud.is-slow {
+	animation-duration: 32s;
+	animation-direction: alternate-reverse;
+}
+
+#auth-page .qya-mist {
+	animation: qyAuthMistDrift 26s ease-in-out infinite alternate;
+}
+
+#auth-page .qya-mist.is-slow {
+	animation-duration: 38s;
+	animation-direction: alternate-reverse;
+}
+
+#auth-page .qya-firefly {
+	animation: qyAuthFirefly 5.5s ease-in-out infinite alternate;
+}
+
+#auth-page .qya-firefly.is-b {
+	animation-delay: -2.4s;
+	animation-duration: 6.8s;
+}
+
+@keyframes qyAuthCloudDrift {
+	from {
+		transform: translateX(-14px);
+	}
+	to {
+		transform: translateX(18px);
+	}
+}
+
+@keyframes qyAuthMistDrift {
+	from {
+		transform: translateX(-20px);
+	}
+	to {
+		transform: translateX(22px);
+	}
+}
+
+@keyframes qyAuthFirefly {
+	from {
+		opacity: 0.35;
+	}
+	to {
+		opacity: 0.95;
+	}
+}
+
+@keyframes qyAuthCardIn {
+	from {
+		opacity: 0;
+		transform: translateY(12px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+/* ---------- 双栏布局（左：栖页品牌舞台，右：暖纸登录卡） ---------- */
+#auth-page .qy-auth-layout {
+	position: relative;
+	z-index: 2;
+	box-sizing: border-box;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 27rem);
+	align-items: center;
+	align-content: center;
+	gap: clamp(2rem, 6vw, 5.5rem);
+	width: 100%;
+	max-width: 1180px;
+	min-height: 100%;
+	margin: 0 auto;
+	padding: clamp(4.75rem, 9vh, 6.5rem) clamp(1.5rem, 4vw, 3.5rem);
+	text-align: left;
+}
+
+#auth-page .qy-auth-stage {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 1.05rem;
+	min-width: 0;
+	max-width: 34rem;
+	color: var(--qya-on-dark);
+}
+
+#auth-page .qy-auth-brand {
+	display: flex;
+	align-items: center;
+	gap: 0.95rem;
+}
+
+#auth-page .qy-auth-mark {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 3.1rem;
+	height: 3.1rem;
+	border-radius: 1rem;
+	color: var(--qya-on-dark);
+	background: rgba(7, 38, 39, 0.46);
+	border: 1px solid rgba(235, 244, 231, 0.26);
+	box-shadow:
+		inset 0 1px 0 rgba(255, 255, 255, 0.16),
+		0 14px 28px -18px rgba(0, 10, 12, 0.8);
+	backdrop-filter: blur(8px);
+	-webkit-backdrop-filter: blur(8px);
+}
+
+#auth-page .qy-auth-mark svg {
+	display: block;
+	width: 1.8rem;
+	height: 1.8rem;
+}
+
+#auth-page .qy-auth-name {
+	display: block;
+	font-family: var(--qya-serif);
+	font-size: clamp(2.1rem, 3.6vw, 2.9rem);
+	font-weight: 600;
+	line-height: 1.05;
+	letter-spacing: 0.12em;
+	color: var(--qya-on-dark);
+	text-shadow: 0 2px 24px rgba(0, 20, 20, 0.58);
+}
+
+#auth-page .qy-auth-sub {
+	display: block;
+	margin-top: 0.4rem;
+	font-family: var(--qya-sans);
+	font-size: 0.78rem;
+	font-weight: 500;
+	line-height: 1.4;
+	letter-spacing: 0.32em;
+	color: var(--qya-on-dark-soft);
+}
+
+#auth-page .qy-auth-attribution {
+	display: inline-flex;
+	align-items: center;
+	width: fit-content;
+	margin: 0.15rem 0 0;
+	padding: 0.34rem 0.8rem;
+	border-radius: 999px;
+	border: 1px solid rgba(235, 244, 231, 0.2);
+	background: rgba(4, 24, 26, 0.36);
+	color: rgba(244, 237, 221, 0.82);
+	font-family: var(--qya-sans);
+	font-size: 0.72rem;
+	font-weight: 500;
+	line-height: 1.4;
+	letter-spacing: 0.08em;
+	backdrop-filter: blur(6px);
+	-webkit-backdrop-filter: blur(6px);
+}
+
+/* ---------- 右侧面板 ---------- */
+#auth-page .qy-auth-panel {
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	justify-self: end;
+	width: 100%;
+	max-width: 27rem;
+	min-width: 0;
+}
+
+#auth-page .qy-auth-login-wrap {
+	width: 100%;
+}
+
+/* ---------- 暖纸登录卡 ---------- */
+#auth-page #auth-login-card {
+	position: relative;
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 27rem;
+	margin: 0 auto;
+	padding: clamp(1.5rem, 3vw, 2.15rem);
+	text-align: left;
+	color: var(--qya-ink);
+	background-color: var(--qya-paper);
+	background-image: var(--qya-grain);
+	background-blend-mode: multiply;
+	border: 1px solid rgba(27, 41, 40, 0.14);
+	border-radius: 22px;
+	box-shadow:
+		0 30px 64px -30px rgba(0, 12, 14, 0.72),
+		0 1px 0 rgba(255, 255, 255, 0.68) inset;
+	animation: qyAuthCardIn 0.5s cubic-bezier(0.22, 0.8, 0.3, 1) both;
+}
+
+#auth-page .qy-auth-center-logo {
+	display: flex;
+	justify-content: center;
+	margin-bottom: 1.2rem;
+}
+
+#auth-page #auth-login-card #logo {
+	box-shadow:
+		0 0 0 4px rgba(15, 70, 67, 0.1),
+		0 10px 22px -12px rgba(8, 47, 48, 0.55);
+}
+
+#auth-page .qy-auth-heading {
+	margin-bottom: 0.25rem;
+}
+
+#auth-page .qy-auth-title {
+	font-family: var(--qya-serif);
+	font-size: clamp(1.35rem, 2vw, 1.65rem);
+	font-weight: 600;
+	line-height: 1.35;
+	letter-spacing: 0.01em;
+	color: var(--qya-ink);
+	text-align: left;
+}
+
+#auth-page .qy-auth-onboarding-note {
+	margin-top: 0.55rem;
+	padding: 0.55rem 0.7rem;
+	border: 1px solid var(--qya-line);
+	border-radius: 10px;
+	background: rgba(15, 70, 67, 0.06);
+	color: var(--qya-ink-soft);
+	font-size: 0.72rem;
+	line-height: 1.55;
+	text-align: left;
+}
+
+/* ---------- 表单字段 ---------- */
+#auth-page .qy-auth-fields {
+	display: flex;
+	flex-direction: column;
+	gap: 0.85rem;
+	margin-top: 1.25rem;
+}
+
+#auth-page .qy-auth-fields > div {
+	margin-top: 0;
+	margin-bottom: 0;
+}
+
+#auth-page .qy-auth-fields label {
+	display: block;
+	margin-bottom: 0.35rem;
+	color: var(--qya-ink-soft);
+	font-size: 0.78rem;
+	font-weight: 500;
+	line-height: 1.4;
+	letter-spacing: 0.02em;
+	text-align: left;
+}
+
+#auth-page .qy-auth-fields input {
+	box-sizing: border-box;
+	display: block;
+	width: 100%;
+	min-height: 2.75rem;
+	margin: 0;
+	padding: 0.62rem 0.85rem;
+	border: 1px solid var(--qya-line-strong);
+	border-radius: 11px;
+	background: var(--qya-field);
+	color: var(--qya-ink);
+	font-family: var(--qya-sans);
+	font-size: 0.875rem;
+	line-height: 1.35;
+	box-shadow: inset 0 1px 2px rgba(27, 41, 40, 0.05);
+	transition:
+		border-color 0.18s ease,
+		box-shadow 0.18s ease,
+		background-color 0.18s ease;
+}
+
+#auth-page .qy-auth-fields input::placeholder {
+	color: var(--qya-ink-muted);
+	opacity: 0.78;
+}
+
+#auth-page .qy-auth-fields input:hover {
+	border-color: rgba(15, 70, 67, 0.42);
+}
+
+#auth-page .qy-auth-fields input:focus,
+#auth-page .qy-auth-fields input:focus-visible {
+	border-color: var(--qya-pine);
+	outline: 2px solid rgba(15, 70, 67, 0.28);
+	outline-offset: 1px;
+	background: #fffefb;
+	box-shadow: inset 0 1px 2px rgba(27, 41, 40, 0.04);
+}
+
+#auth-page .qy-auth-fields input:-webkit-autofill {
+	-webkit-text-fill-color: var(--qya-ink);
+	box-shadow: inset 0 0 0 1000px var(--qya-field);
+	transition: background-color 9999s ease-out;
+}
+
+#auth-page .qy-auth-fields div.relative.flex.flex-1 {
+	box-sizing: border-box;
+	display: flex;
+	align-items: center;
+	width: 100%;
+	min-height: 2.75rem;
+	margin: 0;
+	padding-right: 0.15rem;
+	border: 1px solid var(--qya-line-strong);
+	border-radius: 11px;
+	background: var(--qya-field);
+	box-shadow: inset 0 1px 2px rgba(27, 41, 40, 0.05);
+	transition:
+		border-color 0.18s ease,
+		box-shadow 0.18s ease;
+}
+
+#auth-page .qy-auth-fields div.relative.flex.flex-1:focus-within {
+	border-color: var(--qya-pine);
+	box-shadow: 0 0 0 3px rgba(15, 70, 67, 0.24);
+	background: #fffefb;
+}
+
+#auth-page .qy-auth-fields div.relative.flex.flex-1 input {
+	flex: 1 1 auto;
+	min-width: 0;
+	border: 0;
+	border-radius: 11px 0 0 11px;
+	background: transparent;
+	box-shadow: none;
+	outline: none;
+}
+
+#auth-page .qy-auth-fields div.relative.flex.flex-1 input:focus,
+#auth-page .qy-auth-fields div.relative.flex.flex-1 input:focus-visible {
+	border-color: transparent;
+	outline: none;
+	box-shadow: none;
+	background: transparent;
+}
+
+#auth-page .qy-auth-fields div.relative.flex.flex-1 button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: none;
+	min-width: 2.5rem;
+	width: 2.5rem;
+	min-height: 2.5rem;
+	height: 2.5rem;
+	padding: 0;
+	border: 0;
+	border-radius: 9px;
+	background: transparent;
+	color: var(--qya-ink-soft);
+	transition:
+		background-color 0.18s ease,
+		color 0.18s ease;
+}
+
+#auth-page .qy-auth-fields div.relative.flex.flex-1 button:hover {
+	background: rgba(15, 70, 67, 0.08);
+	color: var(--qya-pine);
+}
+
+#auth-page .qy-auth-fields div.relative.flex.flex-1 button:focus-visible {
+	outline: 2px solid var(--qya-accent);
+	outline-offset: 1px;
+}
+
+@media (pointer: coarse) {
+	#auth-page .qy-auth-fields div.relative.flex.flex-1 {
+		min-height: 3rem;
+		padding-right: 0.25rem;
+	}
+
+	#auth-page .qy-auth-fields div.relative.flex.flex-1 button {
+		min-width: 2.75rem;
+		width: 2.75rem;
+		min-height: 2.75rem;
+		height: 2.75rem;
+	}
+}
+
+/* ---------- 提交按钮 / 切换 / 分隔 / 第三方登录 ---------- */
+#auth-page .qy-auth-actions {
+	margin-top: 1.3rem;
+}
+
+#auth-page .qy-auth-submit {
+	min-height: 2.9rem;
+	border: 1px solid rgba(8, 47, 48, 0.55);
+	border-radius: 999px;
+	background: var(--qya-pine);
+	color: #f8f3e7;
+	font-family: var(--qya-sans);
+	font-size: 0.875rem;
+	font-weight: 500;
+	line-height: 1.4;
+	letter-spacing: 0.03em;
+	cursor: pointer;
+	box-shadow:
+		0 14px 26px -16px rgba(8, 47, 48, 0.8),
+		inset 0 1px 0 rgba(255, 255, 255, 0.14);
+	transition:
+		background-color 0.18s ease,
+		transform 0.18s ease,
+		box-shadow 0.18s ease;
+}
+
+#auth-page .qy-auth-submit:hover {
+	background: var(--qya-pine-hover);
+	color: #fffaf0;
+	box-shadow:
+		0 18px 30px -16px rgba(8, 47, 48, 0.85),
+		inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+#auth-page .qy-auth-submit:active {
+	transform: translateY(1px);
+}
+
+#auth-page .qy-auth-submit:focus-visible {
+	outline: 2px solid var(--qya-gold);
+	outline-offset: 2px;
+}
+
+#auth-page .qy-auth-submit[aria-disabled='true'] {
+	opacity: 0.62;
+	cursor: default;
+}
+
+#auth-page .qy-auth-switch {
+	margin-top: 1rem;
+	color: var(--qya-ink-soft);
+	font-size: 0.8125rem;
+	line-height: 1.5;
+}
+
+#auth-page .qy-auth-switch button {
+	color: var(--qya-pine);
+	font-weight: 600;
+	text-decoration: underline;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 3px;
+	transition: color 0.18s ease;
+}
+
+#auth-page .qy-auth-switch button:hover {
+	color: var(--qya-accent);
+}
+
+#auth-page .qy-auth-switch button:focus-visible {
+	outline: 2px solid var(--qya-accent);
+	outline-offset: 2px;
+	border-radius: 4px;
+}
+
+#auth-page .qy-auth-divider {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.35rem;
+	margin: 0.35rem 0;
+}
+
+#auth-page .qy-auth-divider hr {
+	flex: 1 1 auto;
+	width: auto;
+	height: 1px;
+	margin: 0.9rem 0;
+	border: 0;
+	background: linear-gradient(
+		90deg,
+		rgba(27, 41, 40, 0) 0%,
+		var(--qya-line-strong) 50%,
+		rgba(27, 41, 40, 0) 100%
+	);
+}
+
+#auth-page .qy-auth-divider span {
+	padding: 0 0.5rem;
+	background: transparent;
+	color: var(--qya-ink-muted);
+	font-family: var(--qya-sans);
+	font-size: 0.72rem;
+	font-weight: 500;
+	letter-spacing: 0.16em;
+	text-transform: uppercase;
+}
+
+#auth-page .qy-auth-oauth {
+	gap: 0.55rem;
+}
+
+#auth-page .qy-auth-oauth-btn {
+	min-height: 2.75rem;
+	border: 1px solid var(--qya-line-strong);
+	border-radius: 999px;
+	background: var(--qya-paper-hi);
+	color: var(--qya-ink);
+	font-family: var(--qya-sans);
+	font-size: 0.8125rem;
+	font-weight: 500;
+	line-height: 1.4;
+	cursor: pointer;
+	box-shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset;
+	transition:
+		background-color 0.18s ease,
+		border-color 0.18s ease,
+		color 0.18s ease;
+}
+
+#auth-page .qy-auth-oauth-btn:hover {
+	background: #fffdf7;
+	border-color: rgba(15, 70, 67, 0.48);
+	color: var(--qya-pine);
+}
+
+#auth-page .qy-auth-oauth-btn:focus-visible {
+	outline: 2px solid var(--qya-accent);
+	outline-offset: 2px;
+}
+
+#auth-page .qy-auth-oauth-btn svg {
+	flex: none;
+}
+
+#auth-page .qy-auth-alt {
+	margin-top: 0.65rem;
+}
+
+#auth-page .qy-auth-alt-toggle {
+	justify-content: center;
+	color: var(--qya-pine);
+	font-family: var(--qya-sans);
+	font-size: 0.78rem;
+	font-weight: 600;
+	line-height: 1.5;
+	text-decoration: underline;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 3px;
+	transition: color 0.18s ease;
+}
+
+#auth-page .qy-auth-alt-toggle:hover {
+	color: var(--qya-accent);
+}
+
+#auth-page .qy-auth-alt-toggle:focus-visible {
+	outline: 2px solid var(--qya-accent);
+	outline-offset: 2px;
+	border-radius: 6px;
+}
+
+#auth-page .qy-auth-footer {
+	width: 100%;
+	max-width: 27rem;
+	margin: 0.9rem auto 0;
+	text-align: center;
+	color: var(--qya-ink-muted);
+	font-size: 0.7rem;
+	line-height: 1.6;
+}
+
+#auth-page .qy-auth-footer .marked {
+	color: var(--qya-ink-muted);
+}
+
+#auth-page .qy-auth-footer .marked p {
+	margin: 0;
+}
+
+#auth-page .qy-auth-footer .marked a {
+	color: var(--qya-pine);
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+
+#auth-page .qy-auth-footer .marked a:hover {
+	color: var(--qya-accent);
+}
+
+/* ---------- MFA / 待审批 / 受信头自动登录 ---------- */
+#auth-page .qy-auth-mfa {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 27rem;
+	margin: 0 auto;
+	padding: clamp(1.4rem, 3vw, 2rem);
+	border: 1px solid rgba(27, 41, 40, 0.14);
+	border-radius: 22px;
+	background-color: var(--qya-paper);
+	background-image: var(--qya-grain);
+	background-blend-mode: multiply;
+	color: var(--qya-ink);
+	box-shadow:
+		0 30px 64px -30px rgba(0, 12, 14, 0.72),
+		0 1px 0 rgba(255, 255, 255, 0.68) inset;
+	text-align: left;
+	animation: qyAuthCardIn 0.5s cubic-bezier(0.22, 0.8, 0.3, 1) both;
+}
+
+#auth-page .qy-auth-mfa > div {
+	color: var(--qya-ink);
+}
+
+#auth-page .qy-auth-mfa h2 {
+	font-family: var(--qya-serif);
+	font-size: 1.2rem;
+	font-weight: 600;
+	line-height: 1.4;
+	color: var(--qya-ink);
+}
+
+#auth-page .qy-auth-mfa p {
+	color: var(--qya-ink-soft);
+}
+
+#auth-page .qy-auth-mfa p[role='alert'] {
+	color: #a3372a;
+}
+
+#auth-page .qy-auth-mfa label {
+	color: var(--qya-ink-soft);
+	font-size: 0.78rem;
+	font-weight: 500;
+	line-height: 1.5;
+}
+
+#auth-page .qy-auth-mfa input {
+	box-sizing: border-box;
+	display: block;
+	width: 100%;
+	min-height: 2.75rem;
+	margin-top: 0.4rem;
+	padding: 0.62rem 0.85rem;
+	border: 1px solid var(--qya-line-strong);
+	border-radius: 11px;
+	background: var(--qya-field);
+	color: var(--qya-ink);
+	font-family: var(--qya-sans);
+	font-size: 0.875rem;
+	outline: none;
+	box-shadow: inset 0 1px 2px rgba(27, 41, 40, 0.05);
+}
+
+#auth-page .qy-auth-mfa input:focus {
+	border-color: var(--qya-pine);
+	box-shadow: 0 0 0 3px rgba(15, 70, 67, 0.24);
+}
+
+#auth-page .qy-auth-mfa input::placeholder {
+	color: var(--qya-ink-muted);
+	opacity: 0.78;
+}
+
+#auth-page .qy-auth-mfa img {
+	margin: 0 auto;
+	padding: 0.375rem;
+	border-radius: 12px;
+	background: #fff;
+	border: 1px solid var(--qya-line);
+}
+
+#auth-page .qy-auth-mfa code {
+	background: var(--qya-paper-warm);
+	color: var(--qya-ink);
+	border: 1px solid var(--qya-line);
+}
+
+#auth-page .qy-auth-mfa summary {
+	color: var(--qya-pine);
+}
+
+#auth-page .qy-auth-mfa button {
+	font-family: var(--qya-sans);
+	color: var(--qya-pine);
+	transition:
+		color 0.18s ease,
+		background-color 0.18s ease;
+}
+
+#auth-page .qy-auth-mfa button:hover {
+	color: var(--qya-pine-deep);
+}
+
+#auth-page .qy-auth-mfa button.w-full {
+	min-height: 2.75rem;
+	border-radius: 999px;
+	background: var(--qya-pine);
+	color: #f8f3e7;
+	font-weight: 500;
+	box-shadow: 0 14px 26px -16px rgba(8, 47, 48, 0.8);
+}
+
+#auth-page .qy-auth-mfa button.w-full:hover {
+	background: var(--qya-pine-hover);
+	color: #fffaf0;
+}
+
+#auth-page .qy-auth-mfa button:focus-visible {
+	outline: 2px solid var(--qya-accent);
+	outline-offset: 2px;
+	border-radius: 6px;
+}
+
+#auth-page .qy-auth-pending {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 27rem;
+	margin: 0 auto;
+	padding: 1.15rem 1.35rem;
+	border: 1px solid rgba(27, 41, 40, 0.14);
+	border-radius: 18px;
+	background-color: var(--qya-paper);
+	background-image: var(--qya-grain);
+	background-blend-mode: multiply;
+	color: var(--qya-ink);
+	font-size: 0.9rem;
+	line-height: 1.6;
+	text-align: center;
+	box-shadow:
+		0 24px 48px -26px rgba(0, 12, 14, 0.7),
+		0 1px 0 rgba(255, 255, 255, 0.65) inset;
+	animation: qyAuthCardIn 0.5s cubic-bezier(0.22, 0.8, 0.3, 1) both;
+}
+
+#auth-page .qy-auth-signing-in {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 27rem;
+	margin: 0 auto;
+	padding: 1.35rem 1.5rem;
+	border: 1px solid rgba(235, 244, 231, 0.22);
+	border-radius: 18px;
+	background: rgba(7, 38, 39, 0.5);
+	box-shadow: 0 24px 48px -30px rgba(0, 10, 12, 0.75);
+	backdrop-filter: blur(12px);
+	-webkit-backdrop-filter: blur(12px);
+	animation: qyAuthCardIn 0.5s cubic-bezier(0.22, 0.8, 0.3, 1) both;
+}
+
+#auth-page .qy-auth-signing-in .qy-auth-signing-row {
+	color: var(--qya-on-dark);
+	font-family: var(--qya-serif);
+	font-size: 1.15rem;
+	font-weight: 500;
+	line-height: 1.45;
+	letter-spacing: 0.02em;
+	text-shadow: 0 2px 18px rgba(0, 20, 20, 0.55);
+}
+
+#auth-page .qy-auth-signing-in svg {
+	color: var(--qya-on-dark);
+}
+
+/* ---------- 固定角标 Logo（保留原位置与来源，仅加柔和玻璃托底） ---------- */
+#auth-page .qy-auth-corner-logo > .flex {
+	padding: 0.42rem;
+	border: 1px solid rgba(235, 244, 231, 0.22);
+	border-radius: 999px;
+	background: rgba(7, 38, 39, 0.46);
+	backdrop-filter: blur(8px);
+	-webkit-backdrop-filter: blur(8px);
+	box-shadow: 0 10px 24px -16px rgba(0, 10, 12, 0.8);
+}
+
+#auth-page .qy-auth-corner-logo #logo {
+	box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18);
+}
+
+/* ---------- 场景外观变体（沿用 html[data-qy-scene]） ---------- */
+html[data-qy-scene='plain'] #auth-page .qy-auth-scene {
+	opacity: 0.5;
+}
+
+html[data-qy-scene='mist'] #auth-page .qy-auth-scene-svg {
+	filter: brightness(1.08) saturate(0.86);
+}
+
+html[data-qy-scene='mist'] #auth-page .qy-auth-name,
+html[data-qy-scene='mist'] #auth-page .qy-auth-signing-row {
+	text-shadow:
+		0 2px 26px rgba(0, 20, 20, 0.72),
+		0 1px 2px rgba(0, 20, 20, 0.5);
+}
+
+html[data-qy-scene='dusk'] #auth-page .qy-auth-scene-svg {
+	filter: saturate(1.06);
+}
+
+/* ---------- 响应式 ---------- */
+@media (max-width: 900px) {
+	#auth-page .qy-auth-layout {
+		grid-template-columns: minmax(0, 1fr);
+		align-content: center;
+		justify-items: center;
+		gap: 1.5rem;
+		padding: 4.75rem 1.25rem 2.5rem;
+	}
+
+	#auth-page .qy-auth-stage {
+		align-items: center;
+		text-align: center;
+	}
+
+	#auth-page .qy-auth-brand {
+		justify-content: center;
+	}
+
+	#auth-page .qy-auth-attribution {
+		align-self: center;
+	}
+
+	#auth-page .qy-auth-panel {
+		justify-self: center;
+		align-items: center;
+	}
+}
+
+@media (max-width: 420px) {
+	#auth-page .qy-auth-layout {
+		gap: 1.15rem;
+		padding: 4.5rem 0.9rem 2rem;
+	}
+
+	#auth-page .qy-auth-name {
+		font-size: 1.8rem;
+	}
+
+	#auth-page #auth-login-card {
+		padding: 1.25rem 1.15rem;
+		border-radius: 18px;
+	}
+
+	#auth-page .qy-auth-mfa {
+		padding: 1.25rem 1.1rem;
+		border-radius: 18px;
+	}
+}
+
+/* ---------- 减弱动态 ---------- */
+@media (prefers-reduced-motion: reduce) {
+	#auth-page .qya-cloud,
+	#auth-page .qya-mist,
+	#auth-page .qya-firefly,
+	#auth-page #auth-login-card,
+	#auth-page .qy-auth-mfa,
+	#auth-page .qy-auth-pending,
+	#auth-page .qy-auth-signing-in {
+		animation: none;
+	}
+
+	#auth-page .qy-auth-submit,
+	#auth-page .qy-auth-oauth-btn,
+	#auth-page .qy-auth-fields input,
+	#auth-page .qy-auth-fields div.relative.flex.flex-1 {
+		transition: none;
+	}
+}

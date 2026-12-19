@@ -21,7 +21,7 @@
 	import type { i18n as i18nType } from 'i18next';
 
 	const i18n = getContext<Writable<i18nType>>('i18n');
-	const { workspaceActions, workspaceCounts } = getContext<WorkspaceContext>('workspace');
+	const { workspaceCounts } = getContext<WorkspaceContext>('workspace');
 	$: copy = createBilingual($i18n.language);
 
 	import { WEBUI_NAME, user } from '$lib/stores';
@@ -34,6 +34,7 @@
 	} from '$lib/documents/portable-export';
 	import DocumentWorkspaceNav from './Knowledge/DocumentWorkspaceNav.svelte';
 	import KnowledgeArchiveRestore from './Knowledge/KnowledgeArchiveRestore.svelte';
+	import { mergeKnowledgePage } from './Knowledge/knowledge-pagination';
 
 	import { capitalizeFirstLetter } from '$lib/utils';
 
@@ -107,17 +108,7 @@
 	let itemsLoading = false;
 	let itemsError = '';
 
-	$: if (loaded) {
-		workspaceActions.set([
-			{
-				id: 'knowledge-new',
-				label: $i18n.t('Create'),
-				onClick: () => {
-					showCreateModal = true;
-				}
-			}
-		]);
-	}
+	$: canCreate = $user?.role === 'admin' || !!$user?.permissions?.workspace?.knowledge;
 
 	const handleSearchInput = () => {
 		searchController?.abort();
@@ -160,7 +151,7 @@
 	};
 
 	const loadMoreItems = async () => {
-		if (allItemsLoaded) return;
+		if (allItemsLoaded || itemsLoading) return;
 		page += 1;
 		await getItemsPage();
 	};
@@ -220,20 +211,9 @@
 			total = res.total;
 			workspaceCounts.update((counts) => ({ ...counts, knowledge: total }));
 			const pageItems: KnowledgeListItem[] = res.items ?? [];
-
-			if ((pageItems ?? []).length === 0) {
-				allItemsLoaded = true;
-			} else {
-				allItemsLoaded = false;
-			}
-
-			if (items && page > 1) {
-				const existingIds = new Set(items.map((item) => item.id));
-				const newItems = pageItems.filter((item) => !existingIds.has(item.id));
-				items = [...items, ...newItems];
-			} else {
-				items = pageItems;
-			}
+			const merged = mergeKnowledgePage(items, pageItems, res.total, page);
+			items = merged.items;
+			allItemsLoaded = merged.allItemsLoaded;
 		}
 
 		itemsLoading = false;
@@ -439,29 +419,44 @@
 			class="qy-knowledge-sheet qy-knowledge-list space-y-0"
 		>
 			<div class="qy-knowledge-heading">
-				<h2>{$i18n.t('Knowledge')}</h2>
-				<p>{copy('按主题整理的资料与文档', 'Reference libraries, organized by topic')}</p>
-			</div>
-			<div class="qy-knowledge-nav px-1 pt-0.5 md:px-2">
-				<DocumentWorkspaceNav active="knowledge" />
-			</div>
-			<div class="qy-knowledge-tools flex h-8 w-full items-center gap-2">
-			<div class="flex min-w-0 flex-1">
-				<div class=" self-center ml-1 mr-3">
-					<Search className="size-3.5" />
+				<div class="qy-knowledge-heading__text min-w-0">
+					<h2>{$i18n.t('Knowledge')}</h2>
+					<p>{copy('按主题整理的资料与文档', 'Reference libraries, organized by topic')}</p>
 				</div>
-				<input
-					class=" w-full text-sm py-1 rounded-r-xl outline-hidden bg-transparent"
-					data-focus-fallback
-					bind:value={query}
-					on:input={handleSearchInput}
-					aria-label={$i18n.t('Search Knowledge')}
-					placeholder={$i18n.t('Search Knowledge')}
-				/>
-				{#if query}
-					<div class="self-center pl-1.5 translate-y-[0.5px] rounded-l-xl bg-transparent">
+				<div class="qy-knowledge-heading__actions flex min-w-0 flex-wrap items-center justify-end gap-1.5">
+					{#if canCreate}
 						<button
-							class="py-0.5 rounded-full transition hover:text-base-900 dark:hover:text-base-100 text-base-500 dark:text-base-400 px-0"
+							type="button"
+							class="qy-knowledge-create inline-flex h-8 shrink-0 items-center justify-center rounded-lg px-3 text-xs font-medium transition"
+							data-testid="knowledge-create-button"
+							on:click={() => {
+								showCreateModal = true;
+							}}
+						>
+							{$i18n.t('Create')}
+						</button>
+					{/if}
+					<KnowledgeArchiveRestore items={items} onRestored={init} />
+					<DocumentWorkspaceNav active="knowledge" />
+				</div>
+			</div>
+			<div class="qy-knowledge-tools flex w-full flex-wrap items-center gap-2">
+				<div class="qy-knowledge-search flex min-w-0 flex-1 items-center gap-1.5">
+					<div class="qy-knowledge-search__icon flex shrink-0 items-center">
+						<Search className="size-3.5" />
+					</div>
+					<input
+						class="qy-knowledge-search__input w-full min-w-0 bg-transparent text-sm outline-hidden"
+						data-focus-fallback
+						bind:value={query}
+						on:input={handleSearchInput}
+						aria-label={$i18n.t('Search Knowledge')}
+						placeholder={$i18n.t('Search Knowledge')}
+					/>
+					{#if query}
+						<button
+							type="button"
+							class="qy-knowledge-search__clear inline-flex shrink-0 items-center justify-center rounded-lg"
 							aria-label={$i18n.t('Clear search')}
 							on:click={() => {
 								query = '';
@@ -470,56 +465,52 @@
 						>
 							<XMark className="size-3" strokeWidth="2" />
 						</button>
-					</div>
-				{/if}
-			</div>
+					{/if}
+				</div>
 
-			<div
-				class="flex max-w-[55%] shrink-0 overflow-x-auto scrollbar-none"
-				bind:this={tagsContainerElement}
-				on:wheel={(e) => {
-					if (e.deltaY !== 0) {
-						e.preventDefault();
-						e.currentTarget.scrollLeft += e.deltaY;
-					}
-				}}
-			>
 				<div
-					class="flex w-fit gap-0.5 text-center text-sm rounded-full bg-transparent whitespace-nowrap"
+					class="qy-knowledge-filters flex min-w-0 max-w-full shrink-0 items-center overflow-x-auto scrollbar-none"
+					bind:this={tagsContainerElement}
+					on:wheel={(e) => {
+						if (e.deltaY !== 0) {
+							e.preventDefault();
+							e.currentTarget.scrollLeft += e.deltaY;
+						}
+					}}
 				>
-					<ViewSelector
-						bind:value={viewOption}
-						align="end"
-						onChange={async (value) => {
-							localStorage.workspaceViewOption = value;
+					<div class="flex w-fit gap-0.5 whitespace-nowrap text-center text-sm">
+						<ViewSelector
+							bind:value={viewOption}
+							align="end"
+							onChange={async (value) => {
+								localStorage.workspaceViewOption = value;
 
-							await tick();
-						}}
-					/>
+								await tick();
+							}}
+						/>
 
-					<TagSelector
-						bind:value={sourceOption}
-						align="end"
-						placeholder={$i18n.t('All Sources')}
-						items={[
-							{ value: 'local', label: $i18n.t('Local') },
-							{ value: 'external', label: $i18n.t('Connected') }
-						]}
-						onChange={async () => {
-							localStorage.workspaceKnowledgeSourceOption = sourceOption;
-							await tick();
-						}}
-					/>
+						<TagSelector
+							bind:value={sourceOption}
+							align="end"
+							placeholder={$i18n.t('All Sources')}
+							items={[
+								{ value: 'local', label: $i18n.t('Local') },
+								{ value: 'external', label: $i18n.t('Connected') }
+							]}
+							onChange={async () => {
+								localStorage.workspaceKnowledgeSourceOption = sourceOption;
+								await tick();
+							}}
+						/>
+					</div>
 				</div>
 			</div>
-			<KnowledgeArchiveRestore items={items} onRestored={init} />
-		</div>
 
 		{#if items !== null && total !== null}
 			{#if (items ?? []).length !== 0}
 				<div class="@container">
 					<div
-						class="qy-knowledge-columns grid grid-cols-[minmax(0,1fr)_9rem_8rem_9.5rem] items-center gap-x-4 px-2 @max-[48rem]:grid-cols-[minmax(0,1fr)_7rem_9.5rem] @max-[48rem]:gap-x-3 @max-[36rem]:grid-cols-[minmax(0,1fr)_9.5rem] @max-[36rem]:gap-x-2 min-h-6 text-xs text-base-500 dark:text-base-400"
+						class="qy-knowledge-columns grid grid-cols-[minmax(0,1fr)_9rem_8rem_9.5rem] items-center gap-x-4 px-2 @max-[48rem]:grid-cols-[minmax(0,1fr)_7rem_9.5rem] @max-[48rem]:gap-x-3 @max-[36rem]:grid-cols-[minmax(0,1fr)_auto] @max-[36rem]:gap-x-2 min-h-6 text-xs text-base-500 dark:text-base-400"
 					>
 						<button
 							class="flex min-w-0 flex-1 items-center gap-1 py-0.5 text-left"
@@ -559,7 +550,7 @@
 						{#each items as item}
 							{@const metaPreview = getKnowledgeMetaPreview(item)}
 							<div
-								class="qy-knowledge-row grid grid-cols-[minmax(0,1fr)_9rem_8rem_9.5rem] items-center gap-x-4 px-2 @max-[48rem]:grid-cols-[minmax(0,1fr)_7rem_9.5rem] @max-[48rem]:gap-x-3 @max-[36rem]:grid-cols-[minmax(0,1fr)_9.5rem] @max-[36rem]:gap-x-2 min-h-12 rounded-lg py-1.5 hover:bg-base-1000/[0.03] dark:hover:bg-base-0/[0.03] group cursor-pointer text-left"
+								class="qy-knowledge-row grid grid-cols-[minmax(0,1fr)_9rem_8rem_9.5rem] items-center gap-x-4 px-2 @max-[48rem]:grid-cols-[minmax(0,1fr)_7rem_9.5rem] @max-[48rem]:gap-x-3 @max-[36rem]:grid-cols-[minmax(0,1fr)_auto] @max-[36rem]:gap-x-2 min-h-12 rounded-lg py-1.5 group cursor-pointer text-left"
 								role="presentation"
 								on:click={(e) => {
 									if (shouldIgnoreRowClick(e.target)) return;
@@ -572,45 +563,51 @@
 											<div class="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
 												<Tooltip
 													content={item?.description ?? item.name}
-													className="min-w-0"
+													className="qy-knowledge-title-wrap min-w-0"
 													placement="top-start"
 												>
 													{#if !item?.meta?.document}
 														<a
 															href={`/workspace/knowledge/${item.id}`}
-															class="focus-ring block truncate rounded text-[0.8125rem] leading-5 text-base-800 group-hover:underline focus-visible:underline dark:text-base-200"
-															>{item.name}</a
+															class="qy-knowledge-title focus-ring flex min-w-0 items-center rounded text-[0.8125rem] leading-5 text-base-800 group-hover:underline focus-visible:underline dark:text-base-200"
+															><span class="qy-knowledge-title__text block min-w-0 truncate"
+																>{item.name}</span
+															></a
 														>
 													{:else}
 														<span
-															class="block truncate text-[0.8125rem] leading-5 text-base-800 group-hover:underline dark:text-base-200"
-															>{item.name}</span
+															class="qy-knowledge-title flex min-w-0 items-center text-[0.8125rem] leading-5 text-base-800 group-hover:underline dark:text-base-200"
+															><span class="qy-knowledge-title__text block min-w-0 truncate"
+																>{item.name}</span
+															></span
 														>
 													{/if}
 												</Tooltip>
 												{#if !item?.write_access || item?.meta?.source === 'external'}
-													<Badge type="subtle" content={$i18n.t('Read Only')} />
-												{/if}
+													<span class="qy-knowledge-badges inline-flex shrink-0 items-center gap-1">
+														<Badge type="subtle" content={$i18n.t('Read Only')} />
 
-												{#if item?.meta?.source === 'external'}
-													<Badge
-														type="muted"
-														content={item?.meta?.external?.provider ?? $i18n.t('Connected')}
-													/>
+														{#if item?.meta?.source === 'external'}
+															<Badge
+																type="muted"
+																content={item?.meta?.external?.provider ?? $i18n.t('Connected')}
+															/>
+														{/if}
+													</span>
 												{/if}
 											</div>
 										</div>
 
-										<div class="mt-0.5 min-w-0">
+										<div class="qy-knowledge-meta mt-0.5 min-w-0">
 											{#if metaPreview}
 												<Tooltip content={metaPreview} className="min-w-0" placement="top-start">
-													<div class="truncate text-xs leading-4 text-base-500 dark:text-base-400">
+													<div class="qy-knowledge-meta-line truncate text-xs leading-4 text-base-500 dark:text-base-400">
 														{metaPreview}
 													</div>
 												</Tooltip>
 											{/if}
 											{#if exportingIds.has(item.id)}
-												<div class="truncate text-[0.6875rem] leading-4 text-amber-700 dark:text-amber-300">
+												<div class="qy-knowledge-export truncate text-[0.6875rem] leading-4 text-amber-700 dark:text-amber-300">
 													{copy('正在导出', 'Exporting')} {exportProgressById[item.id] || ''}
 												</div>
 											{/if}
@@ -618,7 +615,7 @@
 									</div>
 								</div>
 
-								<div class="@max-[48rem]:hidden min-w-0 text-xs text-base-600 dark:text-base-400">
+								<div class="qy-knowledge-owner @max-[48rem]:hidden min-w-0 text-xs text-base-600 dark:text-base-400">
 									<ProfilePreview
 										user={item?.user ?? null}
 										side="bottom"
@@ -643,9 +640,9 @@
 									content={dayjs(item.updated_at * 1000)
 										.locale($i18n.language)
 										.format('LLLL')}
-									className="@max-[36rem]:hidden min-w-0"
+									className="qy-knowledge-time @max-[36rem]:hidden min-w-0"
 								>
-									<div class="shrink-0 truncate text-xs leading-5 text-base-500 dark:text-base-400">
+									<div class="qy-knowledge-time-text shrink-0 truncate text-xs leading-5 text-base-500 dark:text-base-400">
 										{dayjs(item.updated_at * 1000)
 											.locale($i18n.language)
 											.fromNow()}

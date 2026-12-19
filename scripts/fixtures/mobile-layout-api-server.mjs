@@ -705,7 +705,7 @@ function event(kind, details = {}) {
 	if (events.length > 500) events.splice(0, events.length - 500);
 }
 
-function api(pathname) {
+function api(pathname, searchParams = new URLSearchParams()) {
 	if (pathname === '/api/v1/providers')
 		return {
 			object: 'list',
@@ -962,21 +962,150 @@ function api(pathname) {
 	if (pathname === '/api/v1/notes/reading-long-note/chats') return [];
 
 	if (pathname === '/api/v1/notes/search') return { items: [readingNote], total: 1 };
-	if (pathname === '/api/v1/knowledge/search')
+	if (pathname === '/api/v1/knowledge/search') {
+		// Real backends paginate: the single fixture knowledge base is on page 1
+		// and page 2+ is a real (empty) page, so "load more" settles.
+		const page = Math.max(1, Number.parseInt(searchParams.get('page') ?? '1', 10) || 1);
+		const items =
+			page <= 1
+				? [
+						{
+							id: 'reading-kb',
+							name: '课堂资料',
+							description: '可读性验收',
+							user_id: userId,
+							created_at: now,
+							updated_at: now,
+							file_count: 1
+						}
+					]
+				: [];
+		return { items, total: 1 };
+	}
+	if (pathname === '/api/v1/knowledge/reading-md-kb/documents/reading-md-file') {
 		return {
-			items: [
-				{
-					id: 'reading-kb',
-					name: '课堂资料',
-					description: '可读性验收',
-					user_id: userId,
-					created_at: now,
-					updated_at: now,
-					file_count: 1
-				}
-			],
-			total: 1
+			file_id: 'reading-md-file',
+			filename: readingMdFileName,
+			content: readingMdContent,
+			version: '1',
+			attachments: [],
+			index_state: 'indexed'
 		};
+	}
+	if (pathname === '/api/v1/search') {
+		const q = (searchParams.get('q') ?? '').trim().toLowerCase();
+		const kind = (searchParams.get('kind') ?? 'all').trim();
+		const sharing = (searchParams.get('sharing') ?? 'all').trim();
+		const scope = (searchParams.get('scope') ?? '').trim();
+		const page = Math.max(1, Number.parseInt(searchParams.get('page') ?? '1', 10) || 1);
+		const all = [
+			{
+				id: 'knowledge:reading-md-kb',
+				kind: 'knowledge',
+				title: '信号与系统课堂资料',
+				context: 'Personal knowledge',
+				snippet: '傅里叶变换与频域分析课堂资料',
+				preview: '傅里叶变换与频域分析课堂资料，含课件与讲义。',
+				url: '/workspace/knowledge/reading-md-kb',
+				updated_at: now - 400,
+				shared: false,
+				pinned: false
+			},
+			{
+				id: 'knowledge_file:reading-md-file',
+				kind: 'knowledge_file',
+				title: readingMdFileName,
+				context: 'Personal knowledge',
+				snippet: '第三章 傅里叶变换与频域分析：这一章把时域信号放到频域中观察。',
+				preview: readingMdContent,
+				url: '/workspace/knowledge/reading-md-kb?file=reading-md-file',
+				updated_at: now - 300,
+				shared: false,
+				pinned: false,
+				knowledge_id: 'reading-md-kb',
+				file_id: 'reading-md-file'
+			},
+			{
+				id: 'note:reading-long-note',
+				kind: 'note',
+				title: '信号与系统超长中文标题笔记：傅里叶变换与频域分析以及拉普拉斯变换课堂复习整理',
+				context: 'Personal note',
+				snippet: '傅里叶级数与频谱：周期信号可以展开为正弦与余弦信号的线性组合。',
+				preview: '傅里叶级数与频谱：周期信号可以展开为正弦与余弦信号的线性组合。',
+				url: '/notes/reading-long-note',
+				updated_at: now - 200,
+				shared: false,
+				pinned: true
+			},
+			{
+				id: 'note:reading-note',
+				kind: 'note',
+				title: '目录与全屏验收',
+				context: 'Personal note',
+				snippet: '课堂正文。',
+				preview: '课堂正文。',
+				url: '/notes/reading-note',
+				updated_at: now - 150,
+				shared: false,
+				pinned: false
+			},
+			{
+				id: 'recording:recording-fixture',
+				kind: 'recording',
+				title: '课堂录音.wav',
+				context: 'Personal recording',
+				snippet: '老师讲课。同学提问。',
+				preview: '老师讲课。\n\n同学提问。',
+				url: '/notes/recordings?id=recording-fixture',
+				updated_at: now - 100,
+				shared: false,
+				pinned: false,
+				recording_id: 'recording-fixture'
+			},
+			{
+				id: 'chat:layout-fixture',
+				kind: 'chat',
+				title: '安卓布局专项验收',
+				context: 'Personal chat',
+				snippet: '请检查移动端长消息、代码块、表格、操作按钮和输入框。',
+				preview: '请检查移动端长消息、代码块、表格、操作按钮和输入框。',
+				url: '/c/layout-fixture',
+				updated_at: now - 60,
+				shared: false,
+				pinned: false
+			},
+			{
+				id: 'message:fixture-assistant',
+				kind: 'message',
+				title: '助手回复：安卓布局专项验收',
+				context: 'Personal chat',
+				snippet: '这是一段用于验证手机布局的长文本。',
+				preview: '这是一段用于验证手机布局的长文本。',
+				url: '/c/layout-fixture?message=fixture-assistant',
+				updated_at: now - 50,
+				shared: false,
+				pinned: false
+			}
+		];
+		const matches = all.filter((item) => {
+			if (kind && kind !== 'all' && item.kind !== kind) return false;
+			if (sharing === 'mine' && item.shared) return false;
+			if (sharing === 'shared' && !item.shared) return false;
+			if (scope) return false;
+			if (!q) return true;
+			return `${item.title}\n${item.snippet}\n${item.preview}\n${item.context}`
+				.toLowerCase()
+				.includes(q);
+		});
+		const pageSize = 20;
+		const start = (page - 1) * pageSize;
+		return {
+			items: matches.slice(start, start + pageSize),
+			has_more: start + pageSize < matches.length,
+			scopes: [],
+			kinds: ['chat', 'message', 'note', 'recording', 'knowledge', 'knowledge_file']
+		};
+	}
 	if (pathname === '/api/v1/recordings/config')
 		return {
 			max_size_mb: 500,
@@ -1923,7 +2052,7 @@ const server = createServer(async (request, response) => {
 			send(response, 200, {});
 			return;
 		}
-		const body = api(url.pathname);
+		const body = api(url.pathname, url.searchParams);
 		if (body !== undefined) {
 			event('api', { path: url.pathname });
 			send(response, 200, body);

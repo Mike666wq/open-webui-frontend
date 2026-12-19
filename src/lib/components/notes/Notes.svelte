@@ -489,7 +489,7 @@
 			</div>
 		</DeleteConfirmDialog>
 
-		<div data-page-toolbar class="qy-notes-topbar flex items-center gap-0.5 md:gap-1 mb-1">
+		<div data-page-toolbar class="qy-notes-topbar flex items-center gap-0.5 md:gap-1">
 			{#if $mobile}
 				<div class="{$showSidebar ? 'md:hidden' : ''} flex flex-none items-center">
 					<Tooltip
@@ -511,15 +511,16 @@
 				</div>
 			{/if}
 
-			<div class="flex w-full items-center">
-				<div class="flex items-center gap-1 py-1 min-w-0">
-					<span class="qy-notes-title min-w-fit px-1 text-sm select-none">{$i18n.t('Notes')}</span>
-					<span class="qy-notes-count text-sm mist-text-muted">
+			<div class="qy-notes-heading flex w-full min-w-0 flex-wrap items-end justify-between gap-2">
+				<div class="qy-notes-heading__text flex min-w-0 items-baseline gap-2 px-1">
+					<h2 class="qy-notes-title min-w-fit select-none">{$i18n.t('Notes')}</h2>
+					<span class="qy-notes-count mist-text-muted">
 						{total === null ? '' : formatNumber(total)}
 					</span>
 				</div>
 
-				<div class="ml-auto flex items-center gap-1">
+				<div class="qy-notes-heading__actions flex min-w-0 flex-wrap items-center justify-end gap-1.5">
+					<DocumentWorkspaceNav active="notes" />
 					<SplitCreateButton
 						actions={[
 							{
@@ -557,10 +558,6 @@
 			</div>
 		</div>
 
-		<div class="qy-notes-nav px-1 pt-0.5 md:px-2">
-			<DocumentWorkspaceNav active="notes" />
-		</div>
-
 		{#if itemsError && !itemsLoading}
 			<div
 				role="alert"
@@ -578,36 +575,37 @@
 			</div>
 		{/if}
 
-		<div class="qy-notes-body space-y-1">
-			<div class="qy-notes-tools flex h-8 flex-1 items-center w-full gap-2">
-				<div class="flex min-w-0 flex-1 items-center">
-					<div class=" self-center ml-1 mr-3">
+		<div class="qy-notes-body space-y-0">
+			<div class="qy-notes-tools flex w-full flex-wrap items-center gap-2">
+				<div class="qy-notes-search flex min-w-0 flex-1 items-center gap-1.5">
+					<div class="qy-notes-search__icon flex shrink-0 items-center">
 						<Search className="size-3.5" />
 					</div>
 					<input
-						class=" w-full text-sm py-1 rounded-r-xl outline-hidden bg-transparent"
+						class="qy-notes-search__input w-full min-w-0 bg-transparent text-sm outline-hidden"
 						bind:value={query}
 						on:input={handleSearchInput}
+						aria-label={$i18n.t('Search Notes')}
 						placeholder={$i18n.t('Search Notes')}
 					/>
 
 					{#if query}
-						<div class="self-center pl-1.5 translate-y-[0.5px] rounded-l-xl bg-transparent">
-							<button
-								class="p-0.5 rounded-full hover:bg-gray-100 dark:hover:bg-gray-900 transition"
-								on:click={() => {
-									query = '';
-									handleSearchInput();
-								}}
-							>
-								<XMark className="size-3" strokeWidth="2" />
-							</button>
-						</div>
+						<button
+							type="button"
+							class="qy-notes-search__clear inline-flex shrink-0 items-center justify-center rounded-lg"
+							aria-label={$i18n.t('Clear search')}
+							on:click={() => {
+								query = '';
+								handleSearchInput();
+							}}
+						>
+							<XMark className="size-3" strokeWidth="2" />
+						</button>
 					{/if}
 				</div>
 
 				<div
-					class="flex max-w-[55%] shrink-0 overflow-x-auto scrollbar-none"
+					class="qy-notes-filters flex min-w-0 max-w-full shrink-0 items-center overflow-x-auto scrollbar-none"
 					on:wheel={(e) => {
 						if (e.deltaY !== 0) {
 							e.preventDefault();
@@ -616,7 +614,7 @@
 					}}
 				>
 					<div
-						class="flex w-fit gap-0.5 text-center text-sm rounded-full bg-transparent whitespace-nowrap"
+						class="flex w-fit gap-0.5 text-center text-sm whitespace-nowrap"
 					>
 						<DropdownOptions
 							align="end"

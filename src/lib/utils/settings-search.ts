@@ -6,6 +6,8 @@ export type SettingsTab = {
 	titleKey: string;
 	title?: string;
 	searchPrefixes: string[];
+	/** Extra localized aliases (for example reading/壁纸) for a tab with few translated keys. */
+	keywords?: string[];
 };
 export type SettingsAccessContext = { user: any; config: any };
 export type SettingsSearchIndex = { id: string; entries: string[][] }[];
@@ -48,8 +50,13 @@ export function buildSettingsSearchIndex(
 	return tabs.map((tab) => {
 		const location = [
 			...variants(tab.titleKey),
+			...(tab.title ? [normalizeSettingsSearch(tab.title)] : []),
 			...variants(tab.id.startsWith('admin:') ? 'Admin' : 'Personal')
-		];
+		].filter(Boolean);
+		const keywords = (tab.keywords ?? [])
+			.map((keyword) => normalizeSettingsSearch(keyword))
+			.filter(Boolean)
+			.map((keyword) => [keyword, ...location]);
 		const entries = keys
 			.filter(
 				(key) =>
@@ -62,7 +69,7 @@ export function buildSettingsSearchIndex(
 				...location
 			]);
 		// The tab itself is always a destination, including panels with only dynamic records.
-		return { id: tab.id, entries: [location, ...entries] };
+		return { id: tab.id, entries: [location, ...keywords, ...entries] };
 	});
 }
 

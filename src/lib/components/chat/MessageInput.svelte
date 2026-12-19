@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { resolveMachineTarget } from '$lib/apis/machines';
-	import type { MachineContext } from '$lib/types';
+	import type { AppLayoutContext, MachineContext } from '$lib/types';
 	import {
 		estimateTokens,
 		estimateMessagesTokens,
@@ -129,6 +129,10 @@
 	import CodeBrackets from '../icons/CodeBrackets.svelte';
 	import ValvesModal from '../workspace/common/ValvesModal.svelte';
 	import Note from '../icons/Note.svelte';
+	import Database from '../icons/Database.svelte';
+	import PageEdit from '../icons/PageEdit.svelte';
+	import DocumentArrowUp from '../icons/DocumentArrowUp.svelte';
+	import { createBilingual, type BilingualCopy } from '$lib/utils/bilingual';
 	import AskUserCard from './AskUserCard.svelte';
 	import { goto } from '$app/navigation';
 	import InputModal from '../common/InputModal.svelte';
@@ -139,10 +143,14 @@
 	import StatusDetails from './StatusDetails.svelte';
 	import { getChatContext } from '$lib/components/chat/context';
 	import { machineIdOf } from '$lib/utils/machines';
+	import { isMaterialAskFile, materialFileHref } from './materialAsk';
 
 	const { models, temporary, getCurrentDirectory } = getChatContext();
 
 	const i18n: any = getContext('i18n');
+	const appLayout = getContext<AppLayoutContext | undefined>('appLayout');
+	let copy: BilingualCopy = createBilingual($i18n?.language);
+	$: copy = createBilingual($i18n?.language);
 	export let selectedMachineId: Pick<Writable<string | null>, 'subscribe' | 'set'>;
 	export let machineSkills: Writable<any[]>;
 
@@ -263,6 +271,11 @@
 	// The dialog records this when it opens and closes itself if the chat moves.
 	$: answerImportChatKey = `${chatId || ''}`;
 	export let files: any[] = [];
+	export let materialAsk: {
+		knowledgeId?: string;
+		fileId?: string;
+		fileName?: string;
+	} | null = null;
 
 	export let selectedToolIds: string[] = [];
 	export let selectedSkillIds: string[] = [];
@@ -803,7 +816,7 @@
 	let chatInputElement: RichTextInput;
 	let modelSelector;
 
-	let filesInputElement;
+	let filesInputElement: HTMLInputElement;
 	let commandsElement;
 
 	let inputFiles;
@@ -894,6 +907,43 @@
 			fileUploadCapableModels.length === selectedModelIds.length) &&
 		($_user?.role === 'admin' || $_user?.permissions?.chat?.file_upload);
 
+	// Qiyue Q&A workspace: surface the existing source pickers (knowledge, notes,
+	// local upload) ahead of the composer on a fresh chat. Each action only opens
+	// the existing picker/menu and never submits a message by itself.
+	let canAttachKnowledge = false;
+	let canAttachNotes = false;
+	let canUploadSource = false;
+	let showSourceBar = false;
+
+	$: canAttachKnowledge = fileUploadEnabled && !!$visibleControls['chat.attach_knowledge'];
+	$: canAttachNotes =
+		fileUploadEnabled &&
+		($config?.features?.enable_notes ?? false) &&
+		($_user?.role === 'admin' || ($_user?.permissions?.features?.notes ?? true)) &&
+		!!$visibleControls['chat.attach_notes'];
+	$: canUploadSource = fileUploadEnabled;
+	$: showSourceBar =
+		!embedded &&
+		!chatId &&
+		!history?.currentId &&
+		files.length === 0 &&
+		!generating &&
+		!isActive &&
+		!disabled &&
+		(canAttachKnowledge || canAttachNotes || canUploadSource);
+
+	const openAttachTab = (tab: 'knowledge' | 'notes') => {
+		if (tab === 'knowledge' && !canAttachKnowledge) return;
+		if (tab === 'notes' && !canAttachNotes) return;
+		inputMenuTab = tab;
+		showInputMenu = true;
+	};
+
+	const openFilePicker = () => {
+		if (!canUploadSource) return;
+		filesInputElement?.click();
+	};
+
 	let webSearchCapableModels = [];
 	$: webSearchCapableModels = getCapableModelIds(
 		selectedModelIds,
@@ -921,6 +971,55 @@
 		'code_interpreter',
 		modelCapabilitiesById
 	);
+
+	// Knowledge file → Q&A handoff: show the referenced material explicitly and
+	// only remove/open it on a click. Nothing here submits the question.
+	let activeMaterialAsk: typeof materialAsk = null;
+	let activeMaterialAskFile: any = null;
+	let activeMaterialName = '';
+	let activeMaterialAskHref = '';
+	$: activeMaterialAsk =
+		materialAsk &&
+		materialAsk.knowledgeId &&
+		materialAsk.fileId &&
+		files.some((file) => isMaterialAskFile(file, materialAsk))
+			? materialAsk
+			: null;
+	$: activeMaterialAskFile = activeMaterialAsk
+		? files.find((file) => isMaterialAskFile(file, activeMaterialAsk))
+		: null;
+	$: activeMaterialName = String(
+		activeMaterialAsk?.fileName ||
+			activeMaterialAskFile?.name ||
+			activeMaterialAskFile?.meta?.name ||
+			activeMaterialAskFile?.filename ||
+			copy('资料', 'Material')
+	);
+	$: activeMaterialAskHref = activeMaterialAsk
+		? materialFileHref(activeMaterialAsk.knowledgeId, activeMaterialAsk.fileId)
+		: '';
+
+	const removeMaterialAskFile = () => {
+		if (!activeMaterialAsk) return;
+		const index = files.findIndex((file) => isMaterialAskFile(file, activeMaterialAsk));
+		if (index >= 0) {
+			files.splice(index, 1);
+			files = files;
+		}
+		dispatch('removeMaterialAsk');
+	};
+
+	const openMaterialAskFile = (event: MouseEvent) => {
+		if (!activeMaterialAsk || !activeMaterialAskHref) return;
+		if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+			return;
+		if (!appLayout?.openPageTab) return;
+		event.preventDefault();
+		appLayout.openPageTab({
+			href: activeMaterialAskHref,
+			label: activeMaterialAsk.fileName || activeMaterialName
+		});
+	};
 
 	// With no machine yet, the menu still shows when the user may create one: it holds New machine.
 	let canCreateMachine = false;
@@ -2167,6 +2266,52 @@
 							on:click={() => createMessagePair(prompt)}
 						/>
 
+						{#if showSourceBar}
+							<div
+								class="qy-chat-sourcebar"
+								role="group"
+								aria-label={copy('资料来源', 'Question sources')}
+							>
+								<div class="qy-chat-sourcebar__label">
+									<span class="qy-chat-sourcebar__title">{copy('资料来源', 'Sources')}</span>
+									<span class="qy-chat-sourcebar__hint">
+										{copy(
+											'只加入本次提问，不会自动发送',
+											'Added to this question only — never sent automatically'
+										)}
+									</span>
+								</div>
+								<div class="qy-chat-sourcebar__actions">
+									{#if canAttachKnowledge}
+										<button
+											type="button"
+											class="qy-chat-source-btn"
+											on:click={() => openAttachTab('knowledge')}
+										>
+											<Database className="size-4" strokeWidth="1.5" />
+											<span>{copy('选择知识库', 'Knowledge base')}</span>
+										</button>
+									{/if}
+									{#if canAttachNotes}
+										<button
+											type="button"
+											class="qy-chat-source-btn"
+											on:click={() => openAttachTab('notes')}
+										>
+											<PageEdit className="size-4" strokeWidth="1.5" />
+											<span>{copy('引用笔记', 'Cite a note')}</span>
+										</button>
+									{/if}
+									{#if canUploadSource}
+										<button type="button" class="qy-chat-source-btn" on:click={openFilePicker}>
+											<DocumentArrowUp className="size-4" strokeWidth="1.5" />
+											<span>{copy('上传资料', 'Upload a file')}</span>
+										</button>
+									{/if}
+								</div>
+							</div>
+						{/if}
+
 						{#if askUser?.show}
 							<div class="mx-1">
 								{#key askUser.id}
@@ -2245,6 +2390,7 @@
 						<div
 							id={inputId === 'chat-input' ? 'message-input-container' : `${inputId}-wrapper`}
 							data-composer-id={inputId}
+							data-qy-temporary={$temporary ? 'true' : undefined}
 							inert={disabled && !isActive}
 							class="flex-1 flex flex-col relative w-full shadow-[0_6px_24px_-4px_rgba(0,0,0,0.1)] rounded-3xl border {$temporary
 								? 'border-dashed border-base-300/70 dark:border-base-700/70'
@@ -2280,6 +2426,62 @@
 												<XMark />
 											</button>
 										</div>
+									</div>
+								</div>
+							{/if}
+
+							{#if files.length > 0 && !embedded}
+								<div class="qy-chat-context-head">
+									<span class="qy-chat-context-head__label">
+										{copy('本次上下文', 'Context for this question')}
+									</span>
+									<span class="qy-chat-context-head__meta">
+										{copy(
+											`${files.length} 项 · 只在你提交时随提问发送`,
+											`${files.length} item${files.length === 1 ? '' : 's'} · sent only when you submit`
+										)}
+									</span>
+								</div>
+							{/if}
+
+							{#if activeMaterialAsk && !embedded}
+								<div
+									class="qy-chat-material-ref"
+									data-qy-material-ref
+									data-testid="material-ask-reference"
+									role="group"
+									aria-label={copy('正在引用的文件', 'Referenced file')}
+								>
+									<div class="qy-chat-material-ref__main">
+										<span class="qy-chat-material-ref__label">
+											{copy('正在引用资料', 'Referencing material')}
+										</span>
+										<span class="qy-chat-material-ref__name" title={activeMaterialName}>
+											{activeMaterialName}
+										</span>
+									</div>
+									<div class="qy-chat-material-ref__actions">
+										<button
+											type="button"
+											class="qy-chat-material-ref__remove"
+											data-qy-material-ref-remove
+											aria-label={copy('移除引用附件', 'Remove referenced attachment')}
+											on:click={removeMaterialAskFile}
+										>
+											{copy('移除附件', 'Remove attachment')}
+										</button>
+										{#if activeMaterialAskHref}
+											<a
+												class="qy-chat-material-ref__back"
+												data-qy-material-ref-back
+												data-qy-material-return
+												href={activeMaterialAskHref}
+												title={copy('回到当前文件', 'Back to this file')}
+												on:click={openMaterialAskFile}
+											>
+												{copy('回到当前文件', 'Back to this file')}
+											</a>
+										{/if}
 									</div>
 								</div>
 							{/if}
@@ -2373,6 +2575,12 @@
 												}}
 												on:dismiss={async () => {
 													// Remove from UI state
+													if (
+														activeMaterialAsk &&
+														isMaterialAskFile(files[fileIdx], activeMaterialAsk)
+													) {
+														dispatch('removeMaterialAsk');
+													}
 													files.splice(fileIdx, 1);
 													files = files;
 												}}

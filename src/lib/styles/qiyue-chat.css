@@ -1,0 +1,1248 @@
+/*
+ * Qiyue Q&A workspace surface for the main chat pane.
+ *
+ * Every selector is scoped to #chat-container.qy-chat-shell so embedded note
+ * assistant chats keep their host layout and styling. The token bridge reads
+ * the shared --qy-shell-* shell tokens first where they apply and falls back
+ * to the existing Qiyue paper palette (original / white / green / night) so
+ * the paper sheet, composer and message text keep readable contrast.
+ */
+
+#chat-container.qy-chat-shell {
+	--qy-chat-bg: var(--qy-shell-bg, var(--qy-scene-bg, transparent));
+	--qy-chat-ink: var(--qy-ink-c, var(--qy-ink, var(--qy-shell-ink, #1c2a35)));
+	--qy-chat-muted: var(--qy-muted-c, var(--qy-muted, var(--qy-shell-muted, #5c5a53)));
+	--qy-chat-line: var(--qy-line-c, var(--qy-line, var(--qy-shell-line, rgb(31 49 66 / 0.16))));
+	--qy-chat-accent: var(--qy-accent-c, var(--qy-accent, var(--qy-shell-accent, #24465e)));
+	--qy-chat-paper: var(--qy-paper-c, var(--qy-paper, #f7f1e6));
+	--qy-chat-panel: var(
+		--qy-panel-c,
+		var(--qy-panel, color-mix(in srgb, var(--qy-chat-paper) 88%, #fff))
+	);
+	--qy-chat-accent-soft: color-mix(in srgb, var(--qy-chat-accent) 11%, transparent);
+	--qy-chat-accent-line: color-mix(in srgb, var(--qy-chat-accent) 36%, transparent);
+	--qy-chat-shadow: color-mix(in srgb, var(--qy-chat-ink) 14%, transparent);
+
+	/*
+	 * Code and composer surfaces stay on the local paper (white, green,
+	 * night or original) instead of inheriting the OS dark editor surface.
+	 * Reader code tokens already clear 4.5:1 on --owui-code-bg; the
+	 * fallbacks mirror the studio palette when those tokens are absent.
+	 */
+	--qy-chat-code-bg: var(
+		--owui-code-bg,
+		color-mix(in srgb, var(--qy-chat-panel) 76%, var(--qy-chat-paper))
+	);
+	--qy-chat-code-gutter-bg: color-mix(in srgb, var(--qy-chat-code-bg) 84%, var(--qy-chat-panel));
+	--qy-chat-code-active-line: color-mix(in srgb, var(--qy-chat-accent) 8%, transparent);
+	--qy-chat-code-active-gutter: color-mix(
+		in srgb,
+		var(--qy-chat-accent) 12%,
+		var(--qy-chat-code-gutter-bg)
+	);
+	--qy-chat-code-selection: color-mix(in srgb, var(--qy-chat-accent) 26%, transparent);
+	--qy-chat-code-border: var(--owui-code-border, var(--qy-chat-line));
+	--qy-chat-code-header-bg: var(--owui-code-header-bg, var(--qy-chat-panel));
+	--qy-chat-code-header-ink: var(--owui-code-header-ink, var(--qy-chat-ink));
+	--qy-chat-code-header-muted: var(--owui-code-header-muted, var(--qy-chat-muted));
+	--qy-chat-code-ink: var(--owui-code-ink, var(--qy-chat-ink));
+	--qy-chat-code-muted: var(--owui-code-muted, var(--qy-chat-muted));
+	--qy-chat-code-syntax-comment: var(
+		--owui-code-syntax-comment,
+		color-mix(in srgb, var(--qy-chat-muted) 86%, var(--qy-chat-ink))
+	);
+	--qy-chat-code-syntax-keyword: var(
+		--owui-code-syntax-keyword,
+		color-mix(in srgb, #d97757 58%, var(--qy-chat-ink))
+	);
+	--qy-chat-code-syntax-string: var(
+		--owui-code-syntax-string,
+		color-mix(in srgb, #3d8b7a 58%, var(--qy-chat-ink))
+	);
+	--qy-chat-code-syntax-number: var(
+		--owui-code-syntax-number,
+		color-mix(in srgb, #4f78a8 60%, var(--qy-chat-ink))
+	);
+	--qy-chat-code-syntax-title: var(
+		--owui-code-syntax-title,
+		color-mix(in srgb, #9a6ab0 58%, var(--qy-chat-ink))
+	);
+	--qy-chat-code-syntax-builtin: var(
+		--owui-code-syntax-builtin,
+		color-mix(in srgb, #c08a3e 58%, var(--qy-chat-ink))
+	);
+	--qy-chat-code-syntax-attr: var(
+		--owui-code-syntax-attr,
+		color-mix(in srgb, #568a5d 58%, var(--qy-chat-ink))
+	);
+	--qy-chat-serif: var(
+		--qy-serif,
+		'Songti SC',
+		'STSong',
+		'Noto Serif CJK SC',
+		'Source Han Serif SC',
+		'SimSun',
+		'Times New Roman',
+		serif
+	);
+	--qy-chat-sans: var(
+		--qy-sans,
+		'PingFang SC',
+		'Hiragino Sans GB',
+		'Noto Sans CJK SC',
+		system-ui,
+		-apple-system,
+		sans-serif
+	);
+
+	box-sizing: border-box;
+	padding: 12px 14px 14px;
+	background-color: var(--qy-chat-bg);
+	color: var(--qy-chat-ink);
+	font-family: var(--qy-chat-sans);
+}
+
+/* Paper sheet sitting inside the scene/shell frame. */
+#chat-container.qy-chat-shell [data-main-chat-pane].qy-chat-sheet {
+	overflow: hidden;
+	color: var(--qy-chat-ink);
+	background-color: var(--qy-chat-paper);
+	border: 1px solid var(--qy-shell-line, var(--qy-chat-line));
+	border-radius: 18px;
+	box-shadow:
+		0 20px 54px var(--qy-chat-shadow),
+		0 2px 8px color-mix(in srgb, var(--qy-chat-ink) 8%, transparent);
+}
+
+#chat-container.qy-chat-shell #chat-pane.qy-chat-pane {
+	color: var(--qy-chat-ink);
+	background-color: transparent;
+}
+
+#chat-container.qy-chat-shell #messages-container {
+	scrollbar-color: color-mix(in srgb, var(--qy-chat-accent) 34%, transparent) transparent;
+}
+
+/* --------------------------------------------------------------------------
+ * Top bar / chat title
+ * ------------------------------------------------------------------------ */
+
+#chat-container.qy-chat-shell .qy-chat-topbar {
+	position: sticky;
+	top: 0;
+	z-index: 20;
+	margin-bottom: 0 !important;
+	padding: 8px 14px 6px !important;
+	background-color: color-mix(in srgb, var(--qy-chat-paper) 92%, transparent) !important;
+	border-bottom: 1px solid var(--qy-chat-line);
+	color: var(--qy-chat-ink) !important;
+	box-shadow: none !important;
+	-webkit-backdrop-filter: blur(12px) saturate(1.05);
+	backdrop-filter: blur(12px) saturate(1.05);
+}
+
+#chat-container.qy-chat-shell .qy-chat-topbar > div:first-of-type {
+	padding-inline: 0;
+}
+
+#chat-container.qy-chat-shell .qy-chat-topbar #navbar-bg-gradient-to-b {
+	display: none !important;
+}
+
+#chat-container.qy-chat-shell .qy-chat-titlebar {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	justify-content: center;
+	min-width: 0;
+	line-height: 1.25;
+}
+
+#chat-container.qy-chat-shell .qy-chat-overline {
+	display: block;
+	margin-bottom: 2px;
+	font-family: var(--qy-chat-sans);
+	font-size: 0.625rem;
+	font-weight: 600;
+	line-height: 1.4;
+	letter-spacing: 0.16em;
+	text-transform: uppercase;
+	color: var(--qy-chat-muted) !important;
+}
+
+#chat-container.qy-chat-shell .qy-chat-title {
+	max-width: 100%;
+	margin: 0;
+	font-family: var(--qy-chat-serif);
+	font-size: 0.9375rem !important;
+	font-weight: 600 !important;
+	line-height: 1.45;
+	letter-spacing: 0.015em;
+	color: var(--qy-chat-ink) !important;
+}
+
+#chat-container.qy-chat-shell .qy-chat-titlebar--new .qy-chat-title {
+	font-size: 1.0625rem !important;
+}
+
+#chat-container.qy-chat-shell .qy-chat-topbar button {
+	min-width: 32px;
+	min-height: 32px;
+	border-radius: 10px;
+	color: var(--qy-chat-muted);
+	transition:
+		background-color 0.16s ease,
+		color 0.16s ease;
+}
+
+#chat-container.qy-chat-shell .qy-chat-topbar button:hover {
+	background-color: var(--qy-chat-accent-soft) !important;
+	color: var(--qy-chat-accent) !important;
+}
+
+#chat-container.qy-chat-shell .qy-chat-topbar button:focus-visible {
+	outline: 2px solid var(--qy-chat-accent);
+	outline-offset: 2px;
+}
+
+#chat-container.qy-chat-shell .qy-chat-topbar > .w-full.z-30 {
+	color: var(--qy-chat-muted);
+}
+
+#chat-container.qy-chat-shell .qy-chat-topbar > .w-full.z-30 > div {
+	color: var(--qy-chat-muted) !important;
+}
+
+/* --------------------------------------------------------------------------
+ * Messages
+ * ------------------------------------------------------------------------ */
+
+#chat-container.qy-chat-shell .owui-messages {
+	padding-top: 0.75rem !important;
+	color: var(--qy-chat-ink) !important;
+}
+
+#chat-container.qy-chat-shell .owui-message-listitem {
+	padding-inline: clamp(0.875rem, 4vw, 2.75rem);
+	color: var(--qy-chat-ink);
+}
+
+#chat-container.qy-chat-shell .owui-message-listitem .markdown,
+#chat-container.qy-chat-shell .owui-message-listitem .markdown-prose {
+	color: var(--qy-chat-ink);
+}
+
+#chat-container.qy-chat-shell .owui-message-listitem .markdown a,
+#chat-container.qy-chat-shell .owui-message-listitem .markdown-prose a {
+	color: var(--qy-chat-accent);
+	text-decoration-color: var(--qy-chat-accent-line);
+}
+
+#chat-container.qy-chat-shell .owui-user-message .owui-user-bubble {
+	padding: 10px 16px !important;
+	color: var(--qy-chat-ink) !important;
+	background-color: var(--qy-chat-panel) !important;
+	border: 1px solid var(--qy-chat-line) !important;
+	border-radius: 16px !important;
+	box-shadow: 0 2px 10px color-mix(in srgb, var(--qy-chat-ink) 6%, transparent) !important;
+}
+
+#chat-container.qy-chat-shell .owui-user-message .owui-user-bubble .markdown-prose {
+	font-size: 0.9375rem !important;
+	line-height: 1.75 !important;
+	color: var(--qy-chat-ink) !important;
+}
+
+#chat-container.qy-chat-shell .owui-assistant-message > .owui-assistant-card {
+	padding: 16px 20px 12px !important;
+	color: var(--qy-chat-ink) !important;
+	background-color: color-mix(in srgb, var(--qy-chat-panel) 62%, var(--qy-chat-paper)) !important;
+	border: 1px solid var(--qy-chat-line) !important;
+	border-radius: 16px !important;
+	box-shadow: 0 8px 24px color-mix(in srgb, var(--qy-chat-ink) 6%, transparent) !important;
+	-webkit-backdrop-filter: none !important;
+	backdrop-filter: none !important;
+}
+
+#chat-container.qy-chat-shell .owui-assistant-card__header {
+	color: var(--qy-chat-muted) !important;
+}
+
+#chat-container.qy-chat-shell #response-message-model-name {
+	font-family: var(--qy-chat-sans);
+	font-weight: 600;
+	letter-spacing: 0.02em;
+	color: var(--qy-chat-muted) !important;
+}
+
+#chat-container.qy-chat-shell .owui-assistant-card .markdown,
+#chat-container.qy-chat-shell .owui-assistant-card .markdown-prose {
+	font-family: var(--qy-chat-serif);
+	font-size: 1rem !important;
+	line-height: 1.85 !important;
+	color: var(--qy-chat-ink) !important;
+}
+
+#chat-container.qy-chat-shell
+	.owui-assistant-card
+	.markdown-prose
+	:where(p, li, blockquote, td, th, h1, h2, h3, h4, h5, h6, strong, em) {
+	color: var(--qy-chat-ink) !important;
+}
+
+#chat-container.qy-chat-shell .owui-assistant-card .markdown-prose :where(pre, table) {
+	background-color: color-mix(in srgb, var(--qy-chat-paper) 70%, var(--qy-chat-panel)) !important;
+	border: 1px solid var(--qy-chat-line) !important;
+	border-radius: 12px;
+}
+
+#chat-container.qy-chat-shell .owui-message-listitem .markdown-prose code:not(pre code) {
+	color: var(--qy-chat-ink);
+	background-color: var(--qy-chat-accent-soft);
+	border: 1px solid var(--qy-chat-accent-line);
+	border-radius: 6px;
+}
+
+#chat-container.qy-chat-shell .owui-assistant-card .markdown-prose blockquote {
+	color: var(--qy-chat-muted);
+	border-inline-start: 2px solid var(--qy-chat-accent-line);
+}
+
+/* Tables follow the local paper instead of the dark translucent surface. */
+#chat-container.qy-chat-shell .owui-message-listitem .markdown-prose table {
+	color: var(--qy-chat-ink) !important;
+	background-color: color-mix(in srgb, var(--qy-chat-paper) 70%, var(--qy-chat-panel)) !important;
+	border-color: var(--qy-chat-line) !important;
+}
+
+#chat-container.qy-chat-shell .owui-message-listitem .markdown-prose thead,
+#chat-container.qy-chat-shell .owui-message-listitem .markdown-prose th {
+	color: var(--qy-chat-ink) !important;
+	background-color: color-mix(in srgb, var(--qy-chat-panel) 84%, var(--qy-chat-paper)) !important;
+	border-color: var(--qy-chat-line) !important;
+}
+
+#chat-container.qy-chat-shell .owui-message-listitem .markdown-prose td,
+#chat-container.qy-chat-shell .owui-message-listitem .markdown-prose tr {
+	color: var(--qy-chat-ink) !important;
+	background-color: transparent !important;
+	border-color: var(--qy-chat-line) !important;
+}
+
+/* Read-only highlight.js code blocks follow the same paper code surface. */
+#chat-container.qy-chat-shell .owui-message-listitem .markdown-prose pre,
+#chat-container.qy-chat-shell .owui-message-listitem .markdown-prose pre.hljs {
+	color: var(--qy-chat-code-ink) !important;
+	background-color: var(--qy-chat-code-bg) !important;
+	border: 1px solid var(--qy-chat-code-border) !important;
+	border-radius: 12px;
+}
+
+#chat-container.qy-chat-shell .owui-message-listitem .markdown-prose pre code {
+	color: inherit;
+	background-color: transparent !important;
+}
+
+#chat-container.qy-chat-shell
+	.owui-message-listitem
+	.markdown-prose
+	:is(.hljs-comment, .hljs-quote) {
+	color: var(--qy-chat-code-syntax-comment) !important;
+}
+
+#chat-container.qy-chat-shell
+	.owui-message-listitem
+	.markdown-prose
+	:is(.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-doctag) {
+	color: var(--qy-chat-code-syntax-keyword) !important;
+}
+
+#chat-container.qy-chat-shell
+	.owui-message-listitem
+	.markdown-prose
+	:is(.hljs-string, .hljs-regexp, .hljs-addition, .hljs-attribute) {
+	color: var(--qy-chat-code-syntax-string) !important;
+}
+
+#chat-container.qy-chat-shell
+	.owui-message-listitem
+	.markdown-prose
+	:is(.hljs-number, .hljs-symbol, .hljs-bullet) {
+	color: var(--qy-chat-code-syntax-number) !important;
+}
+
+#chat-container.qy-chat-shell
+	.owui-message-listitem
+	.markdown-prose
+	:is(.hljs-title, .hljs-section, .hljs-name) {
+	color: var(--qy-chat-code-syntax-title) !important;
+}
+
+#chat-container.qy-chat-shell
+	.owui-message-listitem
+	.markdown-prose
+	:is(.hljs-built_in, .hljs-type, .hljs-params, .hljs-variable) {
+	color: var(--qy-chat-code-syntax-builtin) !important;
+}
+
+/*
+ * CodeMirror inside chat: keep the editor theme and multi-colour syntax
+ * highlighting, but resolve its chrome and tokens against the active paper.
+ * The generated oneDark/baseTheme classes (.ͼo, .ͼp … .ͼ14 and .ͼ5, .ͼb … .ͼn)
+ * are overridden only under the chat shell; every mapped colour is one of
+ * the reader code tokens measured at >= 4.5:1 on --owui-code-bg.
+ */
+#chat-container.qy-chat-shell .cm-editor,
+#chat-container.qy-chat-shell .cm-editor.ͼo {
+	color: var(--qy-chat-code-ink) !important;
+	background-color: var(--qy-chat-code-bg) !important;
+	border: 0 !important;
+	border-radius: 0 !important;
+}
+
+#chat-container.qy-chat-shell .cm-scroller {
+	color: inherit !important;
+	background-color: transparent !important;
+}
+
+#chat-container.qy-chat-shell .cm-content {
+	color: var(--qy-chat-code-ink) !important;
+	background-color: transparent !important;
+	caret-color: var(--qy-chat-accent) !important;
+}
+
+#chat-container.qy-chat-shell .cm-line {
+	color: var(--qy-chat-code-ink) !important;
+}
+
+#chat-container.qy-chat-shell .cm-gutters {
+	color: var(--qy-chat-code-muted) !important;
+	background-color: var(--qy-chat-code-gutter-bg) !important;
+	border-inline-end: 1px solid var(--qy-chat-code-border) !important;
+}
+
+#chat-container.qy-chat-shell .cm-gutter,
+#chat-container.qy-chat-shell .cm-gutterElement {
+	color: var(--qy-chat-code-muted) !important;
+	background-color: transparent !important;
+}
+
+#chat-container.qy-chat-shell .cm-activeLine {
+	background-color: var(--qy-chat-code-active-line) !important;
+}
+
+#chat-container.qy-chat-shell .cm-activeLineGutter {
+	color: var(--qy-chat-code-ink) !important;
+	background-color: var(--qy-chat-code-active-gutter) !important;
+}
+
+#chat-container.qy-chat-shell .cm-cursor,
+#chat-container.qy-chat-shell .cm-dropCursor {
+	border-left-color: var(--qy-chat-accent) !important;
+}
+
+#chat-container.qy-chat-shell .cm-selectionBackground,
+#chat-container.qy-chat-shell
+	.cm-focused
+	> .cm-scroller
+	> .cm-selectionLayer
+	.cm-selectionBackground,
+#chat-container.qy-chat-shell .cm-content ::selection {
+	background-color: var(--qy-chat-code-selection) !important;
+}
+
+#chat-container.qy-chat-shell .cm-placeholder {
+	color: var(--qy-chat-code-muted) !important;
+	opacity: 1 !important;
+}
+
+#chat-container.qy-chat-shell .cm-foldPlaceholder {
+	color: var(--qy-chat-code-muted) !important;
+	background-color: var(--qy-chat-code-header-bg) !important;
+	border-color: var(--qy-chat-code-border) !important;
+}
+
+#chat-container.qy-chat-shell .cm-panels {
+	color: var(--qy-chat-code-header-ink) !important;
+	background-color: var(--qy-chat-code-header-bg) !important;
+}
+
+#chat-container.qy-chat-shell .cm-tooltip {
+	color: var(--qy-chat-code-header-ink) !important;
+	background-color: var(--qy-chat-code-header-bg) !important;
+	border-color: var(--qy-chat-code-border) !important;
+}
+
+/* oneDark token classes -> paper-safe reader code tokens. */
+#chat-container.qy-chat-shell .cm-editor :is(.ͼp, .ͼv, .ͼ11, .ͼ14) {
+	color: var(--qy-chat-code-syntax-keyword) !important;
+}
+
+#chat-container.qy-chat-shell .cm-editor :is(.ͼq, .ͼ10) {
+	color: var(--qy-chat-code-syntax-title) !important;
+}
+
+#chat-container.qy-chat-shell .cm-editor :is(.ͼr, .ͼu) {
+	color: var(--qy-chat-code-syntax-number) !important;
+}
+
+#chat-container.qy-chat-shell .cm-editor :is(.ͼs, .ͼ12) {
+	color: var(--qy-chat-code-syntax-builtin) !important;
+}
+
+#chat-container.qy-chat-shell .cm-editor .ͼt {
+	color: var(--qy-chat-code-ink) !important;
+}
+
+#chat-container.qy-chat-shell .cm-editor .ͼ13 {
+	color: var(--qy-chat-code-syntax-string) !important;
+}
+
+#chat-container.qy-chat-shell .cm-editor .ͼw {
+	color: var(--qy-chat-code-syntax-comment) !important;
+}
+
+/* Default (light) CodeMirror highlight classes -> the same paper tokens. */
+#chat-container.qy-chat-shell .cm-editor .ͼ5 {
+	color: var(--qy-chat-code-syntax-comment) !important;
+}
+
+#chat-container.qy-chat-shell .cm-editor :is(.ͼb, .ͼf, .ͼn) {
+	color: var(--qy-chat-code-syntax-keyword) !important;
+}
+
+#chat-container.qy-chat-shell .cm-editor :is(.ͼd, .ͼe) {
+	color: var(--qy-chat-code-syntax-string) !important;
+}
+
+#chat-container.qy-chat-shell .cm-editor :is(.ͼi, .ͼj) {
+	color: var(--qy-chat-code-syntax-number) !important;
+}
+
+#chat-container.qy-chat-shell .cm-editor :is(.ͼc, .ͼk) {
+	color: var(--qy-chat-code-syntax-builtin) !important;
+}
+
+#chat-container.qy-chat-shell .cm-editor :is(.ͼg, .ͼh, .ͼl) {
+	color: var(--qy-chat-code-syntax-title) !important;
+}
+
+#chat-container.qy-chat-shell .cm-editor .ͼm {
+	color: var(--qy-chat-code-syntax-comment) !important;
+}
+
+/* Code block header stays on the local panel rather than a dark card. */
+#chat-container.qy-chat-shell .markdown-prose div.relative:has(.cm-editor) > div.sticky {
+	color: var(--qy-chat-code-header-ink) !important;
+	background-color: var(--qy-chat-code-header-bg) !important;
+	border-color: var(--qy-chat-code-border) !important;
+}
+
+#chat-container.qy-chat-shell .markdown-prose div.relative:has(.cm-editor) > div.sticky button {
+	color: var(--qy-chat-code-header-muted) !important;
+	border-radius: 8px;
+}
+
+#chat-container.qy-chat-shell
+	.markdown-prose
+	div.relative:has(.cm-editor)
+	> div.sticky
+	button:hover {
+	color: var(--qy-chat-code-header-ink) !important;
+	background-color: var(--qy-chat-accent-soft) !important;
+}
+
+#chat-container.qy-chat-shell .owui-assistant-message .buttons,
+#chat-container.qy-chat-shell .owui-user-message > .flex-auto > .flex:last-child {
+	color: var(--qy-chat-muted) !important;
+}
+
+#chat-container.qy-chat-shell .owui-assistant-message .buttons button:hover,
+#chat-container.qy-chat-shell .owui-user-message > .flex-auto > .flex:last-child button:hover {
+	background-color: var(--qy-chat-accent-soft) !important;
+	color: var(--qy-chat-accent) !important;
+}
+
+/* --------------------------------------------------------------------------
+ * Composer + source actions
+ * ------------------------------------------------------------------------ */
+
+#chat-container.qy-chat-shell .qy-chat-composer {
+	padding-top: 4px;
+	background: linear-gradient(
+		to top,
+		color-mix(in srgb, var(--qy-chat-paper) 92%, transparent) 65%,
+		transparent
+	);
+}
+
+#chat-container.qy-chat-shell #message-input-container {
+	color: var(--qy-chat-ink) !important;
+	background-color: var(--qy-chat-panel) !important;
+	border: 1px solid var(--qy-chat-line) !important;
+	border-radius: 18px !important;
+	box-shadow:
+		0 10px 30px color-mix(in srgb, var(--qy-chat-ink) 8%, transparent),
+		inset 0 1px 0 color-mix(in srgb, var(--qy-chat-paper) 70%, transparent) !important;
+	-webkit-backdrop-filter: none !important;
+	backdrop-filter: none !important;
+	transition:
+		border-color 0.16s ease,
+		box-shadow 0.16s ease;
+}
+
+#chat-container.qy-chat-shell #message-input-container:focus-within {
+	border-color: var(--qy-chat-accent-line) !important;
+	box-shadow:
+		0 10px 30px color-mix(in srgb, var(--qy-chat-ink) 9%, transparent),
+		0 0 0 2px var(--qy-chat-accent-soft) !important;
+}
+
+#chat-container.qy-chat-shell #message-input-container[data-qy-temporary='true'] {
+	border-style: dashed !important;
+	border-color: color-mix(in srgb, var(--qy-chat-accent) 42%, var(--qy-chat-line)) !important;
+}
+
+#chat-container.qy-chat-shell #message-input-container .ProseMirror,
+#chat-container.qy-chat-shell #message-input-container #chat-input {
+	color: var(--qy-chat-ink) !important;
+	background-color: transparent !important;
+	caret-color: var(--qy-chat-accent) !important;
+}
+
+#chat-container.qy-chat-shell #message-input-container #chat-input-container {
+	color: var(--qy-chat-ink) !important;
+	background-color: transparent !important;
+}
+
+#chat-container.qy-chat-shell
+	#message-input-container
+	.ProseMirror
+	p.is-editor-empty:first-child::before,
+#chat-container.qy-chat-shell #message-input-container .ProseMirror p.is-editor-empty::before,
+#chat-container.qy-chat-shell #message-input-container .ProseMirror .is-empty::before {
+	color: var(--qy-chat-muted) !important;
+	opacity: 1 !important;
+}
+
+#chat-container.qy-chat-shell #message-input-container textarea::placeholder,
+#chat-container.qy-chat-shell #message-input-container input::placeholder {
+	color: var(--qy-chat-muted) !important;
+	opacity: 1 !important;
+}
+
+#chat-container.qy-chat-shell #message-input-container button {
+	border-radius: 10px;
+	color: var(--qy-chat-muted);
+	transition:
+		background-color 0.16s ease,
+		color 0.16s ease;
+}
+
+#chat-container.qy-chat-shell #message-input-container button:hover {
+	background-color: var(--qy-chat-accent-soft) !important;
+	color: var(--qy-chat-accent) !important;
+}
+
+#chat-container.qy-chat-shell #message-input-container #send-message-button,
+#chat-container.qy-chat-shell #message-input-container button[id$='-send-message-button'] {
+	min-width: 36px;
+	min-height: 36px;
+	padding: 0.375rem !important;
+	color: var(--qy-chat-paper) !important;
+	background-color: var(--qy-chat-accent) !important;
+	border-radius: 999px !important;
+	box-shadow: 0 4px 12px color-mix(in srgb, var(--qy-chat-accent) 24%, transparent) !important;
+}
+
+#chat-container.qy-chat-shell #message-input-container #send-message-button:hover,
+#chat-container.qy-chat-shell #message-input-container button[id$='-send-message-button']:hover {
+	color: var(--qy-chat-paper) !important;
+	background-color: color-mix(in srgb, var(--qy-chat-accent) 86%, var(--qy-chat-ink)) !important;
+}
+
+#chat-container.qy-chat-shell #message-input-container #send-message-button:disabled,
+#chat-container.qy-chat-shell #message-input-container button[id$='-send-message-button']:disabled {
+	color: color-mix(in srgb, var(--qy-chat-muted) 78%, var(--qy-chat-paper)) !important;
+	background-color: color-mix(in srgb, var(--qy-chat-muted) 26%, transparent) !important;
+	box-shadow: none !important;
+}
+
+#chat-container.qy-chat-shell .qy-chat-context-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 2px 10px;
+	padding: 10px 14px 0;
+	font-family: var(--qy-chat-sans);
+	font-size: 0.75rem;
+	line-height: 1.5;
+	color: var(--qy-chat-muted);
+}
+
+#chat-container.qy-chat-shell .qy-chat-context-head__label {
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	color: var(--qy-chat-accent);
+}
+
+#chat-container.qy-chat-shell .qy-chat-sourcebar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px 14px;
+	margin: 0 0 2px;
+	padding: 10px 12px;
+	color: var(--qy-chat-ink);
+	background-color: color-mix(in srgb, var(--qy-chat-panel) 76%, transparent);
+	border: 1px solid var(--qy-chat-line);
+	border-radius: 14px;
+}
+
+#chat-container.qy-chat-shell .qy-chat-sourcebar__label {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 4px 10px;
+	min-width: 0;
+}
+
+#chat-container.qy-chat-shell .qy-chat-sourcebar__title {
+	font-family: var(--qy-chat-serif);
+	font-size: 0.875rem;
+	font-weight: 600;
+	letter-spacing: 0.03em;
+	color: var(--qy-chat-ink);
+}
+
+#chat-container.qy-chat-shell .qy-chat-sourcebar__hint {
+	font-family: var(--qy-chat-sans);
+	font-size: 0.75rem;
+	line-height: 1.5;
+	color: var(--qy-chat-muted);
+}
+
+#chat-container.qy-chat-shell .qy-chat-sourcebar__actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+}
+
+#chat-container.qy-chat-shell .qy-chat-source-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 34px;
+	padding: 0 12px;
+	font-family: var(--qy-chat-sans);
+	font-size: 0.8125rem;
+	font-weight: 500;
+	line-height: 1.2;
+	white-space: nowrap;
+	cursor: pointer;
+	color: var(--qy-chat-ink);
+	background-color: var(--qy-chat-paper);
+	border: 1px solid var(--qy-chat-line);
+	border-radius: 999px;
+	transition:
+		background-color 0.16s ease,
+		border-color 0.16s ease,
+		color 0.16s ease;
+}
+
+#chat-container.qy-chat-shell .qy-chat-source-btn:hover {
+	color: var(--qy-chat-accent);
+	background-color: var(--qy-chat-accent-soft);
+	border-color: var(--qy-chat-accent-line);
+}
+
+#chat-container.qy-chat-shell .qy-chat-source-btn:focus-visible {
+	outline: 2px solid var(--qy-chat-accent);
+	outline-offset: 2px;
+}
+
+/* Referenced knowledge file handed off from the reader's "Ask about this file". */
+#chat-container.qy-chat-shell .qy-chat-material-ref {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px 10px;
+	box-sizing: border-box;
+	min-width: 0;
+	margin: 8px 10px 0;
+	padding: 8px 10px;
+	font-family: var(--qy-chat-sans);
+	font-size: 0.75rem;
+	line-height: 1.5;
+	color: var(--qy-chat-ink);
+	background-color: var(--qy-chat-accent-soft);
+	border: 1px solid var(--qy-chat-accent-line);
+	border-radius: 12px;
+}
+
+#chat-container.qy-chat-shell .qy-chat-material-ref__main {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 2px 8px;
+	flex: 1 1 12rem;
+	min-width: 0;
+}
+
+#chat-container.qy-chat-shell .qy-chat-material-ref__label {
+	flex: 0 0 auto;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	color: var(--qy-chat-accent);
+}
+
+#chat-container.qy-chat-shell .qy-chat-material-ref__name {
+	min-width: 0;
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-weight: 600;
+	color: var(--qy-chat-ink);
+}
+
+#chat-container.qy-chat-shell .qy-chat-material-ref__actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+}
+
+#chat-container.qy-chat-shell .qy-chat-material-ref__remove,
+#chat-container.qy-chat-shell .qy-chat-material-ref__back {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 32px;
+	padding: 0 10px;
+	font-family: var(--qy-chat-sans);
+	font-size: 0.75rem;
+	font-weight: 500;
+	line-height: 1.2;
+	white-space: nowrap;
+	text-decoration: none;
+	color: var(--qy-chat-ink);
+	background-color: var(--qy-chat-paper);
+	border: 1px solid var(--qy-chat-accent-line);
+	border-radius: 999px;
+	cursor: pointer;
+	transition:
+		background-color 0.16s ease,
+		border-color 0.16s ease,
+		color 0.16s ease;
+}
+
+#chat-container.qy-chat-shell .qy-chat-material-ref__remove:hover,
+#chat-container.qy-chat-shell .qy-chat-material-ref__back:hover {
+	color: var(--qy-chat-accent);
+	background-color: color-mix(in srgb, var(--qy-chat-accent) 6%, var(--qy-chat-paper));
+	border-color: var(--qy-chat-accent);
+}
+
+#chat-container.qy-chat-shell .qy-chat-material-ref__remove:focus-visible,
+#chat-container.qy-chat-shell .qy-chat-material-ref__back:focus-visible {
+	outline: 2px solid var(--qy-chat-accent);
+	outline-offset: 2px;
+}
+
+/* --------------------------------------------------------------------------
+ * Empty state (workspace landing + empty chat)
+ * ------------------------------------------------------------------------ */
+
+#chat-container.qy-chat-shell .qy-chat-empty:not(.qy-chat-empty--folder) {
+	max-width: 54rem;
+	margin: auto;
+	padding: clamp(1.5rem, 4vh, 3rem) clamp(1rem, 4vw, 2.75rem) 1.5rem;
+	text-align: left;
+	color: var(--qy-chat-ink);
+}
+
+#chat-container.qy-chat-shell .qy-chat-empty__intro {
+	display: flex;
+	justify-content: flex-start;
+	margin-bottom: 12px;
+}
+
+#chat-container.qy-chat-shell .qy-chat-kicker {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0;
+	font-family: var(--qy-chat-sans);
+	font-size: 0.6875rem;
+	font-weight: 600;
+	line-height: 1.5;
+	letter-spacing: 0.16em;
+	text-transform: uppercase;
+	color: var(--qy-chat-muted) !important;
+}
+
+#chat-container.qy-chat-shell .qy-chat-kicker::before {
+	content: '';
+	width: 20px;
+	height: 2px;
+	border-radius: 2px;
+	background-color: var(--qy-chat-accent);
+}
+
+#chat-container.qy-chat-shell .owui-home-hero.qy-chat-hero {
+	display: flex;
+	align-items: flex-start;
+	justify-content: flex-start;
+	width: 100%;
+	max-width: 44rem;
+	margin: 0 0 10px;
+	padding: 0;
+	text-align: left;
+	color: var(--qy-chat-ink) !important;
+	background-color: transparent !important;
+	border: 0 !important;
+	border-radius: 0 !important;
+	box-shadow: none !important;
+	-webkit-backdrop-filter: none !important;
+	backdrop-filter: none !important;
+}
+
+#chat-container.qy-chat-shell .owui-home-hero.qy-chat-hero > div,
+#chat-container.qy-chat-shell .owui-home-hero.qy-chat-hero > div > div {
+	align-items: flex-start;
+	justify-content: flex-start;
+	text-align: left;
+}
+
+#chat-container.qy-chat-shell .owui-home-hero.qy-chat-hero > div > div {
+	padding-inline: 0;
+}
+
+#chat-container.qy-chat-shell .owui-home-hero.qy-chat-hero h2 {
+	max-width: 100%;
+	margin: 0;
+	padding-inline: 0;
+	font-family: var(--qy-chat-serif);
+	font-size: clamp(1.625rem, 3vw, 2.125rem);
+	font-weight: 600;
+	line-height: 1.35;
+	letter-spacing: 0.015em;
+	color: var(--qy-chat-ink) !important;
+}
+
+#chat-container.qy-chat-shell .qy-chat-empty__hint {
+	max-width: 44rem;
+	margin: 0 0 6px;
+	padding: 0;
+	font-family: var(--qy-chat-sans);
+	font-size: 0.875rem;
+	line-height: 1.75;
+	text-align: left;
+	color: var(--qy-chat-muted) !important;
+}
+
+#chat-container.qy-chat-shell .qy-chat-empty .owui-home-composer.qy-chat-composer {
+	max-width: 48rem;
+	margin: 0 0 4px;
+	padding: 4px 0 6px;
+	text-align: left;
+}
+
+#chat-container.qy-chat-shell
+	.qy-chat-empty
+	.owui-home-composer.qy-chat-composer
+	> div[aria-hidden='true'] {
+	display: none;
+}
+
+#chat-container.qy-chat-shell .owui-home-notice {
+	margin-bottom: 8px;
+	padding: 3px 10px;
+	font-family: var(--qy-chat-sans);
+	font-size: 0.75rem;
+	color: var(--qy-chat-muted) !important;
+	background-color: color-mix(in srgb, var(--qy-chat-panel) 70%, transparent);
+	border: 1px dashed color-mix(in srgb, var(--qy-chat-accent) 42%, var(--qy-chat-line));
+	border-radius: 999px;
+}
+
+#chat-container.qy-chat-shell .owui-home-notice :where(span, svg) {
+	color: var(--qy-chat-muted) !important;
+}
+
+#chat-container.qy-chat-shell .qy-chat-secondary.owui-home-suggestions {
+	width: 100%;
+	max-width: 48rem;
+	margin: 12px 0 0;
+	padding: 14px 0 0;
+	text-align: left;
+	color: var(--qy-chat-muted) !important;
+	background-color: transparent !important;
+	border-top: 1px solid var(--qy-chat-line);
+	box-shadow: none !important;
+	-webkit-backdrop-filter: none !important;
+	backdrop-filter: none !important;
+}
+
+#chat-container.qy-chat-shell .qy-chat-secondary .mx-5 {
+	margin-inline: 0;
+}
+
+#chat-container.qy-chat-shell .qy-chat-secondary h3,
+#chat-container.qy-chat-shell .qy-chat-secondary [id$='-heading'] {
+	font-family: var(--qy-chat-sans);
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	color: var(--qy-chat-muted) !important;
+}
+
+#chat-container.qy-chat-shell .qy-chat-secondary button {
+	color: var(--qy-chat-ink);
+	border-radius: 10px;
+	transition:
+		background-color 0.16s ease,
+		color 0.16s ease;
+}
+
+#chat-container.qy-chat-shell .qy-chat-secondary button:hover {
+	color: var(--qy-chat-accent) !important;
+	background-color: var(--qy-chat-accent-soft) !important;
+}
+
+#chat-container.qy-chat-shell .qy-chat-secondary :where(.text-xs, .text-base-600, .text-base-400),
+#chat-container.qy-chat-shell .qy-chat-secondary [class*='mist-muted'] {
+	color: var(--qy-chat-muted) !important;
+}
+
+/**
+ * Empty-chat placeholder rendered inside the messages column
+ * (landingPageMode === 'chat').
+ */
+#chat-container.qy-chat-shell .qy-chat-placeholder {
+	width: 100%;
+	max-width: 54rem;
+	margin: auto;
+	padding: clamp(1.25rem, 4vh, 2.5rem) clamp(1rem, 4vw, 2.75rem) 1rem;
+	text-align: left;
+	color: var(--qy-chat-ink);
+}
+
+#chat-container.qy-chat-shell .qy-chat-placeholder__models {
+	margin-bottom: 8px;
+}
+
+#chat-container.qy-chat-shell .qy-chat-placeholder__hero.owui-home-hero {
+	display: flex;
+	align-items: flex-start;
+	justify-content: flex-start;
+	width: 100%;
+	max-width: 44rem;
+	margin: 0 0 8px;
+	padding: 0;
+	text-align: left;
+	color: var(--qy-chat-ink) !important;
+	background-color: transparent !important;
+	border: 0 !important;
+	border-radius: 0 !important;
+	box-shadow: none !important;
+	-webkit-backdrop-filter: none !important;
+	backdrop-filter: none !important;
+}
+
+#chat-container.qy-chat-shell .qy-chat-placeholder__hero.owui-home-hero > div {
+	text-align: left;
+}
+
+#chat-container.qy-chat-shell .qy-chat-placeholder__hero.owui-home-hero h2 {
+	font-family: var(--qy-chat-serif);
+	font-weight: 600;
+	letter-spacing: 0.015em;
+	color: var(--qy-chat-ink) !important;
+}
+
+#chat-container.qy-chat-shell .qy-chat-placeholder__hint {
+	max-width: 44rem;
+	margin: 0 0 10px;
+	font-family: var(--qy-chat-sans);
+	font-size: 0.875rem;
+	line-height: 1.75;
+	color: var(--qy-chat-muted) !important;
+}
+
+#chat-container.qy-chat-shell .qy-chat-placeholder__suggestions.owui-home-suggestions {
+	width: 100%;
+	max-width: 48rem;
+	min-height: 8rem;
+	padding-top: 12px;
+	text-align: left;
+	color: var(--qy-chat-muted) !important;
+	background-color: transparent !important;
+	border-top: 1px solid var(--qy-chat-line);
+	box-shadow: none !important;
+	-webkit-backdrop-filter: none !important;
+	backdrop-filter: none !important;
+}
+
+#chat-container.qy-chat-shell .qy-chat-placeholder__suggestions.owui-home-suggestions button:hover {
+	color: var(--qy-chat-accent) !important;
+	background-color: var(--qy-chat-accent-soft) !important;
+}
+
+#chat-container.qy-chat-shell
+	.qy-chat-placeholder__suggestions.owui-home-suggestions
+	button:hover
+	.text-sm {
+	color: var(--qy-chat-accent) !important;
+}
+
+#chat-container.qy-chat-shell
+	.qy-chat-placeholder__suggestions.owui-home-suggestions
+	:where(
+		.text-xs,
+		.text-base-400,
+		.text-base-500,
+		.text-base-600,
+		[class*='text-base-400'],
+		[class*='text-base-500'],
+		[class*='text-base-600']
+	) {
+	color: var(--qy-chat-muted) !important;
+}
+
+#chat-container.qy-chat-shell .qy-chat-placeholder__suggestions.owui-home-suggestions .text-sm {
+	color: var(--qy-chat-ink) !important;
+}
+
+/* --------------------------------------------------------------------------
+ * Narrow viewports: full-bleed paper sheet, stacked source actions
+ * ------------------------------------------------------------------------ */
+
+@media (max-width: 640px) {
+	#chat-container.qy-chat-shell {
+		padding: 0;
+	}
+
+	#chat-container.qy-chat-shell [data-main-chat-pane].qy-chat-sheet {
+		border: 0;
+		border-radius: 0;
+		box-shadow: none;
+	}
+
+	#chat-container.qy-chat-shell .qy-chat-topbar {
+		padding: 6px 8px 4px !important;
+	}
+
+	#chat-container.qy-chat-shell .qy-chat-topbar button {
+		min-width: 44px;
+		min-height: 44px;
+	}
+
+	#chat-container.qy-chat-shell .markdown-prose div.relative:has(.cm-editor) > div.sticky button {
+		min-width: 40px;
+		min-height: 40px;
+	}
+
+	#chat-container.qy-chat-shell .owui-assistant-message .buttons,
+	#chat-container.qy-chat-shell .owui-user-message > .flex-auto > .flex:last-child {
+		flex-wrap: wrap;
+		overflow-x: visible;
+		gap: 4px;
+	}
+
+	#chat-container.qy-chat-shell .owui-assistant-message .buttons button,
+	#chat-container.qy-chat-shell .owui-user-message > .flex-auto > .flex:last-child button {
+		min-width: 40px;
+		min-height: 40px;
+	}
+
+	#chat-container.qy-chat-shell #message-input-container button {
+		min-width: 40px;
+		min-height: 40px;
+	}
+
+	#chat-container.qy-chat-shell #message-input-container #send-message-button,
+	#chat-container.qy-chat-shell #message-input-container button[id$='-send-message-button'] {
+		min-width: 44px;
+		min-height: 44px;
+	}
+
+	#chat-container.qy-chat-shell .qy-chat-secondary button,
+	#chat-container.qy-chat-shell .qy-chat-placeholder__suggestions button {
+		min-height: 40px;
+	}
+
+	#chat-container.qy-chat-shell .qy-chat-overline {
+		display: none;
+	}
+
+	#chat-container.qy-chat-shell .qy-chat-titlebar {
+		justify-content: center;
+	}
+
+	#chat-container.qy-chat-shell .owui-messages {
+		padding-top: 0.5rem !important;
+	}
+
+	#chat-container.qy-chat-shell .owui-message-listitem {
+		padding-inline: 0.625rem;
+	}
+
+	#chat-container.qy-chat-shell .owui-assistant-message > .owui-assistant-card {
+		padding: 12px 14px 10px !important;
+	}
+
+	#chat-container.qy-chat-shell .qy-chat-empty-host {
+		align-items: flex-start;
+	}
+
+	#chat-container.qy-chat-shell .qy-chat-empty:not(.qy-chat-empty--folder) {
+		padding: 1.25rem 1rem 1rem;
+	}
+
+	#chat-container.qy-chat-shell .qy-chat-empty .owui-home-composer.qy-chat-composer,
+	#chat-container.qy-chat-shell .qy-chat-secondary.owui-home-suggestions {
+		max-width: 100%;
+	}
+
+	#chat-container.qy-chat-shell .qy-chat-sourcebar {
+		align-items: flex-start;
+		padding: 8px 10px;
+	}
+
+	#chat-container.qy-chat-shell .qy-chat-sourcebar__hint {
+		flex-basis: 100%;
+	}
+
+	#chat-container.qy-chat-shell .qy-chat-source-btn {
+		min-height: 40px;
+	}
+
+	#chat-container.qy-chat-shell .qy-chat-material-ref {
+		margin: 8px 6px 0;
+		padding: 8px;
+	}
+
+	#chat-container.qy-chat-shell .qy-chat-material-ref__main {
+		flex-basis: 100%;
+	}
+
+	#chat-container.qy-chat-shell .qy-chat-material-ref__actions {
+		width: 100%;
+	}
+
+	#chat-container.qy-chat-shell .qy-chat-material-ref__remove,
+	#chat-container.qy-chat-shell .qy-chat-material-ref__back {
+		flex: 1 1 8rem;
+		min-height: 40px;
+	}
+
+	#chat-container.qy-chat-shell .qy-chat-placeholder {
+		padding: 1.25rem 1rem 1rem;
+	}
+}

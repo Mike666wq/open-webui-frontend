@@ -19,6 +19,85 @@ export const SEARCH_KIND_ORDER: SearchKind[] = [
 	'knowledge_file'
 ];
 
+/**
+ * Product priority for the workspace search: materials (knowledge bases and
+ * their files), notes and recordings come first; chat stays available as a
+ * compatible secondary source.
+ */
+export const SEARCH_KIND_PRIORITY: SearchKind[] = [
+	'knowledge',
+	'knowledge_file',
+	'note',
+	'recording',
+	'chat',
+	'message'
+];
+
+const PRIORITY_INDEX = new Map<string, number>(
+	[...SEARCH_KIND_PRIORITY, 'unknown'].map((kind, index) => [kind, index])
+);
+
+const kindPriority = (kind: string): number =>
+	PRIORITY_INDEX.get(kind || 'unknown') ?? SEARCH_KIND_PRIORITY.length + 1;
+
+/** Reorder the kinds advertised by the API into the product priority order. */
+export function orderedSearchKinds(kinds: readonly string[]): SearchKind[] {
+	const available = new Set(
+		kinds.filter((kind): kind is SearchKind => SEARCH_KIND_PRIORITY.includes(kind as SearchKind))
+	);
+	return SEARCH_KIND_PRIORITY.filter((kind) => available.has(kind));
+}
+
+/** Stable sort that presents knowledge, files, notes and recordings before chat. */
+export function prioritizeSearchResults<T extends Pick<SearchResult, 'kind'>>(results: readonly T[]): T[] {
+	return results
+		.map((result, index) => ({ result, index }))
+		.sort(
+			(a, b) => kindPriority(a.result.kind) - kindPriority(b.result.kind) || a.index - b.index
+		)
+		.map(({ result }) => result);
+}
+
+export type SearchResultGroup<T extends Pick<SearchResult, 'kind'> = SearchResult> = {
+	kind: SearchKind;
+	items: { result: T; index: number }[];
+};
+
+/**
+ * Group results into priority ordered sections. `index` is the flat position
+ * after priority sorting, so keyboard selection can stay a single index.
+ */
+export function groupSearchResults<T extends Pick<SearchResult, 'kind'>>(
+	results: readonly T[]
+): SearchResultGroup<T>[] {
+	const sorted = prioritizeSearchResults(results);
+	const groups: SearchResultGroup<T>[] = [];
+	sorted.forEach((result, index) => {
+		let group = groups.find((entry) => entry.kind === result.kind);
+		if (!group) {
+			group = { kind: result.kind, items: [] };
+			groups.push(group);
+		}
+		group.items.push({ result, index });
+	});
+	return groups.sort((a, b) => kindPriority(a.kind) - kindPriority(b.kind));
+}
+
+/**
+ * Build the visible source/path trail for a search result:
+ * the folder, knowledge base or channel first, then the item title.
+ */
+export function searchResultPath(
+	result: Pick<SearchResult, 'kind' | 'context' | 'title'>,
+	localize: (value: string) => string = (value) => value
+): string[] {
+	const context = (result.context ?? '').trim();
+	const title = (result.title ?? '').trim();
+	const head = context ? localize(context) : localize(searchKindLabel(result.kind));
+	const segments = [head, title].map((segment) => segment.trim()).filter(Boolean);
+	return segments.length > 1 && segments[0] === segments[1] ? [segments[0]] : segments;
+}
+
 export const searchKindLabel = (kind: string): string =>
 	SEARCH_KIND_LABELS[kind as SearchKind] ?? SEARCH_KIND_LABELS.unknown;
 

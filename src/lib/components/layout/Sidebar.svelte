@@ -4,10 +4,11 @@
 	import { v4 as uuidv4 } from 'uuid';
 	import Sortable from 'sortablejs';
 
-	import { goto } from '$app/navigation';
+	import { goto, afterNavigate } from '$app/navigation';
 	import type { AppLayoutContext } from '$lib/types';
 	import { pageTabKey } from '$lib/components/chat/Tabs/tabs';
 	import { page } from '$app/stores';
+	import { subscribeShellHistory } from '$lib/utils/qiyue-shell-history';
 	import {
 		user,
 		chats,
@@ -18,6 +19,7 @@
 		showSidebar,
 		showTabs,
 		showSearch,
+		showSettings,
 		mobile,
 		pinnedChats,
 		pinnedNotes,
@@ -56,7 +58,32 @@
 
 	const i18n: any = getContext('i18n');
 	$: copy = createBilingual($i18n.language);
-	$: homeActive = isWorkspaceHomeUrl($page.url);
+	// 页签与对话用 history.replaceState 改地址而不更新 $page；与布局一致地桥接地址栏，
+	// 导航高亮（aria-current）随当前激活路由/页签立即更新。
+	let shellUrl: URL = $page.url;
+	$: shellUrl = $page.url;
+	$: homeActive =
+		typeof window === 'undefined' ? isWorkspaceHomeUrl($page.url) : isWorkspaceHomeUrl(shellUrl);
+	const syncShellFromLocation = () => {
+		if (typeof window === 'undefined') return;
+		const href = window.location.href;
+		if (shellUrl.href === href) return;
+		shellUrl = new URL(href);
+	};
+	afterNavigate(() => {
+		syncShellFromLocation();
+	});
+	onMount(() => {
+		let disposed = false;
+		const stopHistory = subscribeShellHistory(() => {
+			if (!disposed) syncShellFromLocation();
+		});
+		syncShellFromLocation();
+		return () => {
+			disposed = true;
+			stopHistory();
+		};
+	});
 	const appLayout = getContext<AppLayoutContext | undefined>('appLayout');
 	// Preserve the former app sidebar label for i18n extraction.
 	// t('App navigation')
@@ -120,6 +147,9 @@ import Tooltip from '../common/Tooltip.svelte';
 	import { createBilingual } from '$lib/utils/bilingual';
 	import { CHAT_HOME_HREF, isWorkspaceHomeUrl } from '$lib/utils/workspace-home';
 	import Appearance from '$lib/components/qiyue/Appearance.svelte';
+	import QiyueBrandMark from './QiyueBrandMark.svelte';
+	import ShellLayoutMenu from './ShellLayoutMenu.svelte';
+	import SettingsIcon from '../icons/Settings.svelte';
 	import HotkeyHint from '../common/HotkeyHint.svelte';
 	import Dropdown from '../common/Dropdown.svelte';
 	import DropdownMenu from '../common/DropdownMenu.svelte';
@@ -348,6 +378,11 @@ import Tooltip from '../common/Tooltip.svelte';
 
 	$: pinnedItems = $settings?.pinnedMenuItems ?? DEFAULT_PINNED_ITEMS;
 
+	// Default navigation reads 工作台 → 笔记 → 知识库 → 录音 → 对话; a user-saved drag order is respected.
+	$: shellNavItems = $settings?.pinnedMenuItems
+		? [...pinnedItems]
+		: ['notes', 'workspace', 'recordings'];
+
 	$: isMenuItemVisible = (id) => {
 		switch (id) {
 			case 'notes':
@@ -379,10 +414,31 @@ import Tooltip from '../common/Tooltip.svelte';
 				href: '/notes/recordings',
 				iconType: 'recordings'
 			},
-			workspace: { label: $i18n.t('Workspace'), href: '/workspace', iconType: 'workspace' }
+			workspace: { label: $i18n.t('Knowledge'), href: '/workspace/knowledge', iconType: 'workspace' }
 		};
 		return items[id];
 	};
+
+	const navActiveFor = (url: URL) => {
+		const path = url.pathname;
+		const home = isWorkspaceHomeUrl(url);
+		return (href: string) => {
+			if (href === '/') return home;
+			if (href === '/workspace/knowledge')
+				return path === '/workspace' || path.startsWith('/workspace/');
+			if (href === '/notes/recordings')
+				return path === '/notes/recordings' || path.startsWith('/notes/recordings/');
+			if (href === '/notes')
+				return (
+					path === '/notes' ||
+					(path.startsWith('/notes/') && !path.startsWith('/notes/recordings'))
+				);
+			if (href === '/?chat=1') return path === '/' && url.searchParams.get('chat') === '1';
+			return false;
+		};
+	};
+
+	$: isNavActive = navActiveFor(shellUrl);
 
 	const initPinnedMenuSortable = () => {
 		const el = document.getElementById('pinned-menu-items-list');
@@ -392,9 +448,9 @@ import Tooltip from '../common/Tooltip.svelte';
 				onUpdate: async (event) => {
 					const itemId = event.item.dataset.id;
 					const newIndex = event.newIndex;
-					const current = [...pinnedItems];
+					const current = [...shellNavItems];
 					const oldIndex = current.indexOf(itemId);
-					current.splice(oldIndex, 1);
+					if (oldIndex >= 0) current.splice(oldIndex, 1);
 					current.splice(newIndex, 0, itemId);
 					settings.set({ ...$settings, pinnedMenuItems: current });
 					await updateUserSettings(localStorage.token, { ui: { pinnedMenuItems: current } });
@@ -760,6 +816,12 @@ import Tooltip from '../common/Tooltip.svelte';
 		}
 	};
 
+	// 手机抽屉里点搜索先收起抽屉，再打开搜索面板；桌面保持侧栏不动。
+	const openWorkspaceSearch = () => {
+		closeMobileSidebar();
+		showSearch.set(true);
+	};
+
 	const MIN_WIDTH = 220;
 	const MAX_WIDTH = 480;
 	let viewportWidth = 320;
@@ -1057,7 +1119,7 @@ import Tooltip from '../common/Tooltip.svelte';
 		selectedFolder.set(null);
 		closeMobileSidebar();
 
-		if (!isWorkspaceHomeUrl($page.url) && appLayout?.initNewChat)
+		if (!isWorkspaceHomeUrl(shellUrl) && appLayout?.initNewChat)
 			await appLayout.initNewChat({ preserveTabs: true });
 		else await goto(CHAT_HOME_HREF);
 	};
@@ -1114,7 +1176,7 @@ import Tooltip from '../common/Tooltip.svelte';
 
 	{#if visible}
 		<div
-			class="fixed md:hidden z-40 top-0 right-0 left-0 bottom-0 bg-base-1000 w-full min-h-screen h-screen flex justify-center overflow-hidden overscroll-contain {progress >
+			class="qy-shell-scrim fixed md:hidden z-40 top-0 right-0 left-0 bottom-0 bg-base-1000 w-full min-h-screen h-screen flex justify-center overflow-hidden overscroll-contain {progress >
 			0.02
 				? ''
 				: 'pointer-events-none'}"
@@ -1135,13 +1197,13 @@ import Tooltip from '../common/Tooltip.svelte';
 
 	{#if !$mobile && !$showSidebar}
 		<div
-			class="owui-reader-rail w-[calc(42px*var(--app-text-scale,1))] shrink-0 pt-0.5 pb-1 px-1 flex flex-col justify-between text-base-700 dark:text-base-300 hover:bg-base-50/30 dark:hover:bg-base-800/30 h-full z-10 transition-all border-e-[0.5px] border-base-50 dark:border-base-850/30"
+			class="qy-shell-rail owui-reader-rail w-[calc(42px*var(--app-text-scale,1))] shrink-0 pt-0.5 pb-1 px-1 flex flex-col justify-between text-base-700 dark:text-base-300 hover:bg-base-50/30 dark:hover:bg-base-800/30 h-full z-10 transition-all border-e-[0.5px] border-base-50 dark:border-base-850/30"
 			id="sidebar"
 			role="navigation"
 			aria-label={$i18n.t(inboxOpened ? 'Notifications' : 'Chat history')}
 		>
 			<div
-				class="flex flex-col flex-1 {isWindows ? 'cursor-pointer' : 'cursor-[e-resize]'}"
+				class="flex flex-col flex-1 gap-1 {isWindows ? 'cursor-pointer' : 'cursor-[e-resize]'}"
 				role="presentation"
 				on:click={async () => {
 					showSidebar.set(!$showSidebar);
@@ -1149,7 +1211,7 @@ import Tooltip from '../common/Tooltip.svelte';
 					closeSidebarButton?.focus();
 				}}
 			>
-				<div class="pb-0.5">
+				<div class="pb-0.5 flex justify-center">
 					<Tooltip
 						content={$showSidebar ? $i18n.t('Close Sidebar') : $i18n.t('Open Sidebar')}
 						placement="right"
@@ -1157,7 +1219,7 @@ import Tooltip from '../common/Tooltip.svelte';
 						<button
 							bind:this={openSidebarButton}
 							id="sidebar-open-button"
-							class="flex size-8.5 shrink-0 items-center justify-center transition group {isWindows
+							class="qy-shell-rail-btn qy-shell-rail-brand flex size-8.5 shrink-0 items-center justify-center transition group {isWindows
 								? 'cursor-pointer'
 								: 'cursor-[e-resize]'}"
 							aria-label={`${$i18n.t('Open Sidebar')}${$config?.features?.enable_notifications && $inboxCount ? ` · ${$i18n.t('Notifications')} (${$inboxCount})` : ''}`}
@@ -1165,14 +1227,10 @@ import Tooltip from '../common/Tooltip.svelte';
 							<div
 								class="self-center relative flex size-[calc(30px*var(--app-text-scale,1))] items-center justify-center rounded-lg transition group-hover:bg-base-100 dark:group-hover:bg-base-900"
 							>
-								<!-- LICENSE covers this Open WebUI sidebar logo.
-							Do not alter, remove, obscure, or replace it except as LICENSE permits:
-							https://docs.openwebui.com/license. -->
-								<img
-									src="{WEBUI_BASE_URL}/static/favicon.png"
-									class="sidebar-new-chat-icon size-5 rounded-full group-hover:hidden"
-									alt=""
-								/>
+								<!-- Upstream Open WebUI attribution/logo stays visible in the expanded sidebar footer (LICENSE). -->
+								<span class="qy-shell-brand-mark group-hover:hidden">
+									<QiyueBrandMark className="size-5" />
+								</span>
 
 								<Sidebar className="size-4 hidden group-hover:flex" />
 								<InboxBadge className="-top-0.5 -translate-x-0.5 text-[0.5625rem]" />
@@ -1181,17 +1239,17 @@ import Tooltip from '../common/Tooltip.svelte';
 					</Tooltip>
 				</div>
 
-				<div class="-gap-0.5">
+				<div class="qy-shell-rail-group">
 					<div class="">
 						<Tooltip content={$i18n.t('Search')} placement="right">
 							<button
 								type="button"
 								data-testid="workspace-search-trigger"
-								class="cursor-pointer flex size-8 items-center justify-center transition group"
+								class="qy-shell-rail-btn cursor-pointer flex size-8 items-center justify-center transition group"
 								aria-label={$i18n.t('Search')}
 								on:click={(e) => {
 									e.stopPropagation();
-									showSearch.set(true);
+									openWorkspaceSearch();
 								}}
 							>
 								<div
@@ -1206,14 +1264,17 @@ import Tooltip from '../common/Tooltip.svelte';
 					<div class="">
 						<Tooltip content={copy('工作台', 'Home')} placement="right">
 							<a
-								class="cursor-pointer flex size-8 items-center justify-center transition group {homeActive
+								class="qy-shell-rail-btn cursor-pointer flex size-8 items-center justify-center transition group {homeActive
 									? 'text-base-900 dark:text-base-100'
 									: ''}"
 								href="/"
 								draggable="false"
 								aria-label={copy('工作台', 'Home')}
 								aria-current={homeActive ? 'page' : undefined}
-								on:click={closeMobileSidebar}
+								on:click={(e) => {
+									e.stopPropagation();
+									closeMobileSidebar();
+								}}
 							>
 								<div
 									class="self-center flex size-[calc(30px*var(--app-text-scale,1))] items-center justify-center rounded-lg transition group-hover:bg-base-100 dark:group-hover:bg-base-900 {homeActive
@@ -1226,16 +1287,21 @@ import Tooltip from '../common/Tooltip.svelte';
 						</Tooltip>
 					</div>
 
-					<div class="qy-rail-appearance flex items-center justify-center">
+					<div
+						class="qy-rail-appearance qy-shell-rail-appearance flex items-center justify-center"
+						data-qy-shell-appearance
+						on:click={(e) => e.stopPropagation()}
+					>
 						<Appearance />
 					</div>
 
 					<div class="">
-						<Tooltip content={$i18n.t('New Chat')} placement="right">
+						<Tooltip content={copy('对话', 'Chat')} placement="right">
 							<a
-								class=" cursor-pointer flex size-8 items-center justify-center transition group"
+								class="qy-shell-rail-btn cursor-pointer flex size-8 items-center justify-center transition group"
 								href="/?chat=1"
 								draggable="false"
+								aria-current={isNavActive('/?chat=1') ? 'page' : undefined}
 								on:click={async (e) => {
 									e.stopImmediatePropagation();
 									e.preventDefault();
@@ -1259,8 +1325,9 @@ import Tooltip from '../common/Tooltip.svelte';
 							<div class="">
 								<Tooltip content={$i18n.t(meta.label)} placement="right">
 									<a
-										class=" cursor-pointer flex size-8 items-center justify-center transition group"
+										class="qy-shell-rail-btn cursor-pointer flex size-8 items-center justify-center transition group"
 										href={meta.href}
+										aria-current={isNavActive(meta.href) ? 'page' : undefined}
 										on:click={async (e) => {
 											e.stopImmediatePropagation();
 											e.preventDefault();
@@ -1289,7 +1356,10 @@ import Tooltip from '../common/Tooltip.svelte';
 				</div>
 			</div>
 
-			<div>
+			<div class="qy-shell-rail-user flex flex-col items-center gap-1.5">
+				<div class="qy-shell-rail-layout flex items-center justify-center">
+					<ShellLayoutMenu compact />
+				</div>
 				<div>
 					<div class=" flex justify-center items-center">
 						{#if $user !== undefined && $user !== null}
@@ -1341,64 +1411,42 @@ import Tooltip from '../common/Tooltip.svelte';
 			aria-label={$i18n.t('Chat history')}
 			aria-hidden={!$showSidebar}
 			inert={!$showSidebar}
-			class="h-screen max-h-[100dvh] min-h-screen select-none {$mobile
+			class="qy-shell-sidebar h-screen max-h-[100dvh] min-h-screen select-none {$mobile
 				? visible
 					? 'bg-base-50 dark:bg-base-950 z-50'
 					: 'bg-transparent z-0 pointer-events-none'
-				: `bg-base-50 dark:bg-base-950 z-50 ${$showSidebar ? '' : 'pointer-events-none'}`} shrink-0 text-base-700 dark:text-base-300 text-[0.8125rem] leading-5 fixed top-0 left-0 overflow-x-hidden
-        "
+				: `bg-base-50 dark:bg-base-950 z-50 ${$showSidebar ? '' : 'pointer-events-none'}`} shrink-0 text-base-700 dark:text-base-300 text-[0.8125rem] leading-5 fixed top-0 left-0 overflow-x-hidden"
 			style={$mobile
 				? `${panelStyle} --sidebar-width: ${mobileWidth}px;`
 				: `width: ${$showSidebar ? 'var(--sidebar-width)' : '0'}; transition: width 250ms cubic-bezier(0.22, 1, 0.36, 1);`}
 			data-state={$showSidebar}
 		>
 			<div
-				class=" my-auto flex flex-col justify-between h-screen max-h-[100dvh] w-[var(--sidebar-width)] overflow-x-hidden scrollbar-hidden z-50 border-e border-base-50 dark:border-base-850/30"
+				class="qy-shell-sidebar-body my-auto flex flex-col justify-between h-screen max-h-[100dvh] w-[var(--sidebar-width)] overflow-x-hidden scrollbar-hidden z-50 border-e border-base-50 dark:border-base-850/30"
 			>
 				<div
-					class="sidebar {$mobile
+					class="qy-shell-sidebar-head sidebar {$mobile
 						? 'px-0.75 pt-1 pb-1 -mb-2'
-						: 'px-1 pt-0.5 pb-0.5'} flex shrink-0 justify-between space-x-1 text-base-600 dark:text-base-400 sticky top-0 z-10"
+						: 'px-1 pt-0.5 pb-0.5'} flex shrink-0 items-center justify-between gap-1 text-base-600 dark:text-base-400 sticky top-0 z-10"
 				>
-					<a
-						class="flex items-center rounded-xl size-8.5 {$mobile
-							? 'h-full'
-							: 'shrink-0'} justify-center hover:bg-base-100 dark:hover:bg-base-900 transition no-drag-region"
-						href="/?chat=1"
-						draggable="false"
-						aria-label={$i18n.t('New Chat')}
-						on:click={newChatHandler}
-					>
-						<!-- LICENSE covers this Open WebUI sidebar logo.
-					Do not alter, remove, obscure, or replace it except as LICENSE permits:
-					https://docs.openwebui.com/license. -->
-						<img
-							crossorigin="anonymous"
-							src="{WEBUI_BASE_URL}/static/favicon.png"
-							class="sidebar-new-chat-icon size-5 rounded-full"
-							alt=""
-						/>
+					<a class="qy-shell-brand no-drag-region" href="/" on:click={closeMobileSidebar}>
+						<span class="qy-shell-brand-mark">
+							<QiyueBrandMark className="size-5" />
+						</span>
+						<span class="qy-shell-brand-text">
+							<span class="qy-shell-brand-name">{copy('栖页', 'Qiyue')}</span>
+							<span class="qy-shell-brand-sub">{copy('学习空间', 'Study space')}</span>
+						</span>
 					</a>
 
-					<a href="/?chat=1" class="flex min-w-0 flex-1 px-0.5" on:click={newChatHandler}>
-						<!-- LICENSE covers this Open WebUI sidebar name.
-					Do not alter, remove, obscure, or replace it except as LICENSE permits:
-					https://docs.openwebui.com/license. -->
-						<div
-							id="sidebar-webui-name"
-							class=" self-center truncate font-normal text-base-700 dark:text-base-200"
-						>
-							{$WEBUI_NAME}
-						</div>
-					</a>
-					<div class="flex shrink-0 items-center gap-px">
+					<div class="flex shrink-0 items-center gap-0.5">
 						<Tooltip content={$i18n.t('Search')} placement="bottom">
 							<button
 								type="button"
 								data-testid="workspace-search-trigger"
-								class="flex size-[1.875rem] cursor-pointer justify-center items-center rounded-lg hover:bg-base-100 dark:hover:bg-base-900 transition"
+								class="qy-shell-icon-btn flex size-[1.875rem] cursor-pointer justify-center items-center rounded-lg transition"
 								aria-label={$i18n.t('Search')}
-								on:click={() => showSearch.set(true)}
+								on:click={openWorkspaceSearch}
 							>
 								<SearchIcon className="size-4" strokeWidth="1.5" />
 							</button>
@@ -1412,7 +1460,7 @@ import Tooltip from '../common/Tooltip.svelte';
 						>
 							<button
 								bind:this={closeSidebarButton}
-								class="flex size-[1.875rem] justify-center items-center rounded-lg hover:bg-base-100 dark:hover:bg-base-900 transition {isWindows
+								class="qy-shell-icon-btn flex size-[1.875rem] justify-center items-center rounded-lg transition {isWindows
 									? 'cursor-pointer'
 									: 'cursor-[w-resize]'}"
 								on:click={async () => {
@@ -1460,81 +1508,51 @@ import Tooltip from '../common/Tooltip.svelte';
 						}
 					}}
 				>
-					<div class="pb-1">
-						<div class="px-1 flex justify-center text-base-700 dark:text-base-300">
-							<a
-								id="sidebar-new-chat-button"
-								class="group grow flex items-center space-x-2 rounded-xl px-2 py-1.5 hover:bg-base-100 dark:hover:bg-base-900 transition outline-none"
-								href="/?chat=1"
-								draggable="false"
-								on:click={newChatHandler}
-								aria-label={$i18n.t('New Chat')}
-							>
-								<div class="self-center flex size-4 shrink-0 items-center justify-center">
-									<EditPencilIcon className="size-4" strokeWidth="1.5" />
-								</div>
+					<nav class="qy-shell-nav" aria-label={copy('主导航', 'Primary navigation')}>
+						<div class="qy-shell-nav-label">{copy('导航', 'Navigate')}</div>
 
-								<div class="flex flex-1 self-center translate-y-[0.5px]">
-									<div class=" self-center text-[0.8125rem] leading-5">{$i18n.t('New Chat')}</div>
-								</div>
-
-								<HotkeyHint name="newChat" className=" hover-reveal " />
-							</a>
-						</div>
-
-						<div class="px-1 flex justify-center text-base-700 dark:text-base-300" data-id="home">
-							<a
-								id="sidebar-home-button"
-								class="grow flex items-center space-x-2 rounded-xl px-2 py-1.5 transition hover:bg-base-100 dark:hover:bg-base-900 {homeActive
-									? 'bg-base-100 dark:bg-base-900'
-									: ''}"
-								href="/"
-								draggable="false"
-								on:click={closeMobileSidebar}
-								aria-label={copy('工作台', 'Home')}
-								aria-current={homeActive ? 'page' : undefined}
-							>
-								<div class="self-center flex size-4 shrink-0 items-center justify-center">
-									<HomeIcon className="size-4" strokeWidth="1.5" />
-								</div>
-
-								<div class="flex flex-1 self-center translate-y-[0.5px]">
-									<div class=" self-center text-[0.8125rem] leading-5">{copy('工作台', 'Home')}</div>
-								</div>
-							</a>
-						</div>
-
-						<div class="px-1 py-0.5 flex justify-center text-base-700 dark:text-base-300" data-id="appearance">
-							<Appearance />
-						</div>
+						<a
+							id="sidebar-home-button"
+							class="qy-shell-nav-item"
+							href="/"
+							draggable="false"
+							on:click={closeMobileSidebar}
+							aria-label={copy('工作台', 'Home')}
+							aria-current={homeActive ? 'page' : undefined}
+						>
+							<div class="self-center flex size-4 shrink-0 items-center justify-center">
+								<HomeIcon className="size-4" strokeWidth="1.5" />
+							</div>
+							<div class="flex flex-1 self-center">
+								<div class=" self-center text-[0.8125rem] leading-5">{copy('工作台', 'Home')}</div>
+							</div>
+						</a>
 
 						<div id="pinned-menu-items-list">
-							{#each pinnedItems as itemId (itemId)}
+							{#each shellNavItems as itemId (itemId)}
 								{@const meta = getMenuItemMeta(itemId)}
 								{#if meta && isMenuItemVisible(itemId)}
-									<div
-										class="px-1 flex justify-center text-base-700 dark:text-base-300"
-										data-id={itemId}
-									>
+									<div data-id={itemId}>
 										<a
 											id="sidebar-{itemId}-button"
-											class="grow flex items-center space-x-2 rounded-xl px-2 py-1.5 transition hover:bg-base-100 dark:hover:bg-base-900"
+											class="qy-shell-nav-item"
 											href={meta.href}
+											aria-current={isNavActive(meta.href) ? 'page' : undefined}
 											on:click={itemClickHandler}
 											draggable="true"
 											aria-label={$i18n.t(meta.label)}
 										>
 											<div class="self-center flex size-4 shrink-0 items-center justify-center">
-{#if itemId === 'notes'}
-												<NotesIcon className="size-4" strokeWidth="1.5" />
-											{:else if itemId === 'recordings'}
-												<MicIcon className="size-4" strokeWidth="1.5" />
-											{:else if itemId === 'workspace'}
-												<WorkspaceIcon className="size-4" strokeWidth="1.5" />
+												{#if itemId === 'notes'}
+													<NotesIcon className="size-4" strokeWidth="1.5" />
+												{:else if itemId === 'recordings'}
+													<MicIcon className="size-4" strokeWidth="1.5" />
+												{:else if itemId === 'workspace'}
+													<WorkspaceIcon className="size-4" strokeWidth="1.5" />
 												{/if}
 											</div>
 
-											<div class="flex self-center translate-y-[0.5px]">
+											<div class="flex self-center">
 												<div class=" self-center text-[0.8125rem] leading-5">
 													{$i18n.t(meta.label)}
 												</div>
@@ -1544,7 +1562,27 @@ import Tooltip from '../common/Tooltip.svelte';
 								{/if}
 							{/each}
 						</div>
-					</div>
+
+						<a
+							id="sidebar-new-chat-button"
+							class="qy-shell-nav-item qy-shell-nav-chat"
+							href="/?chat=1"
+							draggable="false"
+							on:click={newChatHandler}
+							aria-current={isNavActive('/?chat=1') ? 'page' : undefined}
+							aria-label={$i18n.t('New Chat')}
+						>
+							<div class="self-center flex size-4 shrink-0 items-center justify-center">
+								<EditPencilIcon className="size-4" strokeWidth="1.5" />
+							</div>
+
+							<div class="flex flex-1 self-center">
+								<div class=" self-center text-[0.8125rem] leading-5">{copy('对话', 'Chat')}</div>
+							</div>
+
+							<HotkeyHint name="newChat" className=" hover-reveal " />
+						</a>
+					</nav>
 
 					{#if $visiblePinnedModels.length > 0}
 						<SidebarSection
@@ -1576,10 +1614,25 @@ import Tooltip from '../common/Tooltip.svelte';
 					{/if}
 				</div>
 
-				<div class="px-1 pt-1 pb-1.5 sticky bottom-0 z-10 -mt-2 sidebar">
-					<div
-						class=" sidebar-bg-gradient-to-t bg-linear-to-t from-base-50 dark:from-base-950 to-transparent from-50% pointer-events-none absolute inset-0 -z-10 -mt-6"
-					></div>
+				<div class="qy-shell-foot sidebar">
+					<div class="qy-shell-foot-actions">
+						<div class="qy-shell-appearance" data-qy-shell-appearance>
+							<Appearance />
+						</div>
+						<ShellLayoutMenu compact />
+						<button
+							type="button"
+							class="qy-shell-tool-btn is-compact"
+							aria-label={$i18n.t('Settings')}
+							title={$i18n.t('Settings')}
+							on:click={() => {
+								showSettings.set(true);
+								if ($mobile) showSidebar.set(false);
+							}}
+						>
+							<SettingsIcon className="size-4" strokeWidth="1.5" />
+						</button>
+					</div>
 					<div class="flex flex-col">
 						{#if $user !== undefined && $user !== null}
 							<UserMenu
@@ -1589,7 +1642,7 @@ import Tooltip from '../common/Tooltip.svelte';
 							>
 								<button
 									type="button"
-									class=" flex items-center rounded-xl py-1.5 px-1.5 w-full hover:bg-base-100 dark:hover:bg-base-900 transition"
+									class="qy-shell-user-btn flex items-center rounded-xl py-1.5 px-1.5 w-full hover:bg-base-100 dark:hover:bg-base-900 transition"
 									aria-label={$i18n.t('User menu')}
 								>
 									<div class=" self-center mr-3 relative flex-shrink-0">
@@ -1617,6 +1670,22 @@ import Tooltip from '../common/Tooltip.svelte';
 							</UserMenu>
 						{/if}
 					</div>
+
+					<a class="qy-shell-attribution no-drag-region" href="/?chat=1" on:click={newChatHandler}>
+						<!-- LICENSE covers this Open WebUI sidebar logo.
+					Do not alter, remove, obscure, or replace it except as LICENSE permits:
+					https://docs.openwebui.com/license. -->
+						<img
+							crossorigin="anonymous"
+							src="{WEBUI_BASE_URL}/static/favicon.png"
+							class="sidebar-new-chat-icon"
+							alt=""
+						/>
+						<!-- LICENSE covers this Open WebUI sidebar name.
+					Do not alter, remove, obscure, or replace it except as LICENSE permits:
+					https://docs.openwebui.com/license. -->
+						<span id="sidebar-webui-name">{$WEBUI_NAME}</span>
+					</a>
 				</div>
 			</div>
 		</div>

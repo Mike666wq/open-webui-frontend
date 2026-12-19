@@ -6,8 +6,9 @@
 	import { v4 as uuidv4 } from 'uuid';
 	import { toast } from 'svelte-sonner';
 	import { beforeNavigate, afterNavigate } from '$app/navigation';
-	import { models, user, showSidebar, config as backendConfig, WEBUI_NAME } from '$lib/stores';
+	import { models, user, config as backendConfig, WEBUI_NAME } from '$lib/stores';
 	import PageTitle from '$lib/components/common/PageTitle.svelte';
+	import DocumentWorkspaceNav from '$lib/components/workspace/Knowledge/DocumentWorkspaceNav.svelte';
 	import { getNoteById, updateNoteById } from '$lib/apis/notes';
 	import {
 		getKnowledgeBases,
@@ -577,12 +578,10 @@
 <div
 	bind:this={recordingsPageEl}
 	data-qy-paper="material"
-	class="recordings-page w-full min-w-0 h-full overflow-y-auto {$showSidebar
-		? 'md:max-w-[calc(100%-var(--sidebar-width))]'
-		: ''}"
+	class="recordings-page w-full min-w-0 h-full overflow-y-auto"
 >
 	<div
-		class="recordings-surface mx-auto min-h-full max-w-6xl {compactReading
+		class="recordings-surface min-h-full {compactReading
 			? 'recordings-detail-mode'
 			: 'space-y-6'}"
 	>
@@ -591,27 +590,34 @@
 			data-testid="recording-header"
 		>
 			<div class="recording-header__row">
-				<a class="recording-back" href="/notes">← {$i18n.t('Notes')}</a>
-				<button
-					type="button"
-					class="upload-trigger"
-					aria-expanded={uploadPanelOpen}
-					aria-controls="recording-upload-panel"
-					data-testid="toggle-upload-panel"
-					disabled={uploading}
-					on:click={() => toggleUploadPanel()}
-				>
-					<span class="upload-trigger__mark" aria-hidden="true">{uploadPanelOpen ? '×' : '+'}</span>
-					<span>{uploadPanelOpen ? $i18n.t('Hide') : $i18n.t('Upload recording')}</span>
-				</button>
-			</div>
-			<div class="recording-heading">
-				<h1>{$i18n.t('Recording to document')}</h1>
-				<p class="recording-intro">
-					{$i18n.t(
-						'Upload a recording, keep the transcript, then optionally create class notes or meeting minutes.'
-					)}
-				</p>
+				<div class="recording-heading">
+					<div class="recording-heading__title">
+						<a class="recording-back" href="/notes">← {$i18n.t('Notes')}</a>
+						<h1>{$i18n.t('Recording to document')}</h1>
+					</div>
+					<p class="recording-intro">
+						{$i18n.t(
+							'Upload a recording, keep the transcript, then optionally create class notes or meeting minutes.'
+						)}
+					</p>
+				</div>
+				<div class="recording-header__actions flex items-center gap-2">
+					<DocumentWorkspaceNav active="recordings" />
+					<button
+						type="button"
+						class="upload-trigger"
+						aria-expanded={uploadPanelOpen}
+						aria-controls="recording-upload-panel"
+						data-testid="toggle-upload-panel"
+						disabled={uploading}
+						on:click={() => toggleUploadPanel()}
+					>
+						<span class="upload-trigger__mark" aria-hidden="true"
+							>{uploadPanelOpen ? '×' : '+'}</span
+						>
+						<span>{uploadPanelOpen ? $i18n.t('Hide') : $i18n.t('Upload recording')}</span>
+					</button>
+				</div>
 			</div>
 		</header>
 		{#if error}<div role="alert" class="recordings-alert recordings-alert--error break-words">
@@ -843,6 +849,7 @@
 								>
 								<span>{uploadPanelOpen ? $i18n.t('Hide') : $i18n.t('Upload recording')}</span>
 							</button>
+							<DocumentWorkspaceNav active="recordings" />
 						</div>
 					{/if}
 					<div class="document-heading">
@@ -856,6 +863,29 @@
 							</span>
 						</p>
 					</div>
+					{#if selected.state === 'completed' || selected.source_present || note}
+						<nav class="recording-path" aria-label={$i18n.t('Recording details')}>
+							{#if selected.state === 'completed'}
+								<a href="#recording-transcript">{$i18n.t('Edit and save notes')}</a>
+							{/if}
+							{#if selected.source_present}
+								<a href="#recording-source">{$i18n.t('Original recording')}</a>
+							{/if}
+							{#if selected.state === 'completed'}
+								<a href="#recording-organize">{$i18n.t('Create organized notes')}</a>
+								{#if (selected.summary_note_ids ?? []).length}
+									<a href="#recording-summary-documents"
+										>{$i18n.t('Generated organized notes')}</a
+									>
+								{/if}
+							{/if}
+							{#if selected.state === 'completed' && note}
+								<a href="#recording-knowledge"
+									>{$i18n.t('Add or update knowledge snapshot')}</a
+								>
+							{/if}
+						</nav>
+					{/if}
 					{#if selectedErrorView}<div
 							role="alert"
 							data-testid="recording-error"
@@ -972,7 +1002,7 @@
 									>{$i18n.t('Open transcript note')}</a
 								>
 							</div>{/if}
-						<div class="transcript-card">
+						<div class="transcript-card" id="recording-transcript">
 							<div class="transcript-card__head">
 								<h3>1 · {$i18n.t('Edit and save notes')}</h3>
 								<span class="status-pill" class:is-dirty={dirty}
@@ -1029,7 +1059,7 @@
 					{/if}
 
 					{#if selected.source_present}
-						<p class="audio-caption">
+						<p class="audio-caption" id="recording-source">
 							{$i18n.t('Original recording')} · {timeLabel(selected.duration)}
 						</p>
 						{#key `${selected.id}:${audioReload}`}
@@ -1196,7 +1226,7 @@
 									>{/each}
 							</div>
 						</details>
-						<div class="document-section-card space-y-2">
+						<div class="document-section-card space-y-2" id="recording-organize">
 							<h3 class="font-medium text-sm">2 · {$i18n.t('Create organized notes')}</h3>
 							<p class="text-xs text-gray-500">
 								{$i18n.t(
@@ -1260,6 +1290,7 @@
 						</div>
 						{#if (selected.summary_note_ids ?? []).length}<div
 								class="border-t dark:border-gray-800 pt-3 space-y-2"
+								id="recording-summary-documents"
 								data-testid="summary-documents-list"
 								bind:this={summaryAnchor}
 							>
@@ -1281,7 +1312,7 @@
 										</li>{/each}
 								</ul>
 							</div>{/if}
-						{#if note}<div class="document-section-card space-y-2">
+						{#if note}<div class="document-section-card space-y-2" id="recording-knowledge">
 								<h3 class="font-medium text-sm">
 									3 · {$i18n.t('Add or update knowledge snapshot')}
 								</h3>
@@ -1487,7 +1518,7 @@
 		);
 	}
 	.recordings-surface {
-		padding: 0 1rem 2.6rem;
+		padding: 14px 16px 32px;
 	}
 	.recordings-page :global(.text-gray-500),
 	.recordings-page :global(.text-gray-600),
@@ -1503,9 +1534,9 @@
 		z-index: 30;
 		display: flex;
 		flex-direction: column;
-		gap: 0.6rem;
-		margin: 0 -1rem 0.25rem;
-		padding: 0.8rem 1rem 0.75rem;
+		gap: 0.5rem;
+		margin: 0 0 12px;
+		padding: 0 0 10px;
 		border-bottom: 1px solid var(--rec-line);
 		background: var(--rec-paper);
 		background: color-mix(in srgb, var(--rec-paper) 92%, transparent);
@@ -1517,53 +1548,78 @@
 	}
 	.recording-header__row {
 		display: flex;
-		align-items: center;
+		flex-wrap: wrap;
+		align-items: flex-end;
 		justify-content: space-between;
-		gap: 0.75rem;
+		gap: 0.5rem 1rem;
+	}
+	.recording-header__actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 0.4rem;
+		min-width: 0;
+		max-width: 100%;
+	}
+	.recording-header__actions :global(.qy-workspace-nav) {
+		flex: none;
+		max-width: 100%;
+		overflow-x: auto;
+		scrollbar-width: none;
 	}
 	.recording-back {
 		display: inline-flex;
 		align-items: center;
-		min-height: 2rem;
+		min-height: 28px;
+		padding: 0 8px;
+		border: 1px solid var(--rec-line);
+		border-radius: 8px;
+		background: var(--rec-panel);
 		color: var(--rec-muted);
-		font-size: 0.78rem;
+		font-size: 0.72rem;
 		text-decoration: none;
-		transition: color 0.15s;
+		white-space: nowrap;
+		transition:
+			color 0.15s,
+			border-color 0.15s,
+			background 0.15s;
 	}
 	.recording-back:hover {
+		border-color: var(--rec-accent);
+		background: var(--rec-accent-soft);
 		color: var(--rec-accent);
 	}
 	.recording-heading {
 		display: flex;
+		flex: 1 1 16rem;
 		flex-direction: column;
-		gap: 0.25rem;
+		gap: 0.15rem;
+		min-width: 0;
+	}
+	.recording-heading__title {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.25rem 0.65rem;
 		min-width: 0;
 	}
 	.recording-heading h1 {
 		margin: 0;
 		color: var(--rec-ink);
 		font-family: var(--rec-serif);
-		font-size: 1.9rem;
+		font-size: clamp(1.35rem, 2.6vw, 1.7rem);
 		font-weight: 700;
-		letter-spacing: 0.03em;
+		letter-spacing: 0.06em;
 		line-height: 1.25;
 		overflow-wrap: anywhere;
 	}
-	.recording-heading h1::after {
-		content: '';
-		display: block;
-		width: 2.4rem;
-		height: 2px;
-		margin-top: 0.4rem;
-		border-radius: 2px;
-		background: var(--rec-accent);
-	}
 	.recording-intro {
 		max-width: 44rem;
-		margin: 0.1rem 0 0;
+		margin: 0;
 		color: var(--rec-muted);
-		font-size: 0.8rem;
-		line-height: 1.65;
+		font-size: 0.78rem;
+		line-height: 1.55;
 	}
 	.upload-trigger {
 		display: inline-flex;
@@ -1649,12 +1705,12 @@
 		display: flex;
 		flex-direction: column;
 		gap: 0.9rem;
-		margin: 1rem 0 1.25rem;
+		margin: 0 0 1rem;
 		padding: 1rem;
 		border: 1px solid var(--rec-line);
-		border-radius: 1.15rem;
+		border-radius: 12px;
 		background: var(--rec-panel);
-		box-shadow: 0 16px 36px -30px color-mix(in srgb, var(--rec-ink) 52%, transparent);
+		box-shadow: none;
 	}
 	.upload-panel__head {
 		display: flex;
@@ -1810,7 +1866,7 @@
 		display: grid;
 		align-items: start;
 		gap: 1.25rem;
-		margin-top: 1.25rem;
+		margin-top: 1rem;
 		min-width: 0;
 	}
 	.tasks-panel {
@@ -1818,11 +1874,12 @@
 		flex-direction: column;
 		gap: 0.65rem;
 		min-width: 0;
-		padding: 0.95rem;
-		border: 1px solid var(--rec-line);
-		border-radius: 1.15rem;
-		background: var(--rec-panel);
-		box-shadow: 0 16px 36px -32px color-mix(in srgb, var(--rec-ink) 45%, transparent);
+		padding: 0 0 1rem;
+		border: 0;
+		border-bottom: 1px solid var(--rec-line);
+		border-radius: 0;
+		background: transparent;
+		box-shadow: none;
 	}
 	.tasks-panel.hidden {
 		display: none;
@@ -2018,30 +2075,40 @@
 	.document-panel {
 		display: flex;
 		flex-direction: column;
-		gap: 1rem;
+		gap: 0.9rem;
 		min-width: 0;
-		padding: 1rem;
-		border: 1px solid var(--rec-line);
-		border-radius: 1.2rem;
-		background: var(--rec-panel);
-		box-shadow: 0 20px 46px -36px color-mix(in srgb, var(--rec-ink) 50%, transparent);
+		padding: 0;
+		border: 0;
+		border-radius: 0;
+		background: transparent;
+		box-shadow: none;
+	}
+	.document-panel [id] {
+		scroll-margin-top: 5.5rem;
 	}
 	.detail-mobile-bar {
 		position: sticky;
 		top: 0;
 		z-index: 15;
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
 		gap: 0.5rem;
-		margin: -1rem -1rem 0.15rem;
-		padding: 0.65rem 0.85rem;
+		margin: 0 0 0.15rem;
+		padding: 0.55rem 0;
 		border-bottom: 1px solid var(--rec-line);
-		border-radius: 1.15rem 1.15rem 0 0;
+		border-radius: 0;
 		background: var(--rec-paper);
 		background: color-mix(in srgb, var(--rec-paper) 90%, transparent);
 		backdrop-filter: blur(14px);
 		-webkit-backdrop-filter: blur(14px);
+	}
+	.detail-mobile-bar :global(.qy-workspace-nav) {
+		flex: none;
+		max-width: 100%;
+		overflow-x: auto;
+		scrollbar-width: none;
 	}
 	.back-to-tasks {
 		min-height: 2.2rem;
@@ -2063,6 +2130,38 @@
 		letter-spacing: 0.015em;
 		line-height: 1.38;
 		overflow-wrap: anywhere;
+	}
+	.recording-path {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.4rem;
+		margin: 0;
+		padding: 0;
+	}
+	.recording-path a {
+		display: inline-flex;
+		align-items: center;
+		min-height: 30px;
+		padding: 0 0.65rem;
+		border: 1px solid var(--rec-line);
+		border-radius: 999px;
+		background: var(--rec-panel);
+		color: var(--rec-ink);
+		font-size: 0.72rem;
+		font-weight: 600;
+		line-height: 1;
+		text-decoration: none;
+		white-space: nowrap;
+		transition:
+			background 0.15s,
+			border-color 0.15s,
+			color 0.15s;
+	}
+	.recording-path a:hover {
+		border-color: var(--rec-accent);
+		background: var(--rec-accent-soft);
+		color: var(--rec-accent);
 	}
 	.document-status {
 		display: flex;
@@ -2118,8 +2217,8 @@
 		padding: 0.95rem;
 		border: 1px solid color-mix(in srgb, var(--rec-accent) 26%, var(--rec-line));
 		border-left: 3px solid var(--rec-accent);
-		border-radius: 0.95rem;
-		background: color-mix(in srgb, var(--rec-panel) 76%, var(--rec-paper));
+		border-radius: 10px;
+		background: var(--rec-panel);
 	}
 	.transcript-card__head {
 		display: flex;
@@ -2242,8 +2341,8 @@
 	.document-section-card {
 		padding: 0.95rem;
 		border: 1px solid var(--rec-line);
-		border-radius: 0.95rem;
-		background: color-mix(in srgb, var(--rec-panel) 68%, var(--rec-paper));
+		border-radius: 10px;
+		background: var(--rec-panel);
 	}
 	.document-section-card h3 {
 		margin: 0;
@@ -2398,35 +2497,39 @@
 	}
 	@media (max-width: 639px) {
 		.recordings-surface {
-			padding: 0 0.85rem 2.2rem;
+			padding: 10px 10px 30px;
 		}
 		.recording-header {
-			margin: 0 -0.85rem 0.2rem;
-			padding: 0.7rem 0.85rem 0.65rem;
+			margin: 0 0 10px;
+			padding: 0 0 8px;
+		}
+		.recording-header__actions {
+			width: 100%;
+			justify-content: flex-start;
 		}
 		.recording-heading h1 {
-			font-size: 1.55rem;
+			font-size: 1.5rem;
 		}
 		.recording-intro {
 			font-size: 0.74rem;
 		}
 		.upload-trigger {
-			padding-right: 0.55rem;
-			font-size: 0.72rem;
+			min-height: 40px;
+			padding-right: 0.65rem;
+			font-size: 0.74rem;
 		}
-		.upload-panel,
-		.document-panel {
+		.upload-panel {
 			padding: 0.85rem;
-			border-radius: 1rem;
+			border-radius: 10px;
 		}
 		.upload-submit,
 		.empty-tasks__action {
 			width: 100%;
 		}
 		.detail-mobile-bar {
-			margin: -0.85rem -0.85rem 0.1rem;
-			padding: 0.6rem 0.75rem;
-			border-radius: 0.95rem 0.95rem 0 0;
+			margin: 0 0 0.15rem;
+			padding: 0.55rem 0;
+			border-radius: 0;
 		}
 		.document-heading h2 {
 			font-size: 1.18rem;
@@ -2445,38 +2548,40 @@
 			font-size: 0.58rem;
 			padding: 0.1rem 0.35rem;
 		}
-		.tasks-panel,
 		.document-section-card {
 			padding: 0.85rem;
+		}
+		.recording-path a {
+			min-height: 36px;
 		}
 	}
 	@media (min-width: 768px) {
 		.recordings-surface {
-			padding: 0 2rem 3rem;
+			padding: 18px 24px 40px;
 		}
 		.recording-header {
-			margin: 0 -2rem 0.25rem;
-			padding: 0.95rem 2rem 0.85rem;
+			margin: 0 0 12px;
+			padding: 0 0 10px;
 		}
 		.upload-panel {
-			padding: 1.15rem 1.25rem;
-		}
-		.document-panel {
-			padding: 1.35rem 1.45rem;
+			padding: 1rem 1.1rem;
 		}
 	}
 	@media (min-width: 1024px) {
 		.recording-workspace {
 			grid-template-columns: minmax(15.5rem, 17.5rem) minmax(0, 1fr);
 			gap: 1.75rem;
-			margin-top: 1.5rem;
+			margin-top: 1rem;
 		}
 		.tasks-panel {
 			position: sticky;
-			top: 6.6rem;
-			max-height: calc(100dvh - 8rem);
+			top: 5.5rem;
+			max-height: calc(100dvh - 7rem);
 			overflow-y: auto;
 			scrollbar-width: thin;
+			padding: 0 1.25rem 0 0;
+			border-bottom: 0;
+			border-right: 1px solid var(--rec-line);
 		}
 		.document-heading h2 {
 			font-size: 1.45rem;

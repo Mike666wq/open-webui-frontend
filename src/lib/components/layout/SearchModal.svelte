@@ -1,9 +1,10 @@
 <script lang="ts">
-	import { getContext, onDestroy, tick } from 'svelte';
+	import { getContext, onDestroy, onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { toast } from 'svelte-sonner';
 	import { folders, mobile, settings, tags } from '$lib/stores';
 	import { copyToClipboard } from '$lib/utils';
+	import { qyShellTheme } from '$lib/utils/qy-shell-theme';
 	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
 	import DropdownSub from '$lib/components/common/DropdownSub.svelte';
 	import Check from '$lib/components/icons/Check.svelte';
@@ -25,25 +26,29 @@
 	import DocumentPage from '$lib/components/icons/DocumentPage.svelte';
 	import BookOpen from '$lib/components/icons/BookOpen.svelte';
 	import Adjustments from '$lib/components/icons/AdjustmentsHorizontal.svelte';
-	import ChevronDown from '$lib/components/icons/ChevronDown.svelte';
 	import XMark from '$lib/components/icons/XMark.svelte';
 	import Eye from '$lib/components/icons/Eye.svelte';
 	import ArrowLeft from '$lib/components/icons/ArrowLeft.svelte';
 	import Pin from '$lib/components/icons/Pin.svelte';
+	import Cloud from '$lib/components/icons/Cloud.svelte';
+	import Mic from '$lib/components/icons/Mic.svelte';
 	import HighlightedText from './Search/HighlightedText.svelte';
 	import ChatPreview from './Sidebar/ChatPreview.svelte';
-	import Mic from '$lib/components/icons/Mic.svelte';
 	import NotePreview from './Search/NotePreview.svelte';
 	import KnowledgePreview from './Search/KnowledgePreview.svelte';
 	import RecordingPreview from './Search/RecordingPreview.svelte';
 	import PreviewMarkdown from './Search/PreviewMarkdown.svelte';
 	import {
+		groupSearchResults,
 		isExtendedSearchKind,
+		orderedSearchKinds,
 		searchErrorKey,
 		searchKindLabel,
+		searchResultPath,
 		searchResultTarget,
 		resolveSearchTarget
 	} from './Search/search-utils';
+	import './Search/qiyue-search.css';
 
 	const i18n: any = getContext('i18n');
 	// Preserve translations from the former chat search and preview during extraction.
@@ -63,9 +68,14 @@
 	let page = 1;
 	let hasMore = false;
 	let preview = false;
-	let panel: 'filters' | 'actions' | 'types' | null = null;
+	let mobilePreviewOpen = false;
+	let compact = false;
+	let online = true;
+	let media: MediaQueryList | undefined;
+	let panel: 'filters' | 'actions' | null = null;
 	let input: HTMLInputElement;
 	let list: HTMLDivElement;
+	let searchPanel: HTMLDivElement;
 	let panelMenu: HTMLDivElement;
 	let panelTrigger: HTMLElement | null = null;
 	let request: AbortController | undefined;
@@ -73,6 +83,8 @@
 	let generation = 0;
 	let suggesting = false;
 	let suggestionIndex = -1;
+	let lastOpen = false;
+
 	const icons: Record<string, any> = {
 		chat: ChatBubble,
 		message: Hashtag,
@@ -104,28 +116,92 @@
 		['Personal knowledge', $i18n.t('Personal knowledge')],
 		['Shared knowledge', $i18n.t('Shared knowledge')]
 	]);
-	$: selected = results[selectedIndex];
+	$: labelContext = (value: string) => contextLabels.get(value) ?? value;
+	$: categories = orderedSearchKinds(kinds);
+	$: resultGroups = groupSearchResults(results);
+	$: displayResults = resultGroups.flatMap((group) => group.items.map((entry) => entry.result));
+	$: selected = displayResults[selectedIndex];
 	$: selectedNoteId = selected?.kind === 'note' ? resolveSearchTarget(selected).noteId : '';
+	$: selectedPath = selected ? searchResultPath(selected, labelContext) : [];
 	$: suggestions = suggesting && !panel ? getSuggestions(query, $tags, $folders) : [];
 	$: scopeName = scopes.find((item) => item.id === scope)?.name ?? '';
 	$: canCreateNote = kinds.includes('note');
+	$: activeFilterCount = (sharing !== 'all' ? 1 : 0) + (scope ? 1 : 0);
+	$: showPreview = Boolean(selected) && (compact ? mobilePreviewOpen : preview);
 	$: selectionClass = $settings?.highContrastMode
 		? 'bg-base-200 dark:bg-base-800'
 		: 'bg-base-50/70 dark:bg-base-800/60';
-	const quietButton =
-		'focus-ring flex h-[1.6875rem] shrink-0 items-center justify-center gap-1 rounded-lg px-1.5 text-[0.6875rem] font-normal text-base-500 hover:bg-base-50/60 hover:text-base-700 dark:text-base-400 dark:hover:bg-base-800/60 dark:hover:text-base-200';
-	$: if (show && typeof window !== 'undefined') {
-		const savedPreview = localStorage.getItem('searchPreview');
-		preview =
-			savedPreview === null
-				? window.matchMedia('(min-width: 768px)').matches
-				: savedPreview === 'true';
+
+	$: if (show !== lastOpen) {
+		lastOpen = show;
+		if (show && typeof window !== 'undefined') {
+			const savedPreview = localStorage.getItem('searchPreview');
+			preview =
+				savedPreview === null
+					? window.matchMedia('(min-width: 768px)').matches
+					: savedPreview === 'true';
+			mobilePreviewOpen = false;
+		}
+		if (!show) {
+			mobilePreviewOpen = false;
+		}
 	}
 	$: schedule(show, query, kind, sharing, scope);
+
+	onMount(() => {
+		online = typeof navigator === 'undefined' || navigator.onLine !== false;
+		if (typeof window !== 'undefined' && window.matchMedia) {
+			media = window.matchMedia('(max-width: 639px)');
+			compact = media.matches;
+			media.addEventListener?.('change', handleMediaChange);
+		}
+		return () => media?.removeEventListener?.('change', handleMediaChange);
+	});
+
+	function handleMediaChange(event: MediaQueryListEvent) {
+		compact = event.matches;
+	}
+
+	function handleOnline() {
+		online = true;
+		if (show && error) fetchResults(1);
+	}
+
+	function handleOffline() {
+		online = false;
+	}
 
 	function setPreview(value: boolean) {
 		preview = value;
 		localStorage.setItem('searchPreview', String(value));
+	}
+
+	function togglePreviewPane() {
+		if (!selected) return;
+		if (compact) mobilePreviewOpen = !mobilePreviewOpen;
+		else setPreview(!preview);
+		input?.focus();
+	}
+
+	function backFromPreview() {
+		if (compact) mobilePreviewOpen = false;
+		else setPreview(false);
+		input?.focus();
+	}
+
+	function shouldSelectOnly() {
+		return compact ? mobilePreviewOpen : preview;
+	}
+
+	function chooseKind(type: 'all' | SearchKind) {
+		kind = type;
+		if (type !== 'all') {
+			if (type === 'recording' && sharing === 'shared') sharing = 'all';
+			if (!locations.some((group) => group.type === type && scope.startsWith(`${group.kind}:`)))
+				scope = '';
+		}
+		panel = null;
+		input?.focus();
 	}
 
 	function schedule(visible: boolean, q: string, type: string, share: string, location: string) {
@@ -139,6 +215,7 @@
 		selectedIndex = 0;
 		hasMore = false;
 		page = 1;
+		mobilePreviewOpen = false;
 		timer = setTimeout(() => fetchResults(1), q.trim() ? 180 : 0);
 	}
 
@@ -242,7 +319,7 @@
 		input.focus();
 	}
 
-	async function togglePanel(name: 'filters' | 'actions' | 'types') {
+	async function togglePanel(name: 'filters' | 'actions') {
 		if (panel === name) {
 			const restoreFocus = panelMenu?.contains(document.activeElement);
 			panel = null;
@@ -261,7 +338,27 @@
 		suggesting = false;
 		panel = null;
 		preview = false;
+		mobilePreviewOpen = false;
 		onClose();
+	}
+
+	// Escape must always dismiss the search overlay, even when focus sits in a
+	// portalled filter menu or on the results listbox (the shared Modal ignores
+	// Escape from menus/listboxes). Actions reachable here are the ones the
+	// panel-level `keydown` does not already stop.
+	function windowKeydown(event: KeyboardEvent) {
+		if (!show || event.defaultPrevented || event.isComposing || event.key !== 'Escape') return;
+		const target = event.target instanceof Node ? event.target : null;
+		if (searchPanel && target && searchPanel.contains(target)) return;
+		event.preventDefault();
+		if (panel) {
+			panel = null;
+			panelTrigger?.focus();
+			return;
+		}
+		event.stopImmediatePropagation();
+		if (compact && showPreview) backFromPreview();
+		else close();
 	}
 
 	async function open(result = selected) {
@@ -273,7 +370,7 @@
 	}
 
 	async function select(index: number) {
-		selectedIndex = Math.max(0, Math.min(results.length - 1, index));
+		selectedIndex = Math.max(0, Math.min(displayResults.length - 1, index));
 		await tick();
 		list?.querySelector(`[data-index="${selectedIndex}"]`)?.scrollIntoView({ block: 'nearest' });
 	}
@@ -330,7 +427,19 @@
 				return;
 			}
 		}
-		if (event.key === 'Escape') return;
+		if (event.key === 'Escape') {
+			event.preventDefault();
+			event.stopPropagation();
+			if (panel) {
+				panel = null;
+				panelTrigger?.focus();
+			} else if (compact && showPreview) {
+				backFromPreview();
+			} else {
+				close();
+			}
+			return;
+		}
 		if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
 			event.preventDefault();
 			event.stopPropagation();
@@ -340,10 +449,14 @@
 		if (panel || (event.target !== input && event.target !== list)) return;
 		if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
 			event.preventDefault();
-			select(selectedIndex + (event.key === 'ArrowDown' ? 1 : -1));
+			if (displayResults.length)
+				select(selectedIndex + (event.key === 'ArrowDown' ? 1 : -1));
+		} else if (event.key === 'Home' || event.key === 'End') {
+			event.preventDefault();
+			if (displayResults.length) select(event.key === 'Home' ? 0 : displayResults.length - 1);
 		} else if (event.key === 'Enter' && selected) {
 			event.preventDefault();
-			if (event.metaKey || event.ctrlKey) setPreview(!preview);
+			if (event.metaKey || event.ctrlKey) togglePreviewPane();
 			else open();
 		}
 	}
@@ -392,176 +505,166 @@
 </script>
 
 <svelte:window
+	on:keydown={windowKeydown}
 	on:click={(event) => {
 		if (panel && event.target instanceof Element && !event.target.closest('[data-search-panel]'))
 			panel = null;
 	}}
+	on:online={handleOnline}
+	on:offline={handleOffline}
 />
 
 <Modal
 	bind:show
-	size={preview ? 'xl' : 'lg'}
+	size={showPreview && !compact ? 'xl' : 'lg'}
 	ariaLabel={$i18n.t('Search workspace')}
 	onRequestClose={close}
-	className="bg-base-0 dark:bg-base-850 rounded-2xl !border-base-100 dark:!border-base-800"
+	className="qy-search-modal-shell rounded-2xl"
 >
 	<!-- svelte-ignore a11y-no-static-element-interactions -->
-	<div
-		class="relative flex max-h-[85dvh] flex-col font-normal text-[0.8125rem] text-base-700 dark:text-base-100"
-		on:keydown={keydown}
-	>
-		<div class="flex h-11 shrink-0 items-center gap-2 px-3">
-			<Search className="size-3.5 shrink-0 text-base-500 dark:text-base-400" strokeWidth="2" />
-			<input
-				bind:this={input}
-				bind:value={query}
-				class="h-8 min-w-0 flex-1 bg-transparent text-[0.8125rem] font-normal outline-hidden placeholder:text-base-600 dark:placeholder:text-base-400"
-				placeholder={$i18n.t('Search workspace…')}
-				aria-label={$i18n.t('Search your workspace')}
-				role="combobox"
-				aria-autocomplete="list"
-				aria-expanded={suggestions.length > 0 || results.length > 0}
-				aria-controls={suggestions.length
-					? 'workspace-search-suggestions'
-					: 'workspace-search-results'}
-				aria-activedescendant={suggestions.length
-					? suggestions[suggestionIndex]
-						? `search-suggestion-${suggestionIndex}`
-						: undefined
-					: selected
-						? `search-result-${selectedIndex}`
-						: undefined}
-				autocomplete="off"
-				spellcheck="false"
-				maxlength="500"
-				on:input={(event) => {
-					suggesting = true;
-					suggestionIndex = event.currentTarget.value.split(' ').at(-1)?.includes(':') ? 0 : -1;
-				}}
-				on:blur={() => (suggesting = false)}
-			/>
-			{#if query}<button
-					class="focus-ring flex h-[1.6875rem] shrink-0 items-center justify-center rounded-lg text-base-500 hover:text-base-700 dark:text-base-400 dark:hover:text-base-200 px-0"
-					aria-label={$i18n.t('Clear search')}
-					on:click={() => {
-						query = '';
-						input.focus();
-					}}><XMark className="size-3" /></button
-				>{/if}
+	<div class="qy-search-panel" bind:this={searchPanel} use:qyShellTheme on:keydown={keydown}>
+		<div class="qy-search-header">
+			<div class="qy-search-field">
+				<Search className="qy-search-field-icon size-4" strokeWidth="2" />
+				<input
+					bind:this={input}
+					bind:value={query}
+					class="qy-search-input"
+					placeholder={$i18n.t('Search knowledge, files, notes, recordings…')}
+					aria-label={$i18n.t('Search your workspace')}
+					role="combobox"
+					aria-autocomplete="list"
+					aria-expanded={suggestions.length > 0 || displayResults.length > 0}
+					aria-controls={suggestions.length
+						? 'workspace-search-suggestions'
+						: 'workspace-search-results'}
+					aria-activedescendant={suggestions.length
+						? suggestions[suggestionIndex]
+							? `search-suggestion-${suggestionIndex}`
+							: undefined
+						: selected
+							? `search-result-${selectedIndex}`
+							: undefined}
+					autocomplete="off"
+					spellcheck="false"
+					maxlength="500"
+					on:input={(event) => {
+						suggesting = true;
+						suggestionIndex = event.currentTarget.value.split(' ').at(-1)?.includes(':') ? 0 : -1;
+					}}
+					on:blur={() => (suggesting = false)}
+				/>
+				{#if query}<button
+						class="qy-search-clear"
+						aria-label={$i18n.t('Clear search')}
+						on:click={() => {
+							query = '';
+							input.focus();
+						}}><XMark className="size-3.5" /></button
+					>{/if}
+				{#if suggestions.length}
+					<div
+						id="workspace-search-suggestions"
+						class="qy-search-suggestions"
+						role="listbox"
+						aria-label={$i18n.t('Search options')}
+					>
+						<DropdownMenu className="max-h-64 overflow-y-auto scrollbar-hover font-normal"
+							>{#each suggestions as suggestion, index}<button
+									id="search-suggestion-{index}"
+									role="option"
+									aria-selected={suggestionIndex === index}
+									tabindex="-1"
+									class={suggestionIndex === index ? selectionClass : ''}
+									on:mousedown={(e) => e.preventDefault()}
+									on:mouseenter={() => (suggestionIndex = index)}
+									on:click={() => applySuggestion(suggestion)}
+									><span class="min-w-0 truncate">{suggestion.label}</span
+									>{#if suggestion.description}<span
+											class="ml-auto truncate text-[0.6875rem] text-base-500 dark:text-base-400"
+											>{suggestion.description}</span
+										>{/if}</button
+								>{/each}</DropdownMenu
+						>
+					</div>
+				{/if}
+			</div>
 			<button
-				class="{quietButton} min-w-0 max-w-[9.5rem]"
-				aria-label={`${$i18n.t('Content type')}: ${$i18n.t(
-					kind === 'all' ? 'Everything' : searchKindLabel(kind)
-				)}`}
-				title={$i18n.t(kind === 'all' ? 'Everything' : searchKindLabel(kind))}
-				data-search-panel
-				data-testid="search-kind-trigger"
-				aria-expanded={panel === 'types'}
-				on:click={() => togglePanel('types')}
-				><span class="truncate"
-					>{$i18n.t(kind === 'all' ? 'Everything' : searchKindLabel(kind))}</span
-				><ChevronDown className="size-2.5 shrink-0" />
-			</button>
-			<button
-				class={quietButton}
+				class="qy-search-icon-btn"
 				aria-label={$i18n.t('Filters')}
 				data-search-panel
+				data-testid="search-filters-trigger"
 				aria-expanded={panel === 'filters'}
-				on:click={() => togglePanel('filters')}><Adjustments className="size-3.5" /></button
+				on:click={() => togglePanel('filters')}
 			>
+				<Adjustments className="size-4" />
+				{#if activeFilterCount}
+					<span class="qy-search-filter-badge" aria-hidden="true">{activeFilterCount}</span>
+				{/if}
+			</button>
 			<button
-				class="focus-ring flex h-[1.6875rem] shrink-0 items-center justify-center rounded-lg text-base-500 hover:text-base-700 dark:text-base-400 dark:hover:text-base-200 px-0"
+				class="qy-search-icon-btn"
 				aria-label={$i18n.t('Close search')}
-				on:click={close}><XMark className="size-3.5" /></button
+				on:click={close}><XMark className="size-4" /></button
 			>
 		</div>
+
+		<div
+			class="qy-search-scopes"
+			role="group"
+			aria-label={$i18n.t('Content type')}
+			data-testid="search-categories"
+		>
+			<button
+				type="button"
+				class="qy-search-chip"
+				aria-pressed={kind === 'all'}
+				data-testid="search-kind-all"
+				on:click={() => chooseKind('all')}>{$i18n.t('All')}</button
+			>
+			{#each categories as type (type)}
+				<button
+					type="button"
+					class="qy-search-chip"
+					data-testid={`search-kind-${type}`}
+					data-kind={type}
+					aria-pressed={kind === type}
+					on:click={() => chooseKind(type)}
+				>
+					<svelte:component this={iconFor(type)} className="size-3.5" />
+					<span>{$i18n.t(searchKindLabel(type))}</span>
+				</button>
+			{/each}
+		</div>
+
 		{#if sharing !== 'all' || scope}
-			<div class="-mt-1 flex flex-wrap items-center gap-1 px-3 pb-1.5">
+			<div class="qy-search-active-filters">
 				{#if sharing !== 'all'}<button
-						class="{quietButton} !h-[1.375rem] bg-base-50/60 dark:bg-base-800/40"
+						type="button"
+						class="qy-search-filter-pill"
 						on:click={() => (sharing = 'all')}
 						aria-label={$i18n.t('Remove sharing filter')}
 						>{$i18n.t(sharing === 'mine' ? 'Created by you' : 'Shared with you')}<XMark
-							className="size-2.5"
+							className="size-3"
 						/></button
 					>{/if}
 				{#if scope}<button
-						class="{quietButton} !h-[1.375rem] max-w-48 bg-base-50/60 dark:bg-base-800/40"
+						type="button"
+						class="qy-search-filter-pill"
 						on:click={() => (scope = '')}
 						aria-label={$i18n.t('Remove location filter')}
-						><span class="truncate">{scopeName}</span><XMark
-							className="size-2.5 shrink-0"
-						/></button
+						><span class="truncate">{scopeName}</span><XMark className="size-3 shrink-0" /></button
 					>{/if}
 			</div>
 		{/if}
-		{#if suggestions.length}
-			<div
-				id="workspace-search-suggestions"
-				class="absolute left-6 top-10 z-10 w-64 max-w-[calc(100%-2rem)]"
-				role="listbox"
-				aria-label={$i18n.t('Search options')}
-			>
-				<DropdownMenu className="max-h-64 overflow-y-auto scrollbar-hover font-normal"
-					>{#each suggestions as suggestion, index}<button
-							id="search-suggestion-{index}"
-							role="option"
-							aria-selected={suggestionIndex === index}
-							tabindex="-1"
-							class={suggestionIndex === index ? selectionClass : ''}
-							on:mousedown={(e) => e.preventDefault()}
-							on:mouseenter={() => (suggestionIndex = index)}
-							on:click={() => applySuggestion(suggestion)}
-							><span class="min-w-0 truncate">{suggestion.label}</span
-							>{#if suggestion.description}<span
-									class="ml-auto truncate text-[0.6875rem] text-base-500 dark:text-base-400"
-									>{suggestion.description}</span
-								>{/if}</button
-						>{/each}</DropdownMenu
-				>
-			</div>
-		{/if}
-		{#if panel === 'types'}
-			<div class="absolute top-10 right-12 z-10" data-search-panel bind:this={panelMenu}>
-				<DropdownMenu className="min-w-32 font-normal"
-					><button
-						data-testid="search-kind-all"
-						aria-pressed={kind === 'all'}
-						on:click={() => {
-							kind = 'all';
-							panel = null;
-							input.focus();
-						}}>{$i18n.t('Everything')}</button
-					>{#each kinds as type}<button
-							data-testid={`search-kind-${type}`}
-							data-kind={type}
-							aria-pressed={kind === type}
-							on:click={() => {
-								kind = type;
-								if (type === 'recording' && sharing === 'shared') sharing = 'all';
-								if (
-									!locations.some(
-										(group) => group.type === type && scope.startsWith(`${group.kind}:`)
-									)
-								)
-									scope = '';
-								panel = null;
-								input.focus();
-							}}
-							><svelte:component this={iconFor(type)} className="size-3.5" />{$i18n.t(
-								searchKindLabel(type)
-							)}</button
-						>{/each}</DropdownMenu
-				>
-			</div>
-		{/if}
+
 		{#if panel === 'filters'}
 			<div
-				class="absolute right-2 top-10 z-10 w-52 max-w-[calc(100%-1rem)]"
+				class="qy-search-panel-menu qy-search-panel-menu--filters"
 				data-search-panel
 				bind:this={panelMenu}
 			>
-				<DropdownMenu>
+				<DropdownMenu className="font-normal">
 					<DropdownSub maxWidth={208} contentClass="w-52 font-normal">
 						<button
 							slot="trigger"
@@ -654,25 +757,17 @@
 				</DropdownMenu>
 			</div>
 		{/if}
-		<div
-			class="flex h-[min(36rem,70dvh)] min-h-40 border-t border-base-100/60 dark:border-base-800/40"
-			aria-busy={loading}
-		>
-			<div
-				class="min-w-0 flex-1 flex-col overflow-y-auto p-1 scrollbar-hidden {preview && selected
-					? 'hidden sm:flex'
-					: 'flex'}"
-			>
-				<div
-					class="flex h-6 shrink-0 items-center justify-between px-2 text-[0.6875rem] text-base-500 dark:text-base-400"
-				>
+
+		<div class="qy-search-body" aria-busy={loading}>
+			<div class="qy-search-results-pane {showPreview ? 'is-previewing' : ''}">
+				<div class="qy-search-results-head">
 					<span id="workspace-search-results-label"
 						>{query.trim() ? $i18n.t('Results') : $i18n.t('Pinned & recent')}</span
 					><span aria-live="polite"
 						>{loading
 							? $i18n.t('Searching…')
-							: results.length
-								? `${results.length}${hasMore ? '+' : ''}`
+							: displayResults.length
+								? `${displayResults.length}${hasMore ? '+' : ''}`
 								: ''}</span
 					>
 				</div>
@@ -682,115 +777,211 @@
 					role="listbox"
 					aria-labelledby="workspace-search-results-label"
 					tabindex="-1"
-					class="outline-hidden"
+					class="qy-search-list"
 				>
-					{#each results as result, index (result.id)}
-						<!-- svelte-ignore a11y-click-events-have-key-events -->
-						<div
-							id="search-result-{index}"
-							role="option"
-							aria-selected={selectedIndex === index}
-							tabindex="-1"
-							data-index={index}
-							data-kind={result.kind}
-							class="flex min-h-8 cursor-pointer items-center gap-2 rounded-xl px-2 py-1 text-left font-normal transition-colors duration-75 {selectedIndex ===
-							index
-								? selectionClass
-								: 'hover:bg-base-50/40 dark:hover:bg-base-800/40'}"
-							on:mouseenter={() => (selectedIndex = index)}
-							on:click={() => {
-								selectedIndex = index;
-								if (preview) input?.focus();
-								else open(result);
-							}}
-							on:dblclick={() => open(result)}
-						>
-							<svelte:component
-								this={iconFor(result.kind)}
-								className="size-3.5 shrink-0 text-base-500 dark:text-base-400"
-							/>
-							<div class="min-w-0 flex-1">
-								<div class="flex items-center gap-2 leading-5">
-									<span class="min-w-0 flex-1 truncate"
-										><HighlightedText text={result.title} {query} /></span
-									><span
-										class="hidden max-w-[35%] truncate text-[0.6875rem] text-base-500 dark:text-base-400 sm:block"
-										>{contextLabels.get(result.context) ?? result.context}</span
-									>{#if result.pinned}<Pin className="size-2.5 shrink-0 text-base-400" />{/if}
-								</div>
-								{#if query.trim() && result.snippet}<div
-										class="truncate text-xs leading-4 text-base-500 dark:text-base-400"
-									>
-										<HighlightedText text={result.snippet} {query} />
-									</div>{/if}
+					{#if !online && !displayResults.length && !loading}
+						<div class="qy-search-state" data-testid="search-offline" role="status">
+							<span class="qy-search-state-icon"><Cloud className="size-5" strokeWidth="1.6" /></span>
+							<p class="qy-search-state-title">{$i18n.t('Connection lost. Please retry.')}</p>
+							<p class="qy-search-state-hint">
+								{$i18n.t('Could not reach the search service. Check your connection and try again.')}
+							</p>
+							<div class="qy-search-state-actions">
+								<button
+									type="button"
+									class="qy-search-state-btn qy-search-state-btn--primary"
+									on:click={() => fetchResults(1)}>{$i18n.t('Try again')}</button
+								>
 							</div>
 						</div>
-					{/each}
-				</div>
-				{#if loading && !results.length}<div
-						class="flex flex-1 items-center justify-center text-base-400"
-						aria-label={$i18n.t('Searching')}
-					>
-						<Spinner className="size-4" />
-					</div>{/if}
-				{#if error}<div
-						class="m-auto px-5 py-6 text-center text-xs text-base-500 dark:text-base-400"
-						role="alert"
-					>
-						<p>{error}</p>
-						<button
-							class="mt-2 underline underline-offset-2"
-							on:click={() => fetchResults(results.length ? page + 1 : 1)}
-							>{$i18n.t('Try again')}</button
-						>
-					</div>
-				{:else if !loading && !results.length}<div
-						class="m-auto px-5 py-6 text-center text-xs text-base-500 dark:text-base-400"
-					>
-						<p>{query ? $i18n.t('No matches found') : $i18n.t('Nothing here yet')}</p>
-						<p class="mt-1 text-[0.6875rem]">
-							{$i18n.t('Try another word or broaden your filters.')}
-						</p>
-						{#if kind !== 'all' || sharing !== 'all' || scope}<button
-								class="mt-2 underline underline-offset-2"
-								on:click={resetFilters}>{$i18n.t('Clear filters')}</button
-							>{/if}
-					</div>{/if}
-				{#if hasMore && !error}
-					<Loader
-						on:visible={() => {
-							if (!loading) fetchResults(page + 1);
-						}}
-					>
-						<div
-							class="flex h-7 items-center justify-center text-base-400"
-							role="status"
-							aria-label={$i18n.t('Loading more results')}
-						>
-							<Spinner className="size-3" />
+					{:else if error && !displayResults.length && !loading}
+						<div class="qy-search-state" data-testid="search-error" role="alert">
+							<span class="qy-search-state-icon"><Cloud className="size-5" strokeWidth="1.6" /></span>
+							<p class="qy-search-state-title">{$i18n.t('Search is unavailable. Please try again.')}</p>
+							<p class="qy-search-state-hint">{error}</p>
+							<div class="qy-search-state-actions">
+								<button
+									type="button"
+									class="qy-search-state-btn qy-search-state-btn--primary"
+									on:click={() => fetchResults(results.length ? page + 1 : 1)}
+									>{$i18n.t('Try again')}</button
+								>
+							</div>
 						</div>
-					</Loader>
-				{/if}
+					{:else if loading && !displayResults.length}
+						<div class="qy-search-state" aria-label={$i18n.t('Searching')}>
+							<Spinner className="size-4" />
+						</div>
+					{:else if !loading && !displayResults.length}
+						<div class="qy-search-state" data-testid="search-empty">
+							<span class="qy-search-state-icon"><Search className="size-5" strokeWidth="1.6" /></span>
+							<p class="qy-search-state-title">
+								{query.trim() ? $i18n.t('No matches found') : $i18n.t('Nothing here yet')}
+							</p>
+							{#if query.trim()}
+								<p class="qy-search-state-hint">
+									{$i18n.t('Try another word or broaden your filters.')}
+								</p>
+							{/if}
+							<div class="qy-search-state-actions">
+								{#if kind !== 'all' || sharing !== 'all' || scope}
+									<button
+										type="button"
+										class="qy-search-state-btn"
+										on:click={resetFilters}>{$i18n.t('Clear filters')}</button
+									>
+								{/if}
+								{#if query.trim() && canCreateNote}
+									<button
+										type="button"
+										class="qy-search-state-btn qy-search-state-btn--primary"
+										on:click={() => create('note')}>{$i18n.t('Create a new note')}</button
+									>
+								{/if}
+								{#if query.trim()}
+									<button
+										type="button"
+										class="qy-search-state-btn"
+										on:click={() => create('chat')}
+										>{$i18n.t('Start a new conversation')}</button
+									>
+								{/if}
+							</div>
+						</div>
+					{:else}
+						{#each resultGroups as group (group.kind)}
+							<div role="group" aria-labelledby={`search-group-${group.kind}`}>
+								<div id={`search-group-${group.kind}`} class="qy-search-group-label">
+									<span>{$i18n.t(searchKindLabel(group.kind))}</span>
+									<span class="qy-search-group-count">{group.items.length}</span>
+								</div>
+								{#each group.items as { result, index } (result.id)}
+									{@const path = searchResultPath(result, labelContext)}
+									<!-- svelte-ignore a11y-click-events-have-key-events -->
+									<div
+										id="search-result-{index}"
+										role="option"
+										aria-selected={selectedIndex === index}
+										tabindex="-1"
+										data-index={index}
+										data-kind={result.kind}
+										class="qy-search-result"
+										on:mouseenter={() => (selectedIndex = index)}
+										on:click={() => {
+											selectedIndex = index;
+											if (shouldSelectOnly()) input?.focus();
+											else open(result);
+										}}
+										on:dblclick={() => open(result)}
+									>
+										<span class="qy-search-result-icon">
+											<svelte:component this={iconFor(result.kind)} className="size-4" />
+										</span>
+										<div class="qy-search-result-main">
+											<span class="qy-search-result-title"
+												><HighlightedText text={result.title} {query} /></span
+											>
+											{#if query.trim() && result.snippet}
+												<p class="qy-search-result-snippet">
+													<HighlightedText text={result.snippet} {query} />
+												</p>
+											{/if}
+											<div class="qy-search-result-meta">
+												<span class="qy-search-result-source" data-testid="search-result-source"
+													>{$i18n.t(searchKindLabel(result.kind))}</span
+												>
+												{#if path.length}
+													<span
+														class="qy-search-result-path"
+														data-testid="search-result-path"
+														title={path.join(' › ')}
+													>
+														{#each path as segment, segmentIndex}
+															{#if segmentIndex > 0}<span class="qy-search-result-path-sep">›</span
+																>{/if}<span>{segment}</span>
+														{/each}
+													</span>
+												{/if}
+												{#if formatSearchDate(result.updated_at)}
+													<span>{formatSearchDate(result.updated_at)}</span>
+												{/if}
+												{#if result.pinned}<Pin
+														className="qy-search-result-pin size-3 shrink-0"
+													/>{/if}
+											</div>
+										</div>
+										<ChevronRight className="qy-search-result-arrow size-3.5" />
+									</div>
+								{/each}
+							</div>
+						{/each}
+						{#if error}
+							<div class="qy-search-state qy-search-state--inline" data-testid="search-error" role="alert">
+								<p>{error}</p>
+								<button
+									type="button"
+									class="qy-search-state-btn"
+									on:click={() => fetchResults(results.length ? page + 1 : 1)}
+									>{$i18n.t('Try again')}</button
+								>
+							</div>
+						{:else if !online}
+							<div class="qy-search-state qy-search-state--inline" data-testid="search-offline" role="status">
+								<p>{$i18n.t('Connection lost. Please retry.')}</p>
+							</div>
+						{/if}
+					{/if}
+					{#if hasMore && !error && online}
+						<Loader
+							on:visible={() => {
+								if (!loading) fetchResults(page + 1);
+							}}
+						>
+							<div
+								class="flex h-7 items-center justify-center text-base-400"
+								role="status"
+								aria-label={$i18n.t('Loading more results')}
+							>
+								<Spinner className="size-3" />
+							</div>
+						</Loader>
+					{/if}
+				</div>
 			</div>
-			{#if preview && selected}
+			{#if showPreview && selected}
 				<section
-					class="flex w-full min-w-0 flex-col border-base-100/60 sm:w-[45%] sm:border-l dark:border-base-800/40"
+					class="qy-search-preview"
 					aria-label={$i18n.t('Result preview')}
+					data-testid="search-preview"
 				>
-					<div
-						class="flex h-8 shrink-0 items-center justify-between px-2 text-[0.6875rem] text-base-500 dark:text-base-400"
-					>
+					<div class="qy-search-preview-head">
 						<button
-							class={quietButton}
-							on:click={() => {
-								preview = false;
-								input.focus();
-							}}><ArrowLeft className="size-3" /><span>{$i18n.t('Back')}</span></button
-						> <span>{$i18n.t(searchKindLabel(selected.kind))}</span>
+							type="button"
+							class="qy-search-back"
+							on:click={backFromPreview}
+							data-testid="search-preview-back"
+						>
+							<ArrowLeft className="size-3.5" /><span>{$i18n.t('Back')}</span>
+						</button>
+						<div class="qy-search-preview-head-right">
+							<span class="qy-search-preview-source" data-testid="search-preview-source"
+								>{$i18n.t(searchKindLabel(selected.kind))}</span
+							>
+						</div>
 					</div>
 					{#if selected.kind === 'chat'}
-						<div class="truncate px-3 pb-1 text-[0.8125rem] font-normal">{selected.title}</div>
-						<div class="min-h-0 flex-1">
+						<div class="qy-search-preview-summary">
+							<h2 class="qy-search-preview-title">
+								<HighlightedText text={selected.title} {query} />
+							</h2>
+							<div class="qy-search-preview-meta">
+								<span data-testid="search-preview-path">{selectedPath.join(' › ')}</span>
+								{#if formatSearchDate(selected.updated_at)}
+									<span>· {formatSearchDate(selected.updated_at)}</span>
+								{/if}
+							</div>
+						</div>
+						<div class="qy-search-chat-preview">
 							<ChatPreview
 								chatId={selected.id.startsWith('chat:') ? selected.id.slice(5) : ''}
 								shareId={selected.id.startsWith('shared:') ? selected.id.slice(7) : ''}
@@ -799,16 +990,17 @@
 							/>
 						</div>
 					{:else}
-						<div class="min-h-0 flex-1 overflow-y-auto px-3 pb-3 scrollbar-hidden">
-							<h2 class="text-[0.8125rem] font-normal leading-5 break-words">
+						<div class="qy-search-preview-body">
+							<h2 class="qy-search-preview-title">
 								<HighlightedText text={selected.title} {query} />
 							</h2>
-							<div class="mt-1 text-[0.6875rem] text-base-500 dark:text-base-400">
-								{contextLabels.get(selected.context) ?? selected.context} · {formatSearchDate(
-									selected.updated_at
-								)}
+							<div class="qy-search-preview-meta">
+								<span data-testid="search-preview-path">{selectedPath.join(' › ')}</span>
+								{#if formatSearchDate(selected.updated_at)}
+									<span>· {formatSearchDate(selected.updated_at)}</span>
+								{/if}
 							</div>
-							<div class="mt-3 break-words text-xs leading-snug text-base-600 dark:text-base-300">
+							<div class="qy-search-preview-content">
 								{#if selected.kind === 'note'}
 									<NotePreview id={selectedNoteId} {query} />
 								{:else if selected.kind === 'recording'}
@@ -827,8 +1019,9 @@
 				</section>
 			{/if}
 		</div>
+
 		{#if panel === 'actions'}<div
-				class="absolute bottom-9 right-1 z-10"
+				class="qy-search-panel-menu qy-search-panel-menu--actions"
 				data-search-panel
 				bind:this={panelMenu}
 			>
@@ -841,9 +1034,8 @@
 							>{$i18n.t('Open result')}<span class="ml-auto text-xs text-base-400">↵</span></button
 						><button
 							on:click={() => {
-								setPreview(!preview);
+								togglePreviewPane();
 								panel = null;
-								input.focus();
 							}}>{preview ? $i18n.t('Hide preview') : $i18n.t('Show preview')}</button
 						><button on:click={copyLink}>{$i18n.t('Copy link')}</button>
 						<hr class="border-base-100 dark:border-base-800" />{/if}<button
@@ -853,31 +1045,41 @@
 						>{/if}</DropdownMenu
 				>
 			</div>{/if}
-		<div
-			class="flex h-8 shrink-0 items-center justify-between gap-2 border-t border-base-100/60 px-2 dark:border-base-800/40"
-		>
-			<span class="min-w-0 truncate pl-1 text-[0.6875rem] text-base-500 dark:text-base-400"
+
+		<div class="qy-search-footer">
+			<span
+				class="qy-search-footer-path"
+				title={selectedPath.length ? selectedPath.join(' › ') : ''}
 				>{selected
-					? (contextLabels.get(selected.context) ?? selected.context)
+					? selectedPath.join(' › ')
 					: $i18n.t('Workspace search')}</span
 			>
-			<div class="flex shrink-0 items-center gap-0.5">
-				<button class={quietButton} disabled={!selected} on:click={() => open()}
-					>{$i18n.t('Open')}<span class="text-base-400">↵</span></button
-				><button
-					class={quietButton}
+			<div class="qy-search-footer-actions">
+				<button
+					class="qy-search-action"
 					disabled={!selected}
-					on:click={() => setPreview(!preview)}
-					aria-pressed={preview}
+					on:click={() => open()}
+					aria-label={$i18n.t('Open')}
+					>{$i18n.t('Open')}<span class="qy-search-kbd">↵</span></button
+				>
+				<button
+					class="qy-search-action"
+					disabled={!selected}
+					on:click={togglePreviewPane}
+					aria-pressed={compact ? mobilePreviewOpen : preview}
 					title={$i18n.t('Preview (Ctrl/Cmd + Enter)')}
-					><Eye className="size-3" /><span class="hidden sm:inline">{$i18n.t('Preview')}</span
+					aria-label={$i18n.t('Preview')}
+					><Eye className="size-3.5" /><span class="hidden sm:inline"
+						>{compact && mobilePreviewOpen ? $i18n.t('Back') : $i18n.t('Preview')}</span
 					></button
-				><button
-					class={quietButton}
+				>
+				<button
+					class="qy-search-action"
 					data-search-panel
 					aria-expanded={panel === 'actions'}
+					aria-label={$i18n.t('Actions')}
 					on:click={() => togglePanel('actions')}
-					>{$i18n.t('Actions')}<span class="text-[0.625rem] text-base-400">⌘K</span></button
+					>{$i18n.t('Actions')}<span class="qy-search-kbd">⌘K</span></button
 				>
 			</div>
 		</div>

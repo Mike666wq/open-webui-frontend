@@ -1,0 +1,466 @@
+/*
+ * Qiyue settings overlay.
+ *
+ * The settings modal is portalled to <body>, so it paints its own surface from
+ * the Qiyue shell contract: --qy-shell-bg, --qy-shell-ink, --qy-shell-muted,
+ * --qy-shell-line and --qy-shell-accent. `qyShellTheme` copies the resolved
+ * values from [data-qy-shell] onto .qy-settings-panel; the fallbacks keep the
+ * stock Open WebUI palette when no Qiyue shell is mounted.
+ */
+
+.qy-settings-modal-shell {
+	background-color: transparent !important;
+	border-color: transparent !important;
+	box-shadow: none !important;
+	overflow: hidden;
+}
+
+.qy-settings-panel {
+	--qy-panel-bg: var(--qy-shell-bg, var(--app-base-0, #ffffff));
+	--qy-panel-ink: var(--qy-shell-ink, var(--app-base-900, #171717));
+	--qy-panel-muted: var(--qy-shell-muted, var(--app-base-500, #737373));
+	--qy-panel-line: var(--qy-shell-line, var(--app-base-100, #f2f2f2));
+	--qy-panel-accent: var(--qy-shell-accent, var(--qy-accent, #24465e));
+	--qy-panel-serif: var(
+		--qy-serif,
+		'Songti SC',
+		'STSong',
+		'Noto Serif SC',
+		'Source Han Serif SC',
+		'SimSun',
+		'Times New Roman',
+		serif
+	);
+	--qy-panel-tint: color-mix(in srgb, var(--qy-panel-muted) 7%, var(--qy-panel-bg));
+	--qy-panel-soft: color-mix(in srgb, var(--qy-panel-muted) 10%, var(--qy-panel-bg));
+	--qy-panel-hover: color-mix(in srgb, var(--qy-panel-ink) 6%, transparent);
+	--qy-panel-accent-soft: color-mix(in srgb, var(--qy-panel-accent) 13%, transparent);
+	--qy-panel-ink-soft: color-mix(in srgb, var(--qy-panel-ink) 78%, var(--qy-panel-bg));
+
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	width: 100%;
+	height: 100%;
+	min-width: 0;
+	min-height: 0;
+	overflow: hidden;
+	border: 1px solid var(--qy-panel-line);
+	border-radius: 1.25rem;
+	background-color: var(--qy-panel-bg);
+	color: var(--qy-panel-ink);
+	font-size: 0.8125rem;
+	box-shadow:
+		0 28px 70px -30px color-mix(in srgb, var(--qy-panel-ink) 52%, transparent),
+		inset 0 1px 0 color-mix(in srgb, #fff 24%, transparent);
+}
+
+html.dark .qy-settings-panel {
+	--qy-panel-bg: var(--qy-shell-bg, var(--app-base-900, #171717));
+	--qy-panel-ink: var(--qy-shell-ink, var(--app-base-0, #fafafa));
+	--qy-panel-muted: var(--qy-shell-muted, var(--app-base-400, #a3a3a3));
+	--qy-panel-line: var(--qy-shell-line, var(--app-base-800, #262626));
+	--qy-panel-accent: var(--qy-shell-accent, var(--qy-accent, #8fb6cc));
+}
+
+@media (min-width: 768px) {
+	.qy-settings-panel {
+		flex-direction: row;
+	}
+}
+
+/* -------------------------------------------------------------------------- */
+/* Navigation                                                                 */
+/* -------------------------------------------------------------------------- */
+
+.qy-settings-nav {
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+	border-bottom: 1px solid var(--qy-panel-line);
+	background-color: var(--qy-panel-tint);
+}
+
+@media (min-width: 768px) {
+	.qy-settings-nav {
+		width: 15.5rem;
+		border-right: 1px solid var(--qy-panel-line);
+		border-bottom: 0;
+	}
+}
+
+.qy-settings-nav-head {
+	display: flex;
+	align-items: center;
+	gap: 0.375rem;
+	flex: none;
+	padding: 0.5rem 0.5rem 0.375rem;
+}
+
+@media (min-width: 768px) {
+	.qy-settings-nav-head {
+		padding: 0.625rem 0.625rem 0.375rem;
+	}
+}
+
+.qy-settings-back {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3125rem;
+	min-height: 2rem;
+	padding: 0 0.5rem;
+	border-radius: 0.5rem;
+	color: var(--qy-panel-muted);
+	font-size: 0.75rem;
+	line-height: 1;
+	transition:
+		background-color 75ms ease,
+		color 75ms ease;
+}
+
+.qy-settings-back:hover {
+	background-color: var(--qy-panel-hover);
+	color: var(--qy-panel-ink);
+}
+
+.qy-settings-back:focus-visible,
+.qy-settings-search-toggle:focus-visible {
+	outline: 2px solid var(--qy-panel-accent);
+	outline-offset: 2px;
+}
+
+.qy-settings-nav-title {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	padding-left: 0.125rem;
+	color: var(--qy-panel-ink);
+	font-family: var(--qy-panel-serif);
+	font-size: 0.9375rem;
+	font-weight: 600;
+	letter-spacing: 0.02em;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.qy-settings-search-toggle {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: none;
+	width: 2rem;
+	height: 2rem;
+	border-radius: 0.5rem;
+	color: var(--qy-panel-muted);
+	transition:
+		background-color 75ms ease,
+		color 75ms ease;
+}
+
+.qy-settings-search-toggle:hover {
+	background-color: var(--qy-panel-hover);
+	color: var(--qy-panel-ink);
+}
+
+@media (min-width: 768px) {
+	.qy-settings-search-toggle {
+		display: none;
+	}
+}
+
+.qy-settings-search-field {
+	display: flex;
+	align-items: center;
+	gap: 0.375rem;
+	flex: none;
+	height: 2rem;
+	margin: 0 0.5rem 0.375rem;
+	padding: 0 0.5rem;
+	border: 1px solid var(--qy-panel-line);
+	border-radius: 0.5rem;
+	background-color: var(--qy-panel-bg);
+	color: var(--qy-panel-muted);
+	transition: border-color 100ms ease;
+}
+
+.qy-settings-search-field:focus-within {
+	border-color: color-mix(in srgb, var(--qy-panel-accent) 55%, var(--qy-panel-line));
+}
+
+@media (min-width: 768px) {
+	.qy-settings-search-field {
+		margin: 0.125rem 0.625rem 0.5rem;
+	}
+}
+
+.qy-settings-search-input {
+	flex: 1;
+	min-width: 0;
+	background: transparent;
+	color: var(--qy-panel-ink);
+	font-size: 0.75rem;
+	line-height: 1;
+	outline: none;
+}
+
+.qy-settings-search-input::placeholder {
+	color: var(--qy-panel-muted);
+	opacity: 0.9;
+}
+
+.qy-settings-section-title {
+	display: none;
+}
+
+.qy-settings-group-title {
+	display: none;
+}
+
+/* Tablists are display:contents so their buttons stay direct children of the
+ * flex track; declare it here instead of relying on utility generation. */
+#settings-tabs-container [role='tablist'].contents {
+	display: contents;
+}
+
+@media (min-width: 768px) {
+	.qy-settings-section-title {
+		display: block;
+		flex: none;
+		margin: 0.5rem 0.625rem 0.25rem;
+		color: var(--qy-panel-muted);
+		font-size: 0.625rem;
+		font-weight: 600;
+		letter-spacing: 0.14em;
+		line-height: 1.4;
+		text-transform: uppercase;
+	}
+
+	.qy-settings-section-title--admin {
+		margin-top: 0.25rem;
+	}
+
+	.qy-settings-group-title {
+		display: block;
+		flex: none;
+		margin: 0.5rem 0.625rem 0.1875rem;
+		color: var(--qy-panel-muted);
+		font-size: 0.625rem;
+		font-weight: 500;
+		letter-spacing: 0.1em;
+		line-height: 1.4;
+		text-transform: uppercase;
+		opacity: 0.85;
+	}
+
+	.qy-settings-group-title.is-first {
+		margin-top: 0.125rem;
+	}
+}
+
+/* -------------------------------------------------------------------------- */
+/* Tab rail                                                                   */
+/* -------------------------------------------------------------------------- */
+
+#settings-tabs-container .settings-rail {
+	flex: none;
+	min-width: 0;
+	min-height: 0;
+}
+
+@media (min-width: 768px) {
+	#settings-tabs-container .settings-rail {
+		flex: 1;
+	}
+}
+
+#settings-tabs-container .settings-rail__track {
+	gap: 2px;
+	padding: 0.25rem 0.375rem 0.5rem;
+	scrollbar-color: color-mix(in srgb, var(--qy-panel-muted) 35%, transparent) transparent;
+}
+
+@media (min-width: 768px) {
+	#settings-tabs-container .settings-rail__track {
+		padding: 0.125rem 0.375rem 0.625rem;
+	}
+}
+
+.qy-settings-tab {
+	display: flex;
+	align-items: center;
+	gap: 0.4375rem;
+	flex: none;
+	width: auto;
+	min-height: 2.25rem;
+	padding: 0 0.625rem;
+	border-radius: 0.5rem;
+	color: var(--qy-panel-ink-soft);
+	font-size: 0.75rem;
+	line-height: 1.2;
+	text-align: left;
+	white-space: nowrap;
+	transition:
+		background-color 75ms ease,
+		color 75ms ease,
+		box-shadow 75ms ease;
+}
+
+.qy-settings-tab:hover {
+	background-color: var(--qy-panel-hover);
+	color: var(--qy-panel-ink);
+}
+
+.qy-settings-tab:focus-visible {
+	outline: 2px solid var(--qy-panel-accent);
+	outline-offset: -2px;
+}
+
+.qy-settings-tab.is-active {
+	background-color: var(--qy-panel-accent-soft);
+	color: var(--qy-panel-accent);
+	font-weight: 500;
+}
+
+@media (min-width: 768px) {
+	.qy-settings-tab {
+		width: 100%;
+		min-height: 2.125rem;
+		padding: 0 0.5rem;
+		white-space: normal;
+	}
+
+	.qy-settings-tab.is-active {
+		box-shadow: inset 2px 0 0 var(--qy-panel-accent);
+	}
+}
+
+.qy-settings-tab.is-legacy {
+	padding-left: 1.5rem;
+}
+
+.qy-settings-legacy-toggle {
+	display: flex;
+	align-items: center;
+	gap: 0.4375rem;
+	flex: none;
+	min-height: 1.875rem;
+	padding: 0 0.5rem;
+	border-radius: 0.5rem;
+	color: var(--qy-panel-muted);
+	font-size: 0.6875rem;
+	text-align: left;
+	white-space: nowrap;
+	transition:
+		background-color 75ms ease,
+		color 75ms ease;
+}
+
+.qy-settings-legacy-toggle:hover {
+	background-color: var(--qy-panel-hover);
+	color: var(--qy-panel-ink);
+}
+
+@media (min-width: 768px) {
+	.qy-settings-legacy-toggle {
+		width: 100%;
+		margin-top: 0.25rem;
+	}
+}
+
+.qy-settings-divider {
+	flex: none;
+	height: 1px;
+	margin: 0.5rem 0.625rem;
+	background-color: var(--qy-panel-line);
+}
+
+.qy-settings-empty {
+	padding: 0.75rem 0.75rem 1rem;
+	color: var(--qy-panel-muted);
+	font-size: 0.75rem;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Content                                                                    */
+/* -------------------------------------------------------------------------- */
+
+.qy-settings-content {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+	overflow: hidden;
+	background-color: var(--qy-panel-bg);
+}
+
+.qy-settings-content-scroll {
+	flex: 1;
+	min-height: 0;
+	overflow-x: hidden;
+	overflow-y: auto;
+	padding: 1rem;
+	scrollbar-color: color-mix(in srgb, var(--qy-panel-muted) 35%, transparent) transparent;
+}
+
+@media (min-width: 768px) {
+	.qy-settings-content-scroll {
+		padding: 1.125rem 1.25rem 1.5rem;
+	}
+}
+
+/* Keep stock settings copy readable on the paper surface. */
+.qy-settings-content-scroll :where(p, span, label, li, td, th, dt, dd) {
+	color: inherit;
+}
+
+@media (max-width: 767px) {
+	.qy-settings-search-input {
+		font-size: 1rem;
+	}
+
+	.qy-settings-back {
+		min-height: 2.75rem;
+		min-width: 44px;
+	}
+
+	.qy-settings-panel .qy-settings-nav-head button.qy-settings-search-toggle {
+		width: 2.75rem;
+		height: 2.75rem;
+		min-width: 44px;
+		min-height: 2.75rem;
+	}
+
+	.qy-settings-search-field {
+		height: 2.75rem;
+	}
+
+	.qy-settings-tab {
+		min-height: 2.75rem;
+	}
+
+	.qy-settings-divider {
+		align-self: center;
+		width: 1px;
+		height: 1.125rem;
+		margin: 0.625rem 0.25rem;
+	}
+
+	.qy-settings-empty {
+		flex: none;
+		align-self: center;
+		padding: 0 0.5rem 0.375rem;
+		white-space: nowrap;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.qy-settings-tab,
+	.qy-settings-back,
+	.qy-settings-search-toggle,
+	.qy-settings-legacy-toggle {
+		transition: none;
+	}
+}

@@ -24,6 +24,7 @@
 	import Sortable from 'sortablejs';
 	import { beforeNavigate } from '$app/navigation';
 	import { WEBUI_NAME } from '$lib/stores';
+	import { formatQiyueTitle } from '$lib/utils/qiyue-title';
 	import type Chat from './Chat.svelte';
 	import { pageTabKey } from './Tabs/tabs';
 	import Page from './Tabs/Page.svelte';
@@ -701,6 +702,18 @@
 	const toTabDomId = (id: string) => `chat-panel-${encodeURIComponent(id)}`;
 	$: activeTabId = tabs.activeId;
 	$: activeTab = tabs.tabs.find((tab) => tab.id === tabs.activeId);
+	$: activeDocumentTitle =
+		activeTab?.kind === 'page' ||
+		(activeTab?.kind === 'chat' &&
+			activeTab.id !== mainChatTabId &&
+			$settings.showChatTitleInTab !== false)
+			? activeTab.label
+			: $settings.showChatTitleInTab !== false && chatId && title
+				? title.length > 30
+					? `${title.slice(0, 30)}...`
+					: title
+				: '';
+	$: documentTitle = formatQiyueTitle(activeDocumentTitle, $WEBUI_NAME, $i18n?.language);
 	$: contextTab =
 		activeTab?.id === mainChatTabId
 			? tabs.tabs.find((tab) => tab.id === tabs.history.at(-1))
@@ -2026,16 +2039,7 @@
 	<!-- LICENSE covers this Open WebUI browser-title identifier.
 	Do not alter, remove, obscure, or replace it except as LICENSE permits:
 	https://docs.openwebui.com/license. -->
-	<title
-		>{activeTab?.kind === 'page' ||
-		(activeTab?.kind === 'chat' &&
-			activeTab.id !== mainChatTabId &&
-			$settings.showChatTitleInTab !== false)
-			? `${activeTab.label} / ${$WEBUI_NAME}`
-			: $settings.showChatTitleInTab !== false && chatId && title
-				? `${title.length > 30 ? `${title.slice(0, 30)}...` : title} / ${$WEBUI_NAME}`
-				: $WEBUI_NAME}</title
-	>
+	<title>{documentTitle}</title>
 </svelte:head>
 
 <svelte:window
@@ -2558,7 +2562,7 @@
 {#snippet tabBar(group: TabGroup)}
 	<div
 		data-panel-tab-bar
-		class="flex h-9 items-center px-1.5 {fullWidth &&
+		class="qy-shell-tabbar flex h-9 items-center px-1.5 {fullWidth &&
 		layoutRects.groups[group.id]?.top === 0 &&
 		layoutRects.groups[group.id].left + layoutRects.groups[group.id].width > 0.999
 			? 'pr-10'
@@ -2599,9 +2603,10 @@
 					<div
 						role="presentation"
 						data-panel-tab={tab.id}
+						class:qy-shell-tab-active={group.activeId === tab.id}
 						use:activateFilesOnDrag={tab}
 						on:click={() => selectTab(tab.id)}
-						class="panel-tab flex cursor-pointer items-center gap-1.5 ps-2.5 pe-2 h-7 rounded-lg text-sm font-normal whitespace-nowrap shrink-0 transition {group.activeId ===
+						class="qy-shell-tab panel-tab flex cursor-pointer items-center gap-1.5 ps-2.5 pe-2 h-7 rounded-lg text-sm font-normal whitespace-nowrap shrink-0 transition {group.activeId ===
 						tab.id
 							? 'bg-base-100/40 dark:bg-base-800/25 text-base-700 dark:text-base-200'
 							: 'text-base-500 dark:text-base-400 hover:bg-base-100/30 dark:hover:bg-base-800/20 hover:text-base-600 dark:hover:text-base-300'}"
@@ -2697,7 +2702,7 @@
 									>{@render chatTabActions[tab.id]?.()}</span
 								>{/if}<button
 								type="button"
-								class="flex items-center justify-center w-4 h-4 rounded text-base-400 hover:bg-base-200 hover:text-base-700 dark:hover:bg-base-0/10 dark:hover:text-base-0"
+								class="qy-shell-tab-close flex items-center justify-center w-4 h-4 rounded text-base-400 hover:bg-base-200 hover:text-base-700 dark:hover:bg-base-0/10 dark:hover:text-base-0"
 								title={[
 									$i18n.t('Close'),
 									$settings?.keyboardShortcuts !== false ? formatChord($keybindings.closeTab) : ''
@@ -2717,7 +2722,7 @@
 				<Dropdown align="start" closeOnSelect>
 					<button
 						type="button"
-						class="flex items-center justify-center w-7 h-7 rounded-lg text-base-400 hover:text-base-600 dark:hover:text-base-300 transition-colors duration-100 shrink-0"
+						class="qy-shell-tab-action flex items-center justify-center w-7 h-7 rounded-lg text-base-400 hover:text-base-600 dark:hover:text-base-300 transition-colors duration-100 shrink-0"
 						aria-label={$i18n.t('New tab')}><Icon name="plus" size={14} /></button
 					>
 					<div slot="content">
@@ -2830,7 +2835,7 @@
 				panelStyle={$mobile ? panelStyle : ''}
 				backdropStyle={$mobile ? backdropStyle : ''}
 				swipeSide={$mobile ? 'right' : undefined}
-				className="min-h-[100dvh] !bg-base-0 dark:!bg-base-900"
+				className="qy-shell-drawer min-h-[100dvh] !bg-base-0 dark:!bg-base-900"
 			>
 				<div use:preservePanel bind:this={panelTarget} class="h-[100dvh] flex flex-col"></div>
 			</Drawer>

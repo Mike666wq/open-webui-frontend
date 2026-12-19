@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
 	extractSearchTerms,
+	groupSearchResults,
 	isExtendedSearchKind,
 	isKnowledgeKind,
+	orderedSearchKinds,
 	previewErrorMessage,
 	previewErrorKind,
+	prioritizeSearchResults,
 	resolveSearchTarget,
 	searchErrorKey,
 	searchKindLabel,
+	searchResultPath,
 	searchResultTarget
 } from './search-utils';
 import type { SearchResult } from '$lib/apis/search';
@@ -224,5 +228,101 @@ describe('search query terms', () => {
 	it('deduplicates terms in order and respects the limit', () => {
 		expect(extractSearchTerms('Alpha beta ALPHA  gamma', 2)).toEqual(['alpha', 'beta']);
 		expect(extractSearchTerms('   ')).toEqual([]);
+	});
+});
+
+describe('material and note first search ordering', () => {
+	it('orders categories with knowledge, files, notes and recordings before chat', () => {
+		expect(orderedSearchKinds(['chat', 'message', 'knowledge_file', 'note', 'recording', 'knowledge'])).toEqual([
+			'knowledge',
+			'knowledge_file',
+			'note',
+			'recording',
+			'chat',
+			'message'
+		]);
+		// Legacy servers that only advertise chat-related kinds keep working.
+		expect(orderedSearchKinds(['chat', 'message', 'note', 'unknown'])).toEqual([
+			'note',
+			'chat',
+			'message'
+		]);
+		expect(orderedSearchKinds([])).toEqual([]);
+	});
+
+	it('sorts results stably by priority and groups them with flat indexes', () => {
+		const items = [
+			baseResult({ id: 'chat:c1', kind: 'chat', title: 'Chat one' }),
+			baseResult({ id: 'note:n2', kind: 'note', title: 'Note two' }),
+			baseResult({ id: 'knowledge:k1', kind: 'knowledge', title: 'Course' }),
+			baseResult({ id: 'note:n1', kind: 'note', title: 'Note one' }),
+			baseResult({ id: 'recording:r1', kind: 'recording', title: 'Lecture' }),
+			baseResult({ id: 'knowledge_file:f1', kind: 'knowledge_file', title: 'Chapter 1' }),
+			baseResult({ id: 'chat:c2', kind: 'chat', title: 'Chat two' })
+		];
+		expect(prioritizeSearchResults(items).map((item) => item.id)).toEqual([
+			'knowledge:k1',
+			'knowledge_file:f1',
+			'note:n2',
+			'note:n1',
+			'recording:r1',
+			'chat:c1',
+			'chat:c2'
+		]);
+
+		const groups = groupSearchResults(items);
+		expect(groups.map((group) => group.kind)).toEqual([
+			'knowledge',
+			'knowledge_file',
+			'note',
+			'recording',
+			'chat'
+		]);
+		expect(groups.flatMap((group) => group.items.map((entry) => entry.result.id))).toEqual([
+			'knowledge:k1',
+			'knowledge_file:f1',
+			'note:n2',
+			'note:n1',
+			'recording:r1',
+			'chat:c1',
+			'chat:c2'
+		]);
+		expect(groups.flatMap((group) => group.items.map((entry) => entry.index))).toEqual([
+			0, 1, 2, 3, 4, 5, 6
+		]);
+	});
+
+	it('derives a readable source path from the result context and title', () => {
+		const localize = (value: string) =>
+			value === 'Personal knowledge' ? '个人知识库' : value;
+		expect(
+			searchResultPath(
+				baseResult({
+					kind: 'knowledge_file',
+					title: '第三章 传输层.pdf',
+					context: '计算机网络'
+				})
+			)
+		).toEqual(['计算机网络', '第三章 传输层.pdf']);
+		expect(
+			searchResultPath(
+				baseResult({ kind: 'knowledge', title: '计算机网络', context: 'Personal knowledge' }),
+				localize
+			)
+		).toEqual(['个人知识库', '计算机网络']);
+		expect(
+			searchResultPath({
+				kind: 'recording',
+				title: '第 08 讲',
+				context: ''
+			})
+		).toEqual(['Recordings', '第 08 讲']);
+		expect(
+			searchResultPath({
+				kind: 'note',
+				title: '课堂笔记',
+				context: '课堂笔记'
+			})
+		).toEqual(['课堂笔记']);
 	});
 });

@@ -1,6 +1,8 @@
 <script lang="ts">
 	import '$lib/styles/qiyue-studio.css';
 	import Appearance from '$lib/components/qiyue/Appearance.svelte';
+	import MaterialNotes from '$lib/components/qiyue/MaterialNotes.svelte';
+	import { qyShellState } from '../DocumentWorkspaceNav.svelte';
 	import { rememberReadingFileOwner } from '$lib/components/qiyue/homeData';
 	import { focusLayer } from '$lib/components/common/focusLayer';
 	import { prepareReadingLayerChange } from '$lib/reading/anchor';
@@ -9,6 +11,7 @@
 		renderAuthenticatedImportImages
 	} from '$lib/components/notes/markdown-import';
 	import { getContext, onDestroy, onMount, tick } from 'svelte';
+	import { goto } from '$app/navigation';
 	import { toast } from 'svelte-sonner';
 	import DOMPurify from 'dompurify';
 	import { v4 as uuidv4 } from 'uuid';
@@ -58,7 +61,12 @@
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import ChevronLeft from '$lib/components/icons/ChevronLeft.svelte';
 	import EllipsisHorizontal from '$lib/components/icons/EllipsisHorizontal.svelte';
-	import { user, WEBUI_NAME } from '$lib/stores';
+	import { user, visibleControls, WEBUI_NAME } from '$lib/stores';
+	import {
+		canAttachMaterialFile,
+		materialAskHref,
+		stageMaterialAskRequest
+	} from '$lib/components/chat/materialAsk';
 	import {
 		pageChromeState,
 		restorePageChrome,
@@ -169,6 +177,27 @@
 	$: name = fileName(file);
 	$: isMarkdownDoc = isMarkdownDocumentName(name);
 	$: displayName = docData?.filename || name;
+	let canAskMaterial = false;
+	$: canAskMaterial =
+		!!file?.id &&
+		!!knowledgeId &&
+		!!$user?.id &&
+		!saving &&
+		canAttachMaterialFile({ visibleControls: $visibleControls, user: $user });
+	const askMaterial = () => {
+		if (!canAskMaterial) return;
+		const staged = stageMaterialAskRequest({
+			file,
+			knowledgeId,
+			userId: $user?.id,
+			fileName: displayName
+		});
+		if (!staged) return;
+		const href = materialAskHref(staged.ref);
+		if (!href) return;
+		actionsOpen = false;
+		void goto(href);
+	};
 	// Single write point for the per-user file → knowledge base locator index,
 	// alongside the `knowledge:<user>:<fileId>` reading key built below.
 	$: if (mounted && knowledgeId && file?.id && $user?.id) {
@@ -1175,7 +1204,15 @@
 				aria-pressed={expanded}
 				on:click={toggleExpanded}>{$i18n.t(expanded ? 'Exit full screen' : 'Full screen')}</button
 			>
-			{#if mobile || expanded}
+			<MaterialNotes
+				{knowledgeId}
+				fileId={file.id ?? ''}
+				fileName={displayName}
+				fileMeta={file.meta ?? null}
+				{mobile}
+				unsavedDraft={docEditing && hasDocChanges}
+			/>
+			{#if $qyShellState.ready && (expanded || !$qyShellState.visible)}
 				<span class="qy-reader-appearance qy-file-reader__appearance">
 					<Appearance />
 				</span>
@@ -1305,6 +1342,15 @@
 									>
 								<hr class="border-base-100 dark:border-base-800" />
 							</div>
+						{/if}
+						{#if canAskMaterial}
+							<button
+								type="button"
+								class="min-h-9"
+								data-viewer-ask-material
+								data-testid="file-ask-material"
+								on:click={askMaterial}>{copy('就此提问', 'Ask about this material')}</button
+							>
 						{/if}
 						<button type="button" on:click={download}>{$i18n.t('Download')}</button
 						>{#if isMarkdownDoc && docService === 'available' && docData}

@@ -1,6 +1,8 @@
 <script lang="ts">
 	import '$lib/styles/qiyue-studio.css';
 	import Appearance from '$lib/components/qiyue/Appearance.svelte';
+	import MaterialReturnLink from '$lib/components/qiyue/MaterialReturnLink.svelte';
+	import { qyShellState } from '$lib/components/workspace/Knowledge/DocumentWorkspaceNav.svelte';
 	import NoteKnowledgeModal from './Notes/NoteKnowledgeModal.svelte';
 	import NoteOutline from './NoteOutline.svelte';
 	import { focusLayer } from '$lib/components/common/focusLayer';
@@ -1988,10 +1990,15 @@ ${content}
 										>
 									{/if}
 								{/if}
+								{#if note && !editMode}
+									<MaterialReturnLink noteId={note?.id ?? id ?? ''} mobile={$mobile} />
+								{/if}
 								<NoteOutline {editor} />
-								<span class="qy-reader-appearance">
-									<Appearance />
-								</span>
+								{#if $qyShellState.ready && (expandedNote || !$qyShellState.visible)}
+									<span class="qy-reader-appearance">
+										<Appearance />
+									</span>
+								{/if}
 								<button
 									type="button"
 									class="note-header__action note-header__fullscreen shrink-0 rounded-lg border px-2 py-1 text-xs"

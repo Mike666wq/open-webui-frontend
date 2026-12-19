@@ -52,6 +52,7 @@ import { refreshChatList, resetChatListState, setChatTitle } from '$lib/stores/c
 	import { updated } from '$app/state';
 
 	import i18n, { initI18n, getLanguages, changeLanguage } from '$lib/i18n';
+	import { formatQiyueTitle } from '$lib/utils/qiyue-title';
 
 	import '../tailwind.css';
 	import '../app.css';
@@ -1277,7 +1278,7 @@ import { refreshChatList, resetChatListState, setChatTitle } from '$lib/stores/c
 	visual, textual, symbolic identifiers, metadata, and surrounding UI.
 	Do not alter, remove, obscure, or replace it except as LICENSE permits:
 	https://docs.openwebui.com/license. -->
-	<title>{$WEBUI_NAME}</title>
+	<title>{formatQiyueTitle('', $WEBUI_NAME, $i18n?.language)}</title>
 	<link crossorigin="anonymous" rel="icon" href="{WEBUI_BASE_URL}/static/favicon.png" />
 
 	<meta name="apple-mobile-web-app-title" content={$WEBUI_NAME} />
