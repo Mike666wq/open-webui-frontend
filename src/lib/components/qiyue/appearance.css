@@ -1,0 +1,115 @@
+/**
+ * 栖页外观变量（独立模块，不覆盖任何现有 --owui-* / 聊天气泡 / 自选壁纸样式）
+ *
+ * 根元素：
+ *   data-qy-scene="original|mist|dusk|plain"  →  --qy-scene-bg
+ * 纸张容器（实际页面由其他同学打上 data-qy-paper="material" 或 "note"）：
+ *   data-qy-paper="material" 受根元素 data-qy-material 控制
+ *   data-qy-paper="note"     受根元素 data-qy-note 控制
+ *   → --qy-paper --qy-panel --qy-ink --qy-muted --qy-line --qy-accent
+ *
+ * 变量依赖 CSS 继承自动传给所有后代；嵌套的 note / material 容器会命中自己的规则并重新取值。
+ * 本文件不设置 body / html 的背景，不改动字号、字体、滚动或现有壁纸。
+ */
+
+/* ---------- 外层背景：根元素只需读取 --qy-scene-bg（SVG 场景由首页自行实现） ---------- */
+
+:root {
+	--qy-scene-bg: #062a2c;
+}
+
+:root[data-qy-scene='original'] {
+	--qy-scene-bg: #062a2c;
+}
+
+:root[data-qy-scene='mist'] {
+	--qy-scene-bg: #bcd7d0;
+}
+
+:root[data-qy-scene='dusk'] {
+	--qy-scene-bg: #071126;
+}
+
+:root[data-qy-scene='plain'] {
+	--qy-scene-bg: #0e3f3d;
+}
+
+/* ---------- 纸张兜底：尚未写入根属性或深色模式下的原版 ---------- */
+
+[data-qy-paper='material'],
+[data-qy-paper='note'] {
+	--qy-paper: #f7f1e6;
+	--qy-panel: #efe7d9;
+	--qy-ink: #1c2a35;
+	--qy-muted: #5c5a53;
+	--qy-line: rgba(31, 49, 66, 0.16);
+	--qy-accent: #24465e;
+}
+
+:root.dark [data-qy-paper='material'],
+:root.dark [data-qy-paper='note'] {
+	--qy-paper: #17232d;
+	--qy-panel: #111b24;
+	--qy-ink: #f0ebe0;
+	--qy-muted: #b8b3a8;
+	--qy-line: rgba(220, 228, 234, 0.18);
+	--qy-accent: #8fb6cc;
+}
+
+/* ---------- 原版：浅色暖白原纸；应用深色模式（html.dark）下跟随深色纸张 ---------- */
+
+:root[data-qy-material='original'] [data-qy-paper='material'],
+:root[data-qy-note='original'] [data-qy-paper='note'] {
+	--qy-paper: #f7f1e6;
+	--qy-panel: #efe7d9;
+	--qy-ink: #1c2a35;
+	--qy-muted: #5c5a53;
+	--qy-line: rgba(31, 49, 66, 0.16);
+	--qy-accent: #24465e;
+}
+
+:root.dark[data-qy-material='original'] [data-qy-paper='material'],
+:root.dark[data-qy-note='original'] [data-qy-paper='note'] {
+	--qy-paper: #17232d;
+	--qy-panel: #111b24;
+	--qy-ink: #f0ebe0;
+	--qy-muted: #b8b3a8;
+	--qy-line: rgba(220, 228, 234, 0.18);
+	--qy-accent: #8fb6cc;
+}
+
+/* ---------- 素白：清透纸 · 墨黑 ---------- */
+
+:root[data-qy-material='white'] [data-qy-paper='material'],
+:root[data-qy-note='white'] [data-qy-paper='note'] {
+	--qy-paper: #fbfbf9;
+	--qy-panel: #f1f1ec;
+	--qy-ink: #17222b;
+	--qy-muted: #5e635f;
+	--qy-line: rgba(25, 40, 52, 0.14);
+	--qy-accent: #1f4660;
+}
+
+/* ---------- 浅豆绿：豆绿纸 · 松烟 ---------- */
+
+:root[data-qy-material='green'] [data-qy-paper='material'],
+:root[data-qy-note='green'] [data-qy-paper='note'] {
+	--qy-paper: #e9f0e1;
+	--qy-panel: #dfe8d6;
+	--qy-ink: #1f3127;
+	--qy-muted: #506456;
+	--qy-line: rgba(38, 72, 52, 0.18);
+	--qy-accent: #2a5563;
+}
+
+/* ---------- 深夜：墨蓝底 · 暖白字（资料与笔记都可单独选） ---------- */
+
+:root[data-qy-material='night'] [data-qy-paper='material'],
+:root[data-qy-note='night'] [data-qy-paper='note'] {
+	--qy-paper: #17232d;
+	--qy-panel: #111b24;
+	--qy-ink: #f0ebe0;
+	--qy-muted: #b8b3a8;
+	--qy-line: rgba(220, 228, 234, 0.18);
+	--qy-accent: #8fb6cc;
+}

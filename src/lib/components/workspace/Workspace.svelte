@@ -24,7 +24,6 @@
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Sidebar from '$lib/components/icons/Sidebar.svelte';
 	import SplitCreateButton from '$lib/components/common/SplitCreateButton.svelte';
-	import { formatNumber } from '$lib/utils';
 
 	const i18n = getContext<Writable<i18nType>>('i18n');
 
@@ -41,7 +40,6 @@
 
 	let loaded = false;
 	let lastPath = '';
-	let activeWorkspaceSection = '';
 	let visibleActions = [];
 
 	$: if ($pageUrl.pathname !== lastPath) {
@@ -53,11 +51,9 @@
 		loadWorkspaceCounts();
 	}
 
-	$: activeWorkspaceSection = $pageUrl.pathname.split('/')[2] ?? '';
 	$: visibleActions = $workspaceActions.filter((action) => action.visible ?? true);
 
 	const getCount = (res: any) => res?.total ?? (Array.isArray(res) ? res.length : null);
-	const formatCount = (count: number | null) => formatNumber(count ?? 0);
 
 	const loadWorkspaceCounts = async () => {
 		const canViewKnowledge = $user?.role === 'admin' || $user?.permissions?.workspace?.knowledge;
@@ -123,35 +119,6 @@
 					{/if}
 
 					<div class="flex w-full items-center">
-						<div
-							class="flex min-w-0 mr-1.5 items-center gap-0.5 md:gap-1 scrollbar-none overflow-x-auto w-fit text-center text-sm font-normal bg-transparent py-1 touch-auto pointer-events-auto"
-							on:wheel={(e) => {
-								if (e.deltaY !== 0) {
-									e.preventDefault();
-									e.currentTarget.scrollLeft += e.deltaY;
-								}
-							}}
-						>
-							{#if $user?.role === 'admin' || $user?.permissions?.workspace?.knowledge}
-								<a
-									draggable="false"
-									data-sveltekit-keepfocus
-									aria-current={activeWorkspaceSection === 'knowledge' ? 'page' : null}
-									class="min-w-fit px-1 text-sm inline-flex items-center gap-1 {activeWorkspaceSection ===
-									'knowledge'
-										? 'text-base-900 dark:text-base-100'
-										: 'text-base-300 dark:text-base-600 hover:text-base-700 dark:hover:text-base-0'} transition select-none"
-									href="/workspace/knowledge"
-								>
-									<span>{$i18n.t('Knowledge')}</span>
-									<span class="text-sm opacity-60">
-										{formatCount($workspaceCounts.knowledge)}
-									</span>
-								</a>
-							{/if}
-
-						</div>
-
 						<div class="ml-auto flex shrink-0 items-center gap-1">
 							<SplitCreateButton actions={visibleActions} />
 						</div>

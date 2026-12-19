@@ -2216,6 +2216,20 @@ async function main() {
 			"document.querySelector('.recordings-page textarea').value.includes('老师讲课')",
 			'transcript note'
 		);
+		if (
+			!(await client.evaluate(
+				"Boolean(document.querySelector('#recording-upload-panel') && document.querySelector('select[aria-labelledby=\"recording-model-label\"]'))"
+			))
+		) {
+			await client.click(
+				"document.querySelector('[data-testid=detail-toggle-upload]') || document.querySelector('[data-testid=toggle-upload-panel]')",
+				'open upload panel'
+			);
+		}
+		await client.waitForExpression(
+			"document.querySelector('#recording-upload-panel') && document.querySelector('select[aria-labelledby=\"recording-model-label\"]')",
+			'upload panel transcription model'
+		);
 		const selectedRecordingModel = await client.waitForExpression(
 			`document.querySelector('select[aria-labelledby="recording-model-label"]')?.value`,
 			'preloaded transcription model'
@@ -2240,7 +2254,7 @@ async function main() {
 		);
 
 		const recordingSurface = await client.evaluate(`(() => {
-   const style=getComputedStyle(document.querySelector('.recordings-surface'));
+   const style=getComputedStyle(document.querySelector('.recordings-page'));
    return {background:style.backgroundColor,color:style.color};
   })()`);
 		const surfaceAlpha = /rgba?\([^)]*[,/]\s*([0-9.]+)\)$/.exec(recordingSurface.background);
@@ -2318,7 +2332,7 @@ async function main() {
 			selectedRecordingModel
 		);
 		await client.waitForExpression(
-			"!document.querySelector('#recording-file').disabled",
+			"!document.querySelector('#recording-upload-panel') && document.querySelector('.recordings-page textarea')",
 			'upload completed'
 		);
 		await client.evaluate(

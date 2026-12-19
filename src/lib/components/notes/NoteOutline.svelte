@@ -3,6 +3,8 @@
 	import { activeHeadingIndex } from '$lib/reading/position';
 	const i18n = getContext<any>('i18n');
 	export let editor: any = null;
+	/** Render as a persistent, slim table-of-contents rail on wide screens. */
+	export let rail = false;
 	let open = false;
 	let trigger: HTMLButtonElement;
 	let headings: { level: number; text: string; pos: number }[] = [];
@@ -27,7 +29,7 @@
 		activeIndex = activeHeadingIndex(rows, containerTop);
 	};
 	function handleScroll() {
-		if (!open || scrollFrame) return;
+		if ((!open && !rail) || scrollFrame) return;
 		scrollFrame = requestAnimationFrame(() => {
 			scrollFrame = 0;
 			updateActive();
@@ -40,7 +42,7 @@
 				rows.push({ level: node.attrs.level, text: node.textContent, pos });
 		});
 		headings = rows;
-		if (open) void tick().then(updateActive);
+		if (open || rail) void tick().then(updateActive);
 	}
 	onMount(() => {
 		document.addEventListener('scroll', handleScroll, true);
@@ -65,8 +67,32 @@
 		element?.scrollIntoView({ block: 'start', behavior: 'auto' });
 		activeIndex = headings.findIndex((heading) => heading.pos === pos);
 	}
+	$: if (rail) void tick().then(updateActive);
 </script>
 
+{#if rail}
+	<div class="note-outline-rail" class:is-empty={!headings.length}>
+		<div class="note-outline-rail__head">
+			<span>{$i18n.t('Contents')}</span>
+		</div>
+		<nav class="note-outline-rail__nav" aria-label={$i18n.t('Note outline')}>
+			{#each headings as heading, index}
+				<button
+					type="button"
+					class:active={activeIndex === index}
+					aria-current={activeIndex === index ? 'location' : undefined}
+					style:padding-left={`${0.8 + (heading.level - 1) * 0.65}rem`}
+					on:click={() => jump(heading.pos)}
+				>
+					{heading.text || $i18n.t('Untitled')}
+				</button>
+			{/each}
+			{#if !headings.length}
+				<p>{$i18n.t('Add headings to create an outline.')}</p>
+			{/if}
+		</nav>
+	</div>
+{:else}
 <div class="outline-control">
 	<button
 		bind:this={trigger}
@@ -94,6 +120,7 @@
 			{#if !headings.length}<p>{$i18n.t('Add headings to create an outline.')}</p>{/if}
 		</nav>{/if}
 </div>
+{/if}
 
 <style>
 	.outline-control {

@@ -1,0 +1,1936 @@
+/*
+ * Qiyue A reading studio surface layer.
+ *
+ * Every rule is scoped to a real reading/workspace surface marked with
+ * data-qy-paper="note" or data-qy-paper="material". #49 supplies the
+ * --qy-* palette and html[data-qy-note]/[data-qy-material] theme state;
+ * the fallbacks below match the original warm-paper default so the layer
+ * stays usable before or without the theme module.
+ */
+
+:is([data-qy-paper='note'], [data-qy-paper='material']) {
+	--qy-paper-c: var(--qy-paper, #f7f1e6);
+	--qy-ink-c: var(--qy-ink, #1c2a35);
+	--qy-muted-c: var(--qy-muted, #605d55);
+	--qy-line-c: var(--qy-line, rgb(31 49 66 / 0.14));
+	--qy-accent-c: var(--qy-accent, #24465e);
+	--qy-panel-c: var(--qy-panel, color-mix(in srgb, var(--qy-paper-c) 88%, #fff));
+	--qy-panel-strong: color-mix(in srgb, var(--qy-panel-c) 92%, var(--qy-ink-c) 4%);
+	--qy-panel-soft: color-mix(in srgb, var(--qy-panel-c) 72%, transparent);
+	--qy-accent-soft: color-mix(in srgb, var(--qy-accent-c) 11%, transparent);
+	--qy-accent-line: color-mix(in srgb, var(--qy-accent-c) 34%, transparent);
+	--qy-red-c: color-mix(in srgb, #a94a36 78%, var(--qy-ink-c));
+	--qy-red-soft: color-mix(in srgb, #a94a36 12%, transparent);
+	--qy-serif: 'Songti SC', 'STSong', 'Noto Serif CJK SC', 'Source Han Serif SC', 'SimSun',
+		'Times New Roman', serif;
+	--qy-sans: 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans CJK SC', system-ui, -apple-system,
+		sans-serif;
+	--qy-mono: 'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace;
+	--qy-shadow: 0 16px 42px color-mix(in srgb, var(--qy-ink-c) 14%, transparent),
+		0 2px 8px color-mix(in srgb, var(--qy-ink-c) 8%, transparent);
+	--qy-radius: 14px;
+
+	/* Re-point the existing Mist paper tokens to the new shared palette so
+	 * nested reader, editor, attachment and version components follow it. */
+	--owui-paper-bg: var(--qy-paper-c);
+	--owui-paper-bg-soft: var(--qy-panel-c);
+	--owui-paper-toolbar: var(--qy-panel-c);
+	--owui-paper-toolbar-bg: var(--qy-panel-c);
+	--owui-paper-ink: var(--qy-ink-c);
+	--owui-paper-muted: var(--qy-muted-c);
+	--owui-paper-link: var(--qy-accent-c);
+	--owui-paper-link-hover: color-mix(in srgb, var(--qy-accent-c) 82%, var(--qy-ink-c));
+	--owui-paper-border: var(--qy-line-c);
+	--owui-paper-border-strong: color-mix(in srgb, var(--qy-line-c) 68%, var(--qy-ink-c));
+	--owui-paper-selection-bg: var(--qy-accent-c);
+	--owui-paper-selection-ink: var(--qy-paper-c);
+	--owui-paper-shadow: color-mix(in srgb, var(--qy-ink-c) 16%, transparent);
+	--owui-paper-highlight: color-mix(in srgb, #fff 32%, transparent);
+	--owui-paper-soft-ink: var(--qy-ink-c);
+	--owui-paper-soft-muted: var(--qy-muted-c);
+	--owui-paper-soft-link: var(--qy-accent-c);
+	--owui-paper-soft-link-hover: color-mix(in srgb, var(--qy-accent-c) 82%, var(--qy-ink-c));
+	--owui-paper-soft-border: var(--qy-line-c);
+	--owui-paper-soft-border-strong: color-mix(in srgb, var(--qy-line-c) 68%, var(--qy-ink-c));
+	--owui-paper-soft-selection-bg: var(--qy-accent-c);
+	--owui-paper-soft-selection-ink: var(--qy-paper-c);
+	--owui-paper-toolbar-ink: var(--qy-ink-c);
+	--owui-paper-toolbar-muted: var(--qy-muted-c);
+	--owui-paper-toolbar-link: var(--qy-accent-c);
+	--owui-paper-toolbar-link-hover: color-mix(in srgb, var(--qy-accent-c) 82%, var(--qy-ink-c));
+	--owui-paper-toolbar-border: var(--qy-line-c);
+	--owui-paper-toolbar-border-strong: color-mix(in srgb, var(--qy-line-c) 68%, var(--qy-ink-c));
+	--owui-paper-toolbar-selection-bg: var(--qy-accent-c);
+	--owui-paper-toolbar-selection-ink: var(--qy-paper-c);
+	--owui-code-bg: color-mix(in srgb, var(--qy-panel-c) 76%, var(--qy-paper-c));
+	--owui-code-header-bg: var(--qy-panel-c);
+	--owui-code-ink: var(--qy-ink-c);
+	--owui-code-muted: var(--qy-muted-c);
+	--owui-code-link: var(--qy-accent-c);
+	--owui-code-link-hover: color-mix(in srgb, var(--qy-accent-c) 82%, var(--qy-ink-c));
+	--owui-code-border: var(--qy-line-c);
+	--owui-code-border-strong: color-mix(in srgb, var(--qy-line-c) 68%, var(--qy-ink-c));
+	--owui-code-selection-bg: var(--qy-accent-c);
+	--owui-code-selection-ink: var(--qy-paper-c);
+	--owui-code-header-ink: var(--qy-ink-c);
+	--owui-code-header-muted: var(--qy-muted-c);
+	--owui-code-header-link: var(--qy-accent-c);
+	--owui-code-header-link-hover: color-mix(in srgb, var(--qy-accent-c) 82%, var(--qy-ink-c));
+	--owui-code-header-border: var(--qy-line-c);
+	--owui-code-header-border-strong: color-mix(in srgb, var(--qy-line-c) 68%, var(--qy-ink-c));
+	--owui-code-header-selection-bg: var(--qy-accent-c);
+	--owui-code-header-selection-ink: var(--qy-paper-c);
+	--owui-code-syntax-comment: color-mix(in srgb, var(--qy-muted-c) 86%, var(--qy-ink-c));
+	--owui-code-syntax-keyword: color-mix(in srgb, #d97757 58%, var(--qy-ink-c));
+	--owui-code-syntax-string: color-mix(in srgb, #3d8b7a 58%, var(--qy-ink-c));
+	--owui-code-syntax-number: color-mix(in srgb, #4f78a8 60%, var(--qy-ink-c));
+	--owui-code-syntax-title: color-mix(in srgb, #9a6ab0 58%, var(--qy-ink-c));
+	--owui-code-syntax-builtin: color-mix(in srgb, #c08a3e 58%, var(--qy-ink-c));
+	--owui-code-syntax-attr: color-mix(in srgb, #568a5d 58%, var(--qy-ink-c));
+	--owui-code-syntax-tag: var(--owui-code-syntax-attr);
+	--owui-code-syntax-selector: var(--owui-code-syntax-title);
+	--owui-code-syntax-type: var(--owui-code-syntax-builtin);
+	--owui-code-syntax-variable: var(--owui-code-syntax-builtin);
+
+	--mist-ink: var(--qy-ink-c);
+	--mist-muted: var(--qy-muted-c);
+	--mist-accent: var(--qy-accent-c);
+	--mist-accent-text: var(--qy-accent-c);
+	--mist-accent-strong: color-mix(in srgb, var(--qy-accent-c) 82%, var(--qy-ink-c));
+	--mist-border: var(--qy-line-c);
+	--mist-border-strong: color-mix(in srgb, var(--qy-line-c) 68%, var(--qy-ink-c));
+	--mist-highlight: color-mix(in srgb, #fff 32%, transparent);
+	--mist-shadow: color-mix(in srgb, var(--qy-ink-c) 16%, transparent);
+	--mist-document-ink: var(--qy-ink-c);
+	--mist-document-muted: var(--qy-muted-c);
+	--mist-document-shadow: none;
+
+	/* Existing Mist shell/workspace chrome reads these variables even when a
+	 * user wallpaper is active; re-point them so qiyue paper is not washed out. */
+	--owui-shell-ink: var(--qy-ink-c);
+	--owui-shell-muted: var(--qy-muted-c);
+	--owui-shell-link: var(--qy-accent-c);
+	--owui-shell-link-hover: color-mix(in srgb, var(--qy-accent-c) 82%, var(--qy-ink-c));
+	--owui-shell-border: var(--qy-line-c);
+	--owui-shell-border-strong: color-mix(in srgb, var(--qy-line-c) 68%, var(--qy-ink-c));
+	--owui-shell-highlight: color-mix(in srgb, #fff 34%, transparent);
+	--owui-shell-shadow: color-mix(in srgb, var(--qy-ink-c) 16%, transparent);
+	--owui-shell-reading-plate: var(--qy-paper-c);
+	--owui-shell-nav-plate: var(--qy-panel-c);
+	--owui-shell-toolbar-plate: var(--qy-panel-c);
+	--owui-shell-selection-bg: var(--qy-accent-c);
+	--owui-shell-selection-ink: var(--qy-paper-c);
+	--owui-shell-fallback-bg: var(--qy-paper-c);
+	--owui-reader-fallback-bg: var(--qy-paper-c);
+
+	color: var(--qy-ink-c);
+	caret-color: var(--qy-accent-c);
+	accent-color: var(--qy-accent-c);
+}
+
+/* Outer scene where a page owns the surrounding surface. When the legacy
+ * Mist appearance owns the outer background (canvas or wallpaper), page
+ * wrappers stay transparent so that background remains visible around the
+ * paper sheets. */
+.qy-notes-page,
+.qy-knowledge-page,
+.qy-kb-page {
+	color: var(--qy-ink-c);
+}
+
+html:not([data-owui-appearance='on']) :is(.qy-notes-page, .qy-knowledge-page, .qy-kb-page) {
+	background: var(--qy-scene-bg, var(--qy-paper-c)) !important;
+}
+
+/* --------------------------------------------------------------------------
+ * Shared neutral colors: bypass Tailwind dark: and hard-coded gray utilities.
+ * Semantic warning/error colors are intentionally left alone below.
+ * ------------------------------------------------------------------------ */
+:is([data-qy-paper='note'], [data-qy-paper='material'])
+	:is(
+		.text-gray-900,
+		.text-gray-800,
+		.text-gray-700,
+		.text-gray-600,
+		.text-gray-500,
+		.text-gray-400,
+		.text-gray-300,
+		.text-gray-200,
+		.text-gray-100,
+		.text-base-900,
+		.text-base-800,
+		.text-base-700,
+		.text-base-600,
+		.text-base-500,
+		.text-base-400,
+		.text-base-300,
+		.text-base-200,
+		.text-base-100,
+		.dark\:text-gray-100,
+		.dark\:text-gray-200,
+		.dark\:text-gray-300,
+		.dark\:text-gray-400,
+		.dark\:text-gray-500,
+		.dark\:text-gray-600,
+		.dark\:text-base-0,
+		.dark\:text-base-50,
+		.dark\:text-base-100,
+		.dark\:text-base-200,
+		.dark\:text-base-300,
+		.dark\:text-base-400,
+		.dark\:text-base-500,
+		.text-white
+	) {
+	color: var(--qy-ink-c) !important;
+}
+
+:is([data-qy-paper='note'], [data-qy-paper='material'])
+	:is(
+		.mist-text-muted,
+		.text-slate-500,
+		.text-slate-400,
+		.dark\:text-slate-400,
+		.dark\:text-gray-400,
+		.dark\:text-base-400,
+		.dark\:text-base-500
+	) {
+	color: var(--qy-muted-c) !important;
+}
+
+/* Semi-transparent gray/white surfaces are mapped to the local panel. */
+:is([data-qy-paper='note'], [data-qy-paper='material'])
+	:is(
+		.bg-white,
+		.bg-base-0,
+		.bg-base-50,
+		.bg-base-100,
+		.bg-gray-50,
+		.bg-gray-100,
+		.bg-gray-900,
+		.bg-gray-850,
+		.bg-base-900,
+		.bg-base-850,
+		.dark\:bg-base-900,
+		.dark\:bg-base-850,
+		.dark\:bg-base-800,
+		.dark\:bg-gray-900,
+		.dark\:bg-gray-850,
+		.bg-gray-50\/60,
+		.bg-gray-50\/40,
+		.bg-white\/50
+	) {
+	background-color: var(--qy-panel-c) !important;
+}
+
+:is([data-qy-paper='note'], [data-qy-paper='material']) :is(input, textarea, select) {
+	color: var(--qy-ink-c) !important;
+	caret-color: var(--qy-accent-c) !important;
+}
+
+:is([data-qy-paper='note'], [data-qy-paper='material']) :is(input, textarea)::placeholder {
+	color: var(--qy-muted-c) !important;
+	opacity: 0.82;
+}
+
+:is([data-qy-paper='note'], [data-qy-paper='material']) ::selection,
+:is([data-qy-paper='note'], [data-qy-paper='material']) *::selection {
+	background: var(--qy-accent-c) !important;
+	color: var(--qy-paper-c) !important;
+}
+
+:is([data-qy-paper='note'], [data-qy-paper='material']) :focus-visible {
+	outline-color: var(--qy-accent-c);
+}
+
+/* Read-only note and material text stays on the paper palette instead of
+ * falling back to low-contrast disabled/gray editor colors. */
+:is([data-qy-paper='note'], [data-qy-paper='material'])
+	:is(
+		.note-reading .ProseMirror[contenteditable='false'],
+		.note-title-input[readonly],
+		.knowledge-doc-editor__textarea[readonly],
+		.file-reader__content [readonly],
+		.file-reader__content [aria-readonly='true']
+	) {
+	color: var(--qy-ink-c) !important;
+	-webkit-text-fill-color: currentColor;
+	caret-color: transparent;
+	opacity: 1;
+}
+
+/* Search highlights remain visible in every paper/theme state. */
+:is([data-qy-paper='note'], [data-qy-paper='material']) ::highlight(workspace-search-match) {
+	background-color: color-mix(in srgb, var(--qy-accent-c) 70%, #e2a849) !important;
+	color: var(--qy-paper-c) !important;
+}
+
+/* --------------------------------------------------------------------------
+ * Notes list
+ * ------------------------------------------------------------------------ */
+.qy-notes-page {
+	min-height: 100%;
+}
+
+.qy-notes-scroll {
+	padding: 0;
+}
+
+.qy-notes-stage {
+	min-height: 100%;
+}
+
+@media (min-width: 768px) {
+	.qy-notes-scroll {
+		padding: 18px 22px 28px;
+	}
+}
+
+.qy-notes-list {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 1040px;
+	min-height: 100%;
+	margin: 0 auto;
+	padding: 14px 14px 36px;
+	background: var(--qy-paper-c) !important;
+	color: var(--qy-ink-c) !important;
+	font-family: var(--qy-sans);
+}
+
+@media (min-width: 768px) {
+	.qy-notes-list {
+		padding: 26px 34px 52px;
+		border: 1px solid var(--qy-line-c);
+		border-radius: var(--qy-radius);
+		box-shadow: var(--qy-shadow);
+	}
+}
+
+.qy-notes-list [data-page-toolbar].qy-notes-topbar {
+	min-height: 52px;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 4px 2px 10px;
+	margin-bottom: 8px;
+	border-bottom: 1px solid var(--qy-line-c);
+}
+
+.qy-notes-list .qy-notes-title {
+	font-family: var(--qy-serif) !important;
+	font-size: clamp(1.35rem, 3.4vw, 1.75rem) !important;
+	font-weight: 700 !important;
+	letter-spacing: 0.08em;
+	color: var(--qy-ink-c) !important;
+}
+
+.qy-notes-list .qy-notes-count {
+	font-family: var(--qy-mono);
+	font-size: 0.72rem !important;
+	color: var(--qy-muted-c) !important;
+}
+
+.qy-notes-topbar button,
+.qy-notes-list .qy-notes-topbar button {
+	min-height: 36px;
+	border-radius: 10px;
+	color: var(--qy-ink-c);
+}
+
+.qy-notes-topbar button:hover,
+.qy-notes-list .qy-notes-topbar button:hover {
+	background: var(--qy-accent-soft) !important;
+	color: var(--qy-ink-c) !important;
+}
+
+.qy-notes-nav {
+	padding: 0 0 10px !important;
+}
+
+.qy-notes-nav :where(nav),
+.qy-notes-nav nav {
+	gap: 4px;
+}
+
+.qy-notes-nav a {
+	min-height: 34px;
+	padding: 0 10px;
+	border-radius: 8px;
+	color: var(--qy-muted-c);
+}
+
+.qy-notes-nav a[aria-current='page'] {
+	background: var(--qy-accent-soft) !important;
+	color: var(--qy-ink-c) !important;
+	font-weight: 600;
+}
+
+.qy-notes-body {
+	gap: 6px;
+}
+
+.qy-notes-list .qy-notes-tools {
+	height: auto;
+	min-height: 44px;
+	padding: 5px 8px;
+	gap: 8px;
+	margin: 2px 0 8px;
+	border: 1px solid var(--qy-line-c);
+	border-radius: 12px;
+	background: var(--qy-panel-c) !important;
+}
+
+.qy-notes-tools button {
+	min-height: 34px;
+	border-radius: 8px;
+	color: var(--qy-muted-c);
+}
+
+.qy-notes-tools button:hover {
+	background: var(--qy-accent-soft) !important;
+	color: var(--qy-ink-c) !important;
+}
+
+.qy-notes-tools input {
+	min-height: 32px;
+	color: var(--qy-ink-c) !important;
+	font-size: 0.92rem;
+}
+
+.qy-notes-groups {
+	margin-top: 6px;
+}
+
+.qy-notes-sort {
+	padding: 2px 4px 8px !important;
+	border-bottom: 1px solid var(--qy-line-c);
+}
+
+.qy-notes-sort button {
+	min-height: 30px;
+	color: var(--qy-muted-c) !important;
+	font-size: 0.72rem;
+	letter-spacing: 0.05em;
+}
+
+.qy-notes-sort button:hover {
+	color: var(--qy-ink-c) !important;
+}
+
+.qy-notes-group-label {
+	padding: 16px 4px 6px !important;
+	font-family: var(--qy-mono);
+	font-size: 0.68rem !important;
+	letter-spacing: 0.12em;
+	color: var(--qy-muted-c) !important;
+}
+
+.qy-notes-list .qy-note-row {
+	position: relative;
+	min-height: 46px;
+	gap: 12px;
+	padding: 8px 8px;
+	border: 1px solid transparent;
+	border-radius: 10px;
+}
+
+.qy-notes-list .qy-note-row + .qy-note-row {
+	margin-top: 2px;
+}
+
+.qy-notes-list .qy-note-row:hover,
+.qy-notes-list .qy-note-row:focus-within {
+	background: var(--qy-accent-soft) !important;
+	border-color: var(--qy-line-c);
+}
+
+.qy-notes-list .qy-note-row > a {
+	position: relative;
+	min-height: 30px;
+	padding-left: 10px;
+}
+
+.qy-notes-list .qy-note-row > a::before {
+	content: '';
+	position: absolute;
+	left: 0;
+	top: 0.3rem;
+	bottom: 0.3rem;
+	width: 2px;
+	border-radius: 2px;
+	background: transparent;
+	transition: background-color 120ms ease;
+}
+
+.qy-notes-list .qy-note-row:hover > a::before,
+.qy-notes-list .qy-note-row:focus-within > a::before {
+	background: var(--qy-accent-c);
+}
+
+.qy-notes-list .qy-note-title {
+	height: auto !important;
+	font-family: var(--qy-serif) !important;
+	font-size: 1.02rem !important;
+	font-weight: 700;
+	line-height: 1.45 !important;
+	color: var(--qy-ink-c) !important;
+	white-space: normal;
+	display: -webkit-box;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+	-webkit-box-orient: vertical;
+}
+
+.qy-notes-list .qy-note-time {
+	font-family: var(--qy-mono);
+	font-size: 0.67rem !important;
+	color: var(--qy-muted-c) !important;
+}
+
+.qy-notes-list .qy-note-row > div.ml-2 {
+	gap: 4px;
+}
+
+.qy-notes-list .qy-note-row > div.ml-2 button {
+	min-width: 34px;
+	min-height: 34px;
+	border-radius: 8px;
+	justify-content: center;
+}
+
+.qy-notes-list .qy-note-row > div.ml-2 button:hover {
+	background: var(--qy-accent-soft) !important;
+	color: var(--qy-ink-c) !important;
+}
+
+.qy-notes-list .qy-note-card {
+	min-height: 148px;
+	padding: 14px 14px 12px;
+	border: 1px solid var(--qy-line-c);
+	border-radius: 12px;
+	background: var(--qy-panel-c) !important;
+}
+
+.qy-notes-list .qy-note-card:hover,
+.qy-notes-list .qy-note-card:focus-within {
+	border-color: var(--qy-accent-line);
+	background: var(--qy-paper-c) !important;
+}
+
+.qy-notes-list .qy-note-card .qy-note-title {
+	font-family: var(--qy-serif) !important;
+	font-size: 1.05rem !important;
+	font-weight: 700;
+	line-height: 1.45 !important;
+	white-space: normal;
+	display: -webkit-box;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+	-webkit-box-orient: vertical;
+	color: var(--qy-ink-c) !important;
+}
+
+.qy-notes-list .qy-note-snippet {
+	font-size: 0.82rem !important;
+	line-height: 1.75 !important;
+	color: var(--qy-muted-c) !important;
+}
+
+.qy-notes-list .qy-note-meta {
+	justify-content: flex-start;
+	gap: 8px;
+	color: var(--qy-muted-c) !important;
+}
+
+.qy-notes-list button[aria-label] {
+	min-width: 34px;
+	min-height: 34px;
+}
+
+/* Keep the notes drop target as a flat sheet while preserving the existing
+ * scroll container's layout; breathing room comes from the parent shell. */
+
+/* --------------------------------------------------------------------------
+ * Note reading / editing page
+ * ------------------------------------------------------------------------ */
+.qy-note-editor {
+	background: var(--qy-paper-c) !important;
+	color: var(--qy-ink-c) !important;
+	font-family: var(--qy-sans);
+}
+
+.qy-note-editor .note-header {
+	gap: 0.4rem;
+	padding: 10px 8px 6px;
+	border-bottom: 1px solid var(--qy-line-c);
+	background: var(--qy-paper-c);
+}
+
+.qy-note-editor .note-header__bar {
+	gap: 6px;
+}
+
+.qy-note-editor .note-header__bar :is(button, a) {
+	min-width: 36px;
+	min-height: 36px;
+	border-radius: 9px;
+	color: var(--qy-muted-c);
+}
+
+.qy-note-editor .note-header__bar :is(button, a):hover {
+	background: var(--qy-accent-soft) !important;
+	color: var(--qy-ink-c) !important;
+}
+
+.qy-note-editor .note-header__action,
+.qy-note-editor .note-mode-button {
+	min-height: 34px;
+	padding: 0 0.7rem;
+	border-color: var(--qy-line-c) !important;
+	border-radius: 9px;
+	color: var(--qy-ink-c) !important;
+	font-size: 0.76rem;
+}
+
+.qy-note-editor .note-mode-button--primary {
+	background: var(--qy-accent-c) !important;
+	border-color: var(--qy-accent-c) !important;
+	color: var(--qy-paper-c) !important;
+}
+
+.qy-note-editor .note-mode-button--primary:hover {
+	background: color-mix(in srgb, var(--qy-accent-c) 86%, var(--qy-ink-c)) !important;
+	color: var(--qy-paper-c) !important;
+}
+
+.qy-note-editor .note-mode-button--active {
+	border-color: var(--qy-accent-line) !important;
+}
+
+.qy-note-editor .note-title-row .note-title-input {
+	display: block;
+	width: 100%;
+	padding: 4px 2px 0;
+	font-family: var(--qy-serif) !important;
+	font-size: clamp(1.34rem, 2.05vw, 1.68rem) !important;
+	font-weight: 700 !important;
+	line-height: 1.42 !important;
+	letter-spacing: 0.015em;
+	color: var(--qy-ink-c) !important;
+	background: transparent !important;
+	caret-color: var(--qy-accent-c) !important;
+}
+
+.qy-note-editor .note-title-input::placeholder {
+	color: var(--qy-muted-c) !important;
+}
+
+.qy-note-editor .note-meta-row {
+	gap: 0.35rem 0.65rem;
+	padding-bottom: 8px;
+	color: var(--qy-muted-c) !important;
+	font-size: 0.74rem;
+	line-height: 1.65;
+}
+
+.qy-note-editor .note-meta-row button,
+.qy-note-editor .note-meta-row .note-meta-action {
+	min-height: 34px;
+	padding-inline: 0.5rem;
+	border-radius: 8px;
+	color: var(--qy-muted-c) !important;
+}
+
+.qy-note-editor .note-meta-row button[aria-label] {
+	min-width: 32px;
+}
+
+.qy-note-editor .note-meta-row button:hover,
+.qy-note-editor .note-meta-row .note-meta-action:hover {
+	background: var(--qy-accent-soft) !important;
+	color: var(--qy-ink-c) !important;
+}
+
+.qy-note-editor .note-reading {
+	background: var(--qy-paper-c) !important;
+	background-image: none !important;
+	scroll-padding-block: 1rem;
+}
+
+.qy-note-editor .note-reading-column {
+	width: 100%;
+	max-width: calc(var(--owui-reading-page-width, 760px) + 64px) !important;
+	padding-inline: 18px;
+}
+
+@media (min-width: 768px) {
+	.qy-note-editor .note-reading-column {
+		padding-inline: 32px;
+	}
+}
+
+.qy-note-editor .reading-title,
+.qy-note-editor .reading-prose,
+.qy-note-editor .ProseMirror {
+	font-family: var(--qy-serif) !important;
+	color: var(--qy-ink-c) !important;
+}
+
+.qy-note-editor .note-reading .ProseMirror {
+	min-height: 18rem;
+	padding-bottom: calc(8rem + env(safe-area-inset-bottom)) !important;
+	background: transparent !important;
+	border: 0 !important;
+	box-shadow: none !important;
+}
+
+.qy-note-editor .note-reading .ProseMirror:focus {
+	outline: none;
+}
+
+.qy-note-editor .note-reading .ProseMirror p.is-editor-empty:first-child::before,
+.qy-note-editor .note-reading .ProseMirror .is-empty::before {
+	color: var(--qy-muted-c) !important;
+}
+
+.qy-note-editor .note-save-banner {
+	border: 1px solid var(--qy-line-c);
+	background: var(--qy-panel-c) !important;
+	color: var(--qy-ink-c) !important;
+}
+
+.qy-note-editor .note-save-banner--error {
+	border-color: color-mix(in srgb, #b91c1c 42%, var(--qy-line-c));
+}
+
+.qy-note-editor .note-assistant-dock > div:first-child {
+	background: linear-gradient(
+		to top,
+		color-mix(in srgb, var(--qy-paper-c) 96%, transparent),
+		transparent
+	) !important;
+}
+
+.qy-note-editor .note-assistant-dock > .relative > div {
+	border: 1px solid var(--qy-line-c) !important;
+	border-bottom: 0 !important;
+	border-radius: 16px 16px 0 0 !important;
+	background: var(--qy-panel-c) !important;
+	color: var(--qy-ink-c) !important;
+	box-shadow: 0 -12px 34px color-mix(in srgb, var(--qy-ink-c) 14%, transparent);
+}
+
+.qy-note-editor .note-assistant-dock input,
+.qy-note-editor .note-assistant-dock textarea {
+	color: var(--qy-ink-c) !important;
+}
+
+/* Note outline rail on wide screens (reuses the existing heading list). */
+.qy-note-outline-rail-host {
+	display: none;
+	flex: 0 0 15.5rem;
+	width: 15.5rem;
+	min-width: 0;
+	border-right: 1px solid var(--qy-line-c);
+	background: var(--qy-panel-c);
+}
+
+.qy-note-outline-rail-host:has(.note-outline-rail.is-empty) {
+	display: none;
+}
+
+@media (min-width: 1180px) {
+	.qy-note-outline-rail-host {
+		display: flex;
+	}
+	.qy-note-outline-rail-host:has(.note-outline-rail.is-empty) {
+		display: none;
+	}
+	html:has(.note-outline-rail:not(.is-empty))
+		.qy-note-editor
+		.note-header__bar
+		.outline-control {
+		display: none;
+	}
+}
+
+.note-outline-rail {
+	display: flex;
+	flex-direction: column;
+	width: 100%;
+	min-width: 0;
+	height: 100%;
+	min-height: 0;
+	color: var(--qy-muted-c);
+}
+
+.note-outline-rail__head {
+	flex: none;
+	padding: 16px 14px 10px;
+	border-bottom: 1px solid var(--qy-line-c);
+	font-family: var(--qy-mono);
+	font-size: 0.66rem;
+	letter-spacing: 0.16em;
+	color: var(--qy-muted-c);
+}
+
+.note-outline-rail__nav {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 2px;
+	min-height: 0;
+	padding: 8px 8px 22px;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+
+.note-outline-rail__nav button {
+	display: block;
+	width: 100%;
+	min-height: 34px;
+	padding: 6px 8px;
+	border: 0;
+	border-left: 2px solid transparent;
+	border-radius: 0 7px 7px 0;
+	background: transparent;
+	text-align: left;
+	font-family: var(--qy-sans);
+	font-size: 0.78rem;
+	line-height: 1.55;
+	color: var(--qy-muted-c);
+	overflow-wrap: anywhere;
+	transition:
+		background-color 120ms ease,
+		color 120ms ease,
+		border-color 120ms ease;
+}
+
+.note-outline-rail__nav button:hover {
+	background: var(--qy-accent-soft);
+	color: var(--qy-ink-c);
+}
+
+.note-outline-rail__nav button.active {
+	border-left-color: var(--qy-accent-c);
+	background: var(--qy-accent-soft);
+	color: var(--qy-ink-c);
+	font-weight: 600;
+}
+
+.note-outline-rail__nav p {
+	margin: 0;
+	padding: 8px;
+	font-size: 0.75rem;
+	line-height: 1.6;
+	color: var(--qy-muted-c);
+}
+
+/* --------------------------------------------------------------------------
+ * Knowledge base list
+ * ------------------------------------------------------------------------ */
+.qy-knowledge-page {
+	box-sizing: border-box;
+	min-height: 100%;
+	padding: 12px 10px 32px;
+	font-family: var(--qy-sans);
+}
+
+.qy-knowledge-sheet {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 1120px;
+	min-height: 100%;
+	margin: 0 auto;
+	padding: 12px 10px 32px;
+	background: var(--qy-paper-c) !important;
+	color: var(--qy-ink-c) !important;
+}
+
+@media (min-width: 768px) {
+	.qy-knowledge-page {
+		padding: 20px 24px 40px;
+	}
+	.qy-knowledge-sheet {
+		padding: 24px 30px 46px;
+		border: 1px solid var(--qy-line-c);
+		border-radius: var(--qy-radius);
+		box-shadow: var(--qy-shadow);
+	}
+}
+
+.qy-knowledge-heading {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 6px 16px;
+	margin: 2px 2px 12px;
+}
+
+.qy-knowledge-heading h2 {
+	margin: 0;
+	font-family: var(--qy-serif);
+	font-size: clamp(1.45rem, 3.6vw, 1.9rem);
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	color: var(--qy-ink-c);
+}
+
+.qy-knowledge-heading p {
+	margin: 0;
+	font-size: 0.76rem;
+	letter-spacing: 0.04em;
+	color: var(--qy-muted-c);
+}
+
+.qy-knowledge-nav {
+	padding: 0 0 10px !important;
+}
+
+.qy-knowledge-nav nav {
+	gap: 4px;
+}
+
+.qy-knowledge-nav a {
+	min-height: 34px;
+	padding: 0 10px;
+	border-radius: 8px;
+	color: var(--qy-muted-c);
+}
+
+.qy-knowledge-nav a[aria-current='page'] {
+	background: var(--qy-accent-soft) !important;
+	color: var(--qy-ink-c) !important;
+	font-weight: 600;
+}
+
+.qy-knowledge-list .qy-knowledge-tools {
+	height: auto;
+	min-height: 44px;
+	padding: 5px 8px;
+	gap: 8px;
+	margin: 2px 0 8px;
+	border: 1px solid var(--qy-line-c);
+	border-radius: 12px;
+	background: var(--qy-panel-c) !important;
+}
+
+.qy-knowledge-tools button {
+	min-height: 34px;
+	border-radius: 8px;
+	color: var(--qy-muted-c);
+}
+
+.qy-knowledge-tools button:hover {
+	background: var(--qy-accent-soft) !important;
+	color: var(--qy-ink-c) !important;
+}
+
+.qy-knowledge-tools input {
+	min-height: 32px;
+	color: var(--qy-ink-c) !important;
+	font-size: 0.92rem;
+}
+
+.qy-knowledge-columns {
+	padding: 4px 10px 8px !important;
+	border-bottom: 1px solid var(--qy-line-c);
+	font-family: var(--qy-mono);
+	font-size: 0.67rem !important;
+	letter-spacing: 0.1em;
+	color: var(--qy-muted-c) !important;
+}
+
+.qy-knowledge-columns button {
+	min-height: 28px;
+	letter-spacing: inherit;
+	color: var(--qy-muted-c) !important;
+}
+
+.qy-knowledge-rows {
+	gap: 2px;
+}
+
+.qy-knowledge-row {
+	min-height: 62px;
+	padding: 8px 10px;
+	gap: 14px;
+	border: 1px solid transparent;
+	border-radius: 10px;
+	background: transparent;
+	transition:
+		background-color 120ms ease,
+		border-color 120ms ease;
+}
+
+.qy-knowledge-row:hover,
+.qy-knowledge-row:focus-within {
+	background: var(--qy-accent-soft) !important;
+	border-color: var(--qy-line-c);
+}
+
+.qy-knowledge-row + .qy-knowledge-row {
+	border-top: 1px solid var(--qy-line-c);
+	border-top-left-radius: 0;
+	border-top-right-radius: 0;
+}
+
+.qy-knowledge-row a {
+	font-family: var(--qy-serif) !important;
+	font-size: 1rem !important;
+	font-weight: 700;
+	letter-spacing: 0.015em;
+	line-height: 1.45 !important;
+	color: var(--qy-ink-c) !important;
+}
+
+.qy-knowledge-row a:hover,
+.qy-knowledge-row:hover a {
+	color: var(--qy-accent-c) !important;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+.qy-knowledge-row > div > div > div:last-child {
+	font-size: 0.74rem;
+	line-height: 1.6;
+	color: var(--qy-muted-c) !important;
+}
+
+.qy-knowledge-row button,
+.qy-knowledge-row [role='button'] {
+	min-width: 34px;
+	min-height: 34px;
+	border-radius: 8px;
+	color: var(--qy-muted-c) !important;
+}
+
+.qy-knowledge-row button:hover {
+	background: var(--qy-accent-soft) !important;
+	color: var(--qy-ink-c) !important;
+}
+
+.qy-knowledge-row [data-knowledge-row-actions] {
+	gap: 4px;
+}
+
+/* --------------------------------------------------------------------------
+ * Knowledge base detail + browser shell
+ * ------------------------------------------------------------------------ */
+.qy-kb-page {
+	padding: 10px;
+	gap: 8px;
+	box-sizing: border-box;
+}
+
+.qy-kb-page .qy-kb-header {
+	box-sizing: border-box;
+	min-height: 50px;
+	padding: 4px 8px;
+	border: 1px solid var(--qy-line-c);
+	border-radius: 12px;
+	background: var(--qy-panel-c) !important;
+	color: var(--qy-ink-c) !important;
+}
+
+.qy-kb-header :is(button, a) {
+	min-height: 34px;
+	border-radius: 8px;
+	color: var(--qy-muted-c);
+}
+
+.qy-kb-header :is(button, a):hover {
+	background: var(--qy-accent-soft) !important;
+	color: var(--qy-ink-c) !important;
+}
+
+/* Knowledge detail paper header: the editable name, small muted description
+ * and copyable ID all sit on the same warm paper as the browser below, so the
+ * inputs never render as oversized filled fields over the dark scene. */
+.qy-kb-title {
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 12px 16px 12px !important;
+	border: 1px solid var(--qy-line-c);
+	border-radius: 12px;
+	background: var(--qy-paper-c) !important;
+	color: var(--qy-ink-c);
+	box-shadow: 0 1px 0 color-mix(in srgb, #fff 22%, transparent);
+}
+
+.qy-kb-title:not(.hidden) {
+	margin: 0 0 -8px;
+	border-bottom: 0;
+	border-radius: 12px 12px 0 0;
+}
+
+.qy-kb-title-main {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+
+.qy-kb-title .qy-kb-name-input {
+	display: block;
+	width: 100%;
+	min-width: 0;
+	margin-inline: -4px;
+	padding: 1px 4px;
+	border: 0 !important;
+	border-radius: 7px;
+	background: transparent !important;
+	box-shadow: none !important;
+	font-family: var(--qy-serif) !important;
+	font-size: clamp(1.08rem, 1.5vw, 1.32rem) !important;
+	font-weight: 700;
+	letter-spacing: 0.02em;
+	line-height: 1.45;
+	color: var(--qy-ink-c) !important;
+	text-overflow: ellipsis;
+	caret-color: var(--qy-accent-c) !important;
+}
+
+.qy-kb-title .qy-kb-desc-input {
+	min-width: 0;
+	flex: 1 1 auto;
+	margin-inline: -4px;
+	padding: 1px 4px;
+	border: 0 !important;
+	border-radius: 7px;
+	background: transparent !important;
+	box-shadow: none !important;
+	font-family: var(--qy-sans) !important;
+	font-size: 0.78rem !important;
+	font-weight: 400;
+	line-height: 1.5;
+	color: var(--qy-muted-c) !important;
+	text-overflow: ellipsis;
+	caret-color: var(--qy-accent-c) !important;
+}
+
+.qy-kb-title .qy-kb-name-input:focus-visible,
+.qy-kb-title .qy-kb-desc-input:focus-visible {
+	outline: 1px solid var(--qy-accent-line);
+	outline-offset: 0;
+	background: color-mix(in srgb, var(--qy-accent-c) 7%, transparent) !important;
+}
+
+.qy-kb-title .qy-kb-id {
+	box-sizing: border-box;
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	flex: 0 0 auto;
+	max-width: 8.5rem;
+	min-height: 26px;
+	padding: 0 7px !important;
+	border: 1px solid var(--qy-line-c) !important;
+	border-radius: 7px;
+	background: var(--qy-panel-c) !important;
+	color: var(--qy-muted-c) !important;
+	font-family: var(--qy-mono) !important;
+	font-size: 0.68rem !important;
+	line-height: 1;
+}
+
+.qy-kb-title .qy-kb-id:hover {
+	border-color: var(--qy-accent-line) !important;
+	background: var(--qy-accent-soft) !important;
+	color: var(--qy-ink-c) !important;
+}
+
+.qy-kb-title .qy-kb-id:focus-visible {
+	outline: 2px solid var(--qy-accent-c);
+	outline-offset: 1px;
+}
+
+.qy-kb-title:not(.hidden) + .qy-kb-body {
+	border-radius: 0 0 14px 14px;
+}
+
+.qy-kb-title:not(.hidden) + .qy-kb-body [data-knowledge-browser-shell] {
+	border-top: 0 !important;
+	border-radius: 0 0 12px 12px !important;
+}
+
+.qy-kb-body {
+	border-radius: 14px;
+	background: var(--qy-paper-c);
+}
+
+.qy-kb-page [data-knowledge-browser-shell] {
+	border: 1px solid var(--qy-line-c) !important;
+	border-radius: 12px !important;
+	background: var(--qy-paper-c) !important;
+	box-shadow: 0 1px 0 color-mix(in srgb, #fff 22%, transparent);
+}
+
+.qy-kb-page [data-knowledge-browser] {
+	background: var(--qy-panel-c) !important;
+}
+
+.qy-kb-page [data-knowledge-row] {
+	min-height: 42px;
+	border-radius: 8px;
+	color: var(--qy-ink-c);
+}
+
+.qy-kb-page [data-knowledge-row]:hover {
+	background: var(--qy-accent-soft) !important;
+}
+
+.qy-kb-page [data-knowledge-row][data-active='true'] {
+	background: var(--qy-accent-soft) !important;
+	box-shadow: inset 2px 0 0 var(--qy-accent-c);
+}
+
+.qy-kb-page [data-knowledge-row] button {
+	min-height: 36px;
+}
+
+/* Appearance trigger reused in readers without shared navigation. */
+.qy-reader-appearance {
+	display: inline-flex;
+	align-items: center;
+	flex: none;
+}
+
+.qy-reader-appearance .qy-ap-trigger {
+	min-height: 34px;
+	padding: 0 9px 0 8px;
+	border: 1px solid var(--qy-line-c);
+	border-radius: 9px;
+	background: transparent;
+	color: var(--qy-ink-c);
+	font-size: 0.74rem;
+	gap: 4px;
+}
+
+.qy-reader-appearance .qy-ap-trigger:hover {
+	background: var(--qy-accent-soft);
+	border-color: var(--qy-accent-line);
+}
+
+.qy-file-reader__appearance .qy-ap-trigger {
+	min-height: 34px;
+	padding: 0 8px;
+	font-size: 0.74rem;
+}
+
+/* Side drawers and mobile page drawers are portaled; keep their own paper. */
+.qy-note-panel {
+	box-sizing: border-box;
+	border: 1px solid var(--qy-line-c);
+	border-radius: 12px;
+	background: var(--qy-paper-c) !important;
+	color: var(--qy-ink-c) !important;
+}
+
+.qy-note-panel [data-note-tabs-panel] {
+	background: var(--qy-paper-c);
+	color: var(--qy-ink-c);
+}
+
+/* Knowledge create/settings form inside its modal. */
+.qy-kb-editor {
+	padding: 4px;
+	border-radius: 12px;
+	background: var(--qy-paper-c) !important;
+	color: var(--qy-ink-c) !important;
+}
+
+.qy-kb-editor :is(input, textarea) {
+	border: 1px solid var(--qy-line-c);
+	border-radius: 9px;
+	padding: 8px 10px !important;
+	background: var(--qy-panel-c) !important;
+	color: var(--qy-ink-c) !important;
+	font-size: 0.86rem;
+}
+
+.qy-kb-editor :is(input, textarea):focus {
+	border-color: var(--qy-accent-c);
+	outline: 1px solid var(--qy-accent-line);
+}
+
+.qy-kb-editor button {
+	min-height: 34px;
+	border-radius: 9px;
+	color: var(--qy-ink-c);
+}
+
+.qy-kb-editor button:hover {
+	background: var(--qy-accent-soft) !important;
+}
+
+/* --------------------------------------------------------------------------
+ * Material reader (MarkdownDocument + FileViewer + fullscreen)
+ * ------------------------------------------------------------------------ */
+.qy-file-reader,
+.document-reader[data-qy-paper='material'] {
+	background: var(--qy-paper-c) !important;
+	background-image: none !important;
+	color: var(--qy-ink-c) !important;
+	font-family: var(--qy-sans);
+}
+
+.qy-file-reader .file-reader__toolbar {
+	min-height: 48px;
+	gap: 4px;
+	padding: 6px 10px;
+	border-bottom: 1px solid var(--qy-line-c);
+	background: var(--qy-panel-c) !important;
+	color: var(--qy-muted-c) !important;
+}
+
+.qy-file-reader .file-reader__name {
+	font-family: var(--qy-serif);
+	font-size: 0.95rem !important;
+	font-weight: 700;
+	letter-spacing: 0.015em;
+	color: var(--qy-ink-c) !important;
+}
+
+.qy-file-reader .file-reader__action,
+.qy-file-reader .file-reader__back {
+	min-height: 34px;
+	min-width: 34px;
+	padding: 0 8px;
+	border: 1px solid transparent;
+	border-radius: 9px;
+	color: var(--qy-muted-c) !important;
+	font-size: 0.76rem;
+}
+
+.qy-file-reader .file-reader__action:hover,
+.qy-file-reader .file-reader__back:hover {
+	background: var(--qy-accent-soft) !important;
+	border-color: var(--qy-line-c);
+	color: var(--qy-ink-c) !important;
+}
+
+.qy-file-reader .file-reader__action[aria-pressed='true'] {
+	background: var(--qy-accent-soft) !important;
+	border-color: var(--qy-accent-line) !important;
+	color: var(--qy-ink-c) !important;
+	font-weight: 600;
+}
+
+.qy-file-reader .file-reader__toolbar .file-reader__action--primary {
+	background: var(--qy-accent-c) !important;
+	border-color: var(--qy-accent-c) !important;
+	color: var(--qy-paper-c) !important;
+}
+
+.qy-file-reader .file-reader__toolbar .file-reader__action--primary:hover {
+	background: color-mix(in srgb, var(--qy-accent-c) 86%, var(--qy-ink-c)) !important;
+	color: var(--qy-paper-c) !important;
+}
+
+.qy-file-reader .file-reader__workspace {
+	background: var(--qy-paper-c);
+}
+
+.qy-file-reader .file-reader__content {
+	background: var(--qy-paper-c);
+	color: var(--qy-ink-c);
+}
+
+.qy-file-reader .file-reader__panel {
+	border-left: 1px solid var(--qy-line-c) !important;
+	background: var(--qy-panel-c) !important;
+	color: var(--qy-ink-c) !important;
+}
+
+.qy-file-reader .file-reader__banner,
+.qy-file-reader .file-reader__notice {
+	border: 1px solid var(--qy-line-c);
+	border-radius: 10px;
+	background: var(--qy-panel-c) !important;
+	color: var(--qy-ink-c) !important;
+	box-shadow: none;
+}
+
+.qy-file-reader .file-reader__banner {
+	border-color: color-mix(in srgb, #b45309 42%, var(--qy-line-c));
+}
+
+.qy-file-reader .file-reader__doc-loading {
+	color: var(--qy-muted-c) !important;
+}
+
+.qy-file-reader .file-reader__count,
+.qy-file-reader .file-reader__badge {
+	background: var(--qy-accent-soft) !important;
+	color: var(--qy-accent-c) !important;
+	border-radius: 999px;
+}
+
+.qy-file-reader .file-reader__actions button[aria-label] {
+	min-width: 36px;
+	min-height: 36px;
+}
+
+.qy-file-reader .file-reader__content :is(.prose, .markdown-prose, .document-markdown, p) {
+	color: var(--qy-ink-c);
+}
+
+.document-reader[data-qy-paper='material'] .document-reader__main {
+	background: var(--qy-paper-c) !important;
+	background-image: none !important;
+}
+
+.document-reader[data-qy-paper='material'] .document-markdown {
+	max-width: calc(var(--owui-reading-page-width, 760px) + 64px);
+	padding-inline: 18px;
+	font-family: var(--qy-serif) !important;
+	color: var(--qy-ink-c) !important;
+}
+
+@media (min-width: 768px) {
+	.document-reader[data-qy-paper='material'] .document-markdown {
+		padding-inline: 32px;
+	}
+}
+
+.document-reader[data-qy-paper='material'] .document-outline {
+	display: flex;
+	width: 15rem;
+	max-width: 38vw;
+	flex-direction: column;
+	border-inline-start: 1px solid var(--qy-line-c) !important;
+	background: var(--qy-panel-c) !important;
+	color: var(--qy-muted-c) !important;
+}
+
+.document-reader[data-qy-paper='material'] .document-outline__head {
+	min-height: 46px;
+	padding: 12px 14px 8px;
+	font-family: var(--qy-mono);
+	font-size: 0.66rem;
+	letter-spacing: 0.14em;
+	color: var(--qy-muted-c) !important;
+}
+
+.document-reader[data-qy-paper='material'] .document-outline__nav {
+	gap: 2px;
+	padding: 4px 8px 18px;
+}
+
+.document-reader[data-qy-paper='material'] .document-outline__item {
+	min-height: 34px;
+	padding-block: 6px;
+	border-inline-start: 2px solid transparent;
+	border-radius: 0 7px 7px 0;
+	font-size: 0.78rem;
+	line-height: 1.55;
+	color: var(--qy-muted-c) !important;
+}
+
+.document-reader[data-qy-paper='material'] .document-outline__item:hover {
+	background: var(--qy-accent-soft) !important;
+	color: var(--qy-ink-c) !important;
+}
+
+.document-reader[data-qy-paper='material'] .document-outline__item.active {
+	border-inline-start-color: var(--qy-accent-c) !important;
+	background: var(--qy-accent-soft) !important;
+	color: var(--qy-ink-c) !important;
+	font-weight: 600;
+}
+
+.document-reader[data-qy-paper='material'] .document-outline-trigger,
+.document-reader[data-qy-paper='material'] .document-outline__collapse,
+.document-reader[data-qy-paper='material'] .document-outline__expand {
+	min-width: 36px;
+	min-height: 36px;
+	border: 1px solid var(--qy-line-c);
+	border-radius: 9px;
+	background: var(--qy-panel-c) !important;
+	color: var(--qy-ink-c) !important;
+}
+
+.document-reader[data-qy-paper='material'] .document-outline-popover {
+	border: 1px solid var(--qy-line-c) !important;
+	border-radius: 12px !important;
+	background: var(--qy-panel-c) !important;
+	color: var(--qy-ink-c) !important;
+	box-shadow: var(--qy-shadow) !important;
+}
+
+/* Reading prose shared by notes and materials. Preserve user font size and
+ * line-height via the existing --owui-reading-* variables. */
+:is([data-qy-paper='note'], [data-qy-paper='material']) :is(.reading-prose, .document-markdown) {
+	font-family: var(--qy-serif) !important;
+	font-size: var(--owui-reading-font-size, 18px) !important;
+	line-height: var(--owui-reading-line-height, 1.9) !important;
+	letter-spacing: 0.012em;
+	color: var(--qy-ink-c) !important;
+	text-shadow: none;
+	overflow-wrap: anywhere;
+}
+
+:is([data-qy-paper='note'], [data-qy-paper='material'])
+	:is(.reading-prose, .document-markdown)
+	:is(h1, h2, h3, h4, h5, h6) {
+	font-family: var(--qy-serif) !important;
+	color: var(--qy-ink-c) !important;
+	text-shadow: none;
+}
+
+:is([data-qy-paper='note'], [data-qy-paper='material'])
+	:is(.reading-prose, .document-markdown)
+	:where(h1) {
+	font-size: 1.85em !important;
+	line-height: 1.38 !important;
+	margin: 0.55em 0 0.45em !important;
+}
+
+:is([data-qy-paper='note'], [data-qy-paper='material'])
+	:is(.reading-prose, .document-markdown)
+	:where(h2) {
+	font-size: 1.5em !important;
+	line-height: 1.42 !important;
+	margin-top: 2.05em !important;
+	padding-bottom: 0.32em !important;
+	border-bottom: 1px solid var(--qy-line-c) !important;
+}
+
+:is([data-qy-paper='note'], [data-qy-paper='material'])
+	:is(.reading-prose, .document-markdown)
+	:where(h3) {
+	font-size: 1.23em !important;
+	line-height: 1.5 !important;
+	margin-top: 1.55em !important;
+}
+
+:is([data-qy-paper='note'], [data-qy-paper='material'])
+	:is(.reading-prose, .document-markdown)
+	:where(h4, h5, h6) {
+	color: var(--qy-ink-c) !important;
+}
+
+:is([data-qy-paper='note'], [data-qy-paper='material'])
+	:is(.reading-prose, .document-markdown)
+	:where(p) {
+	color: var(--qy-ink-c) !important;
+	text-align: justify;
+	text-justify: inter-ideograph;
+}
+
+:is([data-qy-paper='note'], [data-qy-paper='material'])
+	:is(.reading-prose, .document-markdown)
+	:where(p:not(:first-child):not(blockquote p):not(li p):not(td p)) {
+	text-indent: 2em;
+}
+
+:is([data-qy-paper='note'], [data-qy-paper='material'])
+	:is(.reading-prose, .document-markdown)
+	:where(li) {
+	color: var(--qy-ink-c) !important;
+	line-height: inherit !important;
+}
+
+:is([data-qy-paper='note'], [data-qy-paper='material'])
+	:is(.reading-prose, .document-markdown)
+	:where(li::marker) {
+	color: var(--qy-accent-c) !important;
+}
+
+:is([data-qy-paper='note'], [data-qy-paper='material'])
+	:is(.reading-prose, .document-markdown)
+	:where(strong, b) {
+	color: var(--qy-ink-c) !important;
+}
+
+:is([data-qy-paper='note'], [data-qy-paper='material'])
+	:is(.reading-prose, .document-markdown)
+	:where(a) {
+	color: var(--qy-accent-c) !important;
+	text-underline-offset: 0.2em;
+}
+
+:is([data-qy-paper='note'], [data-qy-paper='material'])
+	:is(.reading-prose, .document-markdown)
+	:where(blockquote) {
+	border-inline-start: 3px solid var(--qy-accent-c) !important;
+	border-radius: 0 8px 8px 0;
+	background: var(--qy-panel-c) !important;
+	color: var(--qy-ink-c) !important;
+	font-style: normal;
+}
+
+:is([data-qy-paper='note'], [data-qy-paper='material'])
+	:is(.reading-prose, .document-markdown)
+	:where(blockquote p) {
+	color: var(--qy-ink-c) !important;
+	text-indent: 0;
+}
+
+:is([data-qy-paper='note'], [data-qy-paper='material'])
+	:is(.reading-prose, .document-markdown)
+	:where(img) {
+	max-width: 100%;
+	height: auto;
+	border-radius: 8px;
+	box-shadow: 0 1px 0 var(--qy-line-c);
+}
+
+:is([data-qy-paper='note'], [data-qy-paper='material'])
+	:is(.reading-prose, .document-markdown)
+	:where(
+		figcaption,
+		.image-caption,
+		.image-caption-text,
+		.caption,
+		.md-caption,
+		[data-caption],
+		img + em,
+		img + small
+	) {
+	display: block;
+	margin-top: 0.45em;
+	font-family: var(--qy-sans) !important;
+	font-size: 0.8em !important;
+	font-style: normal;
+	line-height: 1.65;
+	letter-spacing: 0.015em;
+	color: var(--qy-muted-c) !important;
+	text-align: center;
+	text-indent: 0 !important;
+}
+
+:is([data-qy-paper='note'], [data-qy-paper='material'])
+	:is(.reading-prose, .document-markdown)
+	:where(hr) {
+	border-color: var(--qy-line-c) !important;
+}
+
+:is([data-qy-paper='note'], [data-qy-paper='material'])
+	:is(.reading-prose, .document-markdown)
+	:where(table) {
+	border-color: var(--qy-line-c) !important;
+}
+
+:is([data-qy-paper='note'], [data-qy-paper='material'])
+	:is(.reading-prose, .document-markdown)
+	:where(th) {
+	background: var(--qy-panel-c) !important;
+	color: var(--qy-ink-c) !important;
+	font-family: var(--qy-sans) !important;
+	font-weight: 650 !important;
+}
+
+:is([data-qy-paper='note'], [data-qy-paper='material'])
+	:is(.reading-prose, .document-markdown)
+	:where(td) {
+	color: var(--qy-ink-c) !important;
+	border-color: var(--qy-line-c) !important;
+}
+
+:is([data-qy-paper='note'], [data-qy-paper='material'])
+	:is(.reading-prose, .document-markdown)
+	:where(pre) {
+	border-color: var(--qy-line-c) !important;
+	background-color: var(--owui-code-bg) !important;
+	color: var(--qy-ink-c) !important;
+}
+
+:is([data-qy-paper='note'], [data-qy-paper='material'])
+	:is(.reading-prose, .document-markdown)
+	:where(:not(pre) > code) {
+	border: 1px solid var(--qy-line-c);
+	background: var(--qy-panel-c) !important;
+	color: var(--qy-ink-c) !important;
+}
+
+/* Markdown editor inside knowledge documents (source editor). */
+.qy-file-reader .knowledge-doc-editor,
+.knowledge-doc-editor[data-qy-paper='material'] {
+	background: var(--qy-paper-c);
+	color: var(--qy-ink-c) !important;
+}
+
+.qy-file-reader .knowledge-doc-editor__toolbar,
+.knowledge-doc-editor .knowledge-doc-editor__toolbar {
+	border-bottom: 1px solid var(--qy-line-c) !important;
+	background: var(--qy-panel-c) !important;
+	color: var(--qy-muted-c) !important;
+}
+
+.qy-file-reader .knowledge-doc-editor__insert,
+.knowledge-doc-editor .knowledge-doc-editor__insert {
+	min-height: 36px;
+	border: 1px solid var(--qy-line-c) !important;
+	border-radius: 9px;
+	color: var(--qy-ink-c) !important;
+	background: transparent;
+}
+
+.qy-file-reader .knowledge-doc-editor__insert:hover:not(:disabled),
+.knowledge-doc-editor .knowledge-doc-editor__insert:hover:not(:disabled) {
+	background: var(--qy-accent-soft) !important;
+	border-color: var(--qy-accent-line) !important;
+}
+
+.qy-file-reader .knowledge-doc-editor__textarea,
+.knowledge-doc-editor .knowledge-doc-editor__textarea {
+	max-width: calc(var(--owui-reading-page-width, 760px) + 40px);
+	margin: 0 auto;
+	padding: 24px 20px calc(7rem + env(safe-area-inset-bottom));
+	background: transparent !important;
+	color: var(--qy-ink-c) !important;
+	caret-color: var(--qy-accent-c) !important;
+	font-family: var(--qy-mono) !important;
+	font-size: var(--owui-reading-font-size, 18px) !important;
+	line-height: var(--owui-reading-line-height, 1.85) !important;
+}
+
+.qy-file-reader .knowledge-doc-editor__textarea::selection,
+.knowledge-doc-editor .knowledge-doc-editor__textarea::selection {
+	background: var(--qy-accent-c) !important;
+	color: var(--qy-paper-c) !important;
+}
+
+/* Attachments and version panels already consume the remapped paper tokens. */
+.qy-file-reader :is(.knowledge-doc-attachments, .knowledge-doc-history) {
+	background: var(--qy-panel-c) !important;
+	color: var(--qy-ink-c) !important;
+}
+
+.qy-file-reader :is(.knowledge-doc-attachments, .knowledge-doc-history) :is(code, pre) {
+	color: var(--qy-ink-c) !important;
+	border-color: var(--qy-line-c) !important;
+	background: color-mix(in srgb, var(--qy-panel-c) 75%, var(--qy-paper-c)) !important;
+}
+
+/* Fullscreen reading keeps the paper surface and visible controls. */
+html [data-qy-paper='note'].qy-note-editor.note-expanded,
+html [data-qy-paper='material'].qy-file-reader.reader-expanded {
+	background: var(--qy-paper-c) !important;
+	color: var(--qy-ink-c) !important;
+}
+
+html [data-qy-paper='note'].qy-note-editor.note-expanded .note-header,
+html [data-qy-paper='material'].qy-file-reader.reader-expanded .file-reader__toolbar {
+	background: var(--qy-panel-c) !important;
+	border-bottom-color: var(--qy-line-c) !important;
+}
+
+html [data-qy-paper='note'].qy-note-editor.note-expanded .note-reading,
+html [data-qy-paper='material'].qy-file-reader.reader-expanded .file-reader__content {
+	background: var(--qy-paper-c) !important;
+}
+
+/* Floating formatting toolbar and note outline popovers are portaled outside
+ * the paper element; keep them on the same readable palette. */
+.reader-formatting-toolbar,
+.reader-menu {
+	--mist-ink: var(--qy-ink, #1c2a35);
+	--mist-muted: var(--qy-muted, #605d55);
+	--mist-accent: var(--qy-accent, #24465e);
+	--mist-accent-text: var(--qy-accent, #24465e);
+	--mist-border: var(--qy-line, rgb(31 49 66 / 0.14));
+	background-color: var(--qy-panel, #f3ede2) !important;
+	color: var(--qy-ink, #1c2a35) !important;
+	border-color: var(--qy-line, rgb(31 49 66 / 0.14)) !important;
+}
+
+.reader-formatting-toolbar button,
+.reader-menu :is(button, a) {
+	color: var(--qy-ink, #1c2a35) !important;
+}
+
+.reader-formatting-toolbar button:hover,
+.reader-menu :is(button, a):hover {
+	background-color: color-mix(in srgb, var(--qy-accent, #24465e) 12%, transparent) !important;
+	color: var(--qy-ink, #1c2a35) !important;
+}
+
+/* --------------------------------------------------------------------------
+ * Mobile refinement: content first, comfortable touch targets.
+ * ------------------------------------------------------------------------ */
+@media (max-width: 640px) {
+	.qy-notes-list {
+		padding: 10px 10px 30px;
+	}
+
+	.qy-notes-list [data-page-toolbar].qy-notes-topbar {
+		min-height: 46px;
+		gap: 4px;
+		padding-bottom: 6px;
+	}
+
+	.qy-notes-list .qy-notes-tools,
+	.qy-knowledge-list .qy-knowledge-tools {
+		padding: 4px 6px;
+		gap: 4px;
+	}
+
+	.qy-notes-list .qy-notes-tools input,
+	.qy-knowledge-tools input {
+		min-height: 36px;
+		font-size: 16px;
+	}
+
+	.qy-notes-list .qy-note-row {
+		min-height: 56px;
+		padding: 8px 4px;
+	}
+
+	.qy-notes-list .qy-note-row > div.ml-2 button,
+	.qy-notes-list button[aria-label],
+	.qy-knowledge-row button,
+	.qy-knowledge-tools button,
+	.qy-kb-header :is(button, a),
+	.qy-file-reader .file-reader__action,
+	.qy-file-reader .file-reader__back,
+	.document-reader[data-qy-paper='material'] .document-outline__item {
+		min-width: 40px;
+		min-height: 40px;
+	}
+
+	.qy-notes-topbar button,
+	.qy-notes-tools button,
+	.qy-knowledge-tools button {
+		min-height: 40px;
+	}
+
+	.qy-reader-appearance .qy-ap-trigger {
+		min-height: 36px;
+		padding: 0 8px;
+		gap: 3px;
+		font-size: 0.68rem;
+	}
+
+	.qy-reader-appearance .qy-ap-trigger-dots {
+		display: none;
+	}
+
+	.qy-note-editor .note-title-row .note-title-input {
+		font-size: clamp(1.18rem, 5.2vw, 1.4rem) !important;
+		line-height: 1.42 !important;
+		padding-top: 4px;
+	}
+
+	.qy-note-editor .note-header {
+		gap: 0.25rem;
+		padding: 10px 6px 6px;
+	}
+
+	.qy-note-editor .note-header__bar :is(button, a),
+	.qy-note-editor .note-header__action,
+	.qy-note-editor .note-mode-button {
+		min-height: 40px;
+	}
+
+	.qy-note-editor .note-header__bar :is(button, a) {
+		min-width: 40px;
+	}
+
+	.qy-note-editor .note-meta-row {
+		font-size: 0.74rem;
+		gap: 0.35rem 0.55rem;
+		padding-bottom: 6px;
+	}
+
+	.qy-note-editor .note-meta-row button,
+	.qy-note-editor .note-meta-row .note-meta-action {
+		min-height: 38px;
+		min-width: 38px;
+		padding-inline: 0.55rem;
+		border-radius: 9px;
+	}
+
+	.qy-note-editor .note-meta-row button[aria-label] {
+		min-width: 38px;
+	}
+
+	.qy-note-editor .note-meta-row .note-meta-action {
+		display: inline-flex;
+		align-items: center;
+		border: 1px solid var(--qy-line-c);
+		background: var(--qy-panel-c);
+		color: var(--qy-ink-c) !important;
+	}
+
+	.qy-note-editor .note-meta-row .note-meta-action:hover {
+		border-color: var(--qy-accent-line);
+		background: var(--qy-accent-soft) !important;
+	}
+
+	.qy-note-editor .note-reading-column {
+		padding-inline: 16px;
+	}
+
+	.qy-knowledge-page {
+		padding: 8px 6px 24px;
+	}
+
+	.qy-knowledge-sheet {
+		padding: 10px 6px 26px;
+	}
+
+	.qy-kb-page {
+		padding: 6px;
+	}
+
+	.qy-kb-title {
+		gap: 5px;
+		padding: 10px 12px !important;
+	}
+
+	.qy-kb-title .qy-kb-name-input {
+		font-size: 1.12rem !important;
+	}
+
+	.qy-kb-title .qy-kb-desc-input {
+		font-size: 0.78rem !important;
+	}
+
+	.qy-kb-title .qy-kb-id {
+		min-height: 30px;
+	}
+
+	.qy-file-reader .file-reader__toolbar {
+		padding: 5px 6px;
+	}
+
+	.qy-file-reader .file-reader__name {
+		font-size: 0.9rem !important;
+	}
+
+	.qy-file-reader .file-reader__actions {
+		gap: 2px;
+	}
+
+	.document-reader[data-qy-paper='material'] .document-markdown {
+		padding-inline: 16px;
+	}
+
+	:is([data-qy-paper='note'], [data-qy-paper='material'])
+		:is(.reading-prose, .document-markdown)
+		:where(p) {
+		text-align: start;
+	}
+
+	:is([data-qy-paper='note'], [data-qy-paper='material'])
+		:is(.reading-prose, .document-markdown)
+		:where(p:not(:first-child):not(blockquote p):not(li p):not(td p)) {
+		text-indent: 0;
+	}
+}
+
+/* Preserve reduced-motion preferences. */
+@media (prefers-reduced-motion: reduce) {
+	:is([data-qy-paper='note'], [data-qy-paper='material']) *,
+	:is([data-qy-paper='note'], [data-qy-paper='material']) *::before,
+	:is([data-qy-paper='note'], [data-qy-paper='material']) *::after {
+		animation-duration: 0.001ms !important;
+		transition-duration: 0.001ms !important;
+	}
+}

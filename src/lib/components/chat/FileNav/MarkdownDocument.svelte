@@ -38,6 +38,7 @@
 </script>
 
 <script lang="ts">
+	import '$lib/styles/qiyue-studio.css';
 	import type { MachineTarget } from '$lib/apis/machines';
 	export let target: MachineTarget | null = null;
 	import { getAllContexts, getContext, mount, unmount, setContext, onDestroy, onMount, tick } from 'svelte';
@@ -460,6 +461,7 @@
 
 <div
 	bind:this={readerEl}
+	data-qy-paper="material"
 	class="document-reader relative flex h-full min-h-0 w-full min-w-0"
 	class:document-reader--narrow={narrowReader}
 	data-reader-active={$pageActive ? 'true' : 'false'}

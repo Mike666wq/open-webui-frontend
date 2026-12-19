@@ -1,4 +1,7 @@
 <script lang="ts">
+	import '$lib/styles/qiyue-studio.css';
+	import Appearance from '$lib/components/qiyue/Appearance.svelte';
+	import { rememberReadingFileOwner } from '$lib/components/qiyue/homeData';
 	import { focusLayer } from '$lib/components/common/focusLayer';
 	import { prepareReadingLayerChange } from '$lib/reading/anchor';
 	import {
@@ -166,6 +169,17 @@
 	$: name = fileName(file);
 	$: isMarkdownDoc = isMarkdownDocumentName(name);
 	$: displayName = docData?.filename || name;
+	// Single write point for the per-user file → knowledge base locator index,
+	// alongside the `knowledge:<user>:<fileId>` reading key built below.
+	$: if (mounted && knowledgeId && file?.id && $user?.id) {
+		rememberReadingFileOwner(
+			typeof localStorage !== 'undefined' ? localStorage : null,
+			$user.id,
+			String(file.id),
+			String(knowledgeId),
+			displayName
+		);
+	}
 	$: noOriginal = file.has_original === false || !!state.originalUnavailable;
 	$: legacyPreviewNeeded = !isMarkdownDoc || docService === 'fallback';
 	$: hasDocChanges = !!docData && docDraft !== docData.content;
@@ -1126,12 +1140,13 @@
 <PageTitle title={`${name} / ${$WEBUI_NAME}`} />
 <div
 	bind:this={readerRoot}
+	data-qy-paper="material"
 	use:focusLayer={expanded}
 	class:reader-expanded={expanded}
 	role={expanded ? 'dialog' : undefined}
 	aria-modal={expanded ? true : undefined}
 	aria-label={expanded ? name : undefined}
-	class="file-reader flex h-full min-h-0 min-w-0 flex-1 flex-col"
+	class="file-reader qy-file-reader flex h-full min-h-0 min-w-0 flex-1 flex-col"
 	on:dragover={handleReaderDragOver}
 	on:drop={handleReaderDrop}
 >
@@ -1143,7 +1158,7 @@
 		on:change={handleRepairPicked}
 	/>
 	<div
-		class="file-reader__toolbar flex min-h-8 shrink-0 flex-wrap items-center gap-x-1 gap-y-0.5 px-2.5 py-1 text-xs"
+		class="file-reader__toolbar qy-reader-toolbar flex min-h-8 shrink-0 flex-wrap items-center gap-x-1 gap-y-0.5 px-2.5 py-1 text-xs"
 	>
 		{#if mobile}<button
 				type="button"
@@ -1160,6 +1175,11 @@
 				aria-pressed={expanded}
 				on:click={toggleExpanded}>{$i18n.t(expanded ? 'Exit full screen' : 'Full screen')}</button
 			>
+			{#if mobile || expanded}
+				<span class="qy-reader-appearance qy-file-reader__appearance">
+					<Appearance />
+				</span>
+			{/if}
 			{#if isMarkdownDoc && docService === 'available' && docData}
 				<button
 					type="button"

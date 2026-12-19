@@ -1,4 +1,5 @@
 <script lang="ts">
+	import '$lib/styles/qiyue-studio.css';
 	import { describeApiError } from '$lib/utils/api-error';
 	import { createBilingual } from '$lib/utils/bilingual';
 	import DocumentWorkspaceNav from '$lib/components/workspace/Knowledge/DocumentWorkspaceNav.svelte';
@@ -446,7 +447,11 @@
 
 <FilesOverlay show={dragged} />
 
-<div id="notes-container" class="mist-reading-surface w-full min-h-full h-full">
+<div
+	id="notes-container"
+	data-qy-paper="note"
+	class="qy-notes-list mist-reading-surface w-full min-h-full h-full"
+>
 	{#if loaded}
 		<input
 			id="notes-import-input"
@@ -484,7 +489,7 @@
 			</div>
 		</DeleteConfirmDialog>
 
-		<div data-page-toolbar class="flex items-center gap-0.5 md:gap-1 mb-1">
+		<div data-page-toolbar class="qy-notes-topbar flex items-center gap-0.5 md:gap-1 mb-1">
 			{#if $mobile}
 				<div class="{$showSidebar ? 'md:hidden' : ''} flex flex-none items-center">
 					<Tooltip
@@ -508,8 +513,8 @@
 
 			<div class="flex w-full items-center">
 				<div class="flex items-center gap-1 py-1 min-w-0">
-					<span class="min-w-fit px-1 text-sm select-none">{$i18n.t('Notes')}</span>
-					<span class="text-sm mist-text-muted">
+					<span class="qy-notes-title min-w-fit px-1 text-sm select-none">{$i18n.t('Notes')}</span>
+					<span class="qy-notes-count text-sm mist-text-muted">
 						{total === null ? '' : formatNumber(total)}
 					</span>
 				</div>
@@ -552,14 +557,14 @@
 			</div>
 		</div>
 
-		<div class="px-1 pt-0.5 md:px-2">
+		<div class="qy-notes-nav px-1 pt-0.5 md:px-2">
 			<DocumentWorkspaceNav active="notes" />
 		</div>
 
 		{#if itemsError && !itemsLoading}
 			<div
 				role="alert"
-				class="mx-2 my-2 flex min-w-0 items-center gap-2 rounded-xl border border-red-200/70 bg-red-50/70 px-2.5 py-2 text-xs text-red-800 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-200"
+				class="qy-notice qy-notice--error mx-2 my-2 flex min-w-0 items-center gap-2 rounded-xl border border-red-200/70 bg-red-50/70 px-2.5 py-2 text-xs text-red-800 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-200"
 				data-notes-load-error
 			>
 				<p class="min-w-0 flex-1 break-words">{itemsError}</p>
@@ -573,8 +578,8 @@
 			</div>
 		{/if}
 
-		<div class="space-y-1">
-			<div class="flex h-8 flex-1 items-center w-full gap-2">
+		<div class="qy-notes-body space-y-1">
+			<div class="qy-notes-tools flex h-8 flex-1 items-center w-full gap-2">
 				<div class="flex min-w-0 flex-1 items-center">
 					<div class=" self-center ml-1 mr-3">
 						<Search className="size-3.5" />
@@ -664,11 +669,11 @@
 				{#if (items ?? []).length > 0}
 					{@const groupedNotes = groupNotes(items)}
 
-					<div class="@container h-full my-1">
+					<div class="qy-notes-groups @container h-full my-1">
 						<div>
 							{#if displayOption === null}
 								<div
-									class="flex w-full items-center gap-2 px-2 pb-2 text-xs text-gray-400 dark:text-gray-600"
+									class="qy-notes-sort flex w-full items-center gap-2 px-2 pb-2 text-xs text-gray-400 dark:text-gray-600"
 								>
 									<div class="flex min-w-0 flex-1 items-center">
 										<button
@@ -709,7 +714,9 @@
 							{/if}
 
 							{#each groupedNotes as [timeRange, notesList], idx}
-								<div class="w-full px-2 pb-1 text-xs mist-text-muted">
+								<div
+									class="qy-notes-group-label w-full px-2 pb-1 text-xs mist-text-muted"
+								>
 									{$i18n.t(timeRange)}
 								</div>
 
@@ -719,7 +726,7 @@
 									>
 										{#each notesList as note, idx (note.id)}
 											<div
-												class="group flex min-h-10 w-full items-center gap-2 rounded-xl px-2 py-[0.45rem] text-left transition hover:bg-gray-50 focus-within:bg-gray-50 dark:hover:bg-gray-900 dark:focus-within:bg-gray-900 sm:min-h-8 sm:py-[0.375rem]"
+												class="qy-note-row group flex min-h-10 w-full items-center gap-2 rounded-xl px-2 py-[0.45rem] text-left transition hover:bg-gray-50 focus-within:bg-gray-50 dark:hover:bg-gray-900 dark:focus-within:bg-gray-900 sm:min-h-8 sm:py-[0.375rem]"
 											>
 												<a
 													href={`/notes/${note.id}`}
@@ -731,7 +738,7 @@
 													<Tooltip content={note.title} className="min-w-0 flex-1" placement="top-start">
 														<div
 															dir="auto"
-															class="h-[1.25rem] truncate text-[length:var(--mist-text-sm)] leading-5 text-gray-800 group-hover:underline dark:text-gray-200"
+															class="qy-note-title h-[1.25rem] truncate text-[length:var(--mist-text-sm)] leading-5 text-gray-800 group-hover:underline dark:text-gray-200"
 														>
 															{note.title}
 														</div>
@@ -743,7 +750,7 @@
 															.format('LLLL')}
 													>
 														<div
-															class="shrink-0 truncate text-[length:var(--mist-text-xs)] leading-5 mist-text-muted"
+															class="qy-note-time shrink-0 truncate text-[length:var(--mist-text-xs)] leading-5 mist-text-muted"
 														>
 															{dayjs(note.updated_at / 1000000)
 																.locale($i18n.language)
@@ -854,13 +861,13 @@
 									>
 										{#each notesList as note, idx (note.id)}
 											<div
-												class="group flex min-h-32 w-full flex-col rounded-lg bg-gray-50/40 p-2.5 text-left transition hover:bg-gray-100/60 focus-within:bg-gray-100/60 dark:bg-gray-900/30 dark:hover:bg-gray-900 dark:focus-within:bg-gray-900"
+												class="qy-note-card group flex min-h-32 w-full flex-col rounded-lg bg-gray-50/40 p-2.5 text-left transition hover:bg-gray-100/60 focus-within:bg-gray-100/60 dark:bg-gray-900/30 dark:hover:bg-gray-900 dark:focus-within:bg-gray-900"
 											>
 												<div class="flex items-start gap-2">
 													<a href={`/notes/${note.id}`} on:click={() => saveListState()} class="min-w-0 flex-1">
 														<Tooltip content={note.title} placement="top-start">
 															<div
-																class="truncate text-[length:var(--mist-text-sm)] leading-5 text-gray-800 group-hover:underline dark:text-gray-200"
+																class="qy-note-title truncate text-[length:var(--mist-text-sm)] leading-5 text-gray-800 group-hover:underline dark:text-gray-200"
 															>
 																{note.title}
 															</div>
@@ -934,7 +941,7 @@
 
 												<a href={`/notes/${note.id}`} on:click={() => saveListState()} class="mt-1 flex min-h-0 flex-1 flex-col">
 													<div
-														class="line-clamp-3 text-xs leading-5 mist-text-muted"
+														class="qy-note-snippet line-clamp-3 text-xs leading-5 mist-text-muted"
 													>
 														{#if note.data?.content?.md}
 															{note.data?.content?.md}
@@ -944,7 +951,7 @@
 													</div>
 
 													<div
-														class="mt-auto flex w-full items-center justify-between gap-2 pt-3 text-[length:var(--mist-text-xs)] leading-4 mist-text-muted"
+														class="qy-note-meta mt-auto flex w-full items-center justify-between gap-2 pt-3 text-[length:var(--mist-text-xs)] leading-4 mist-text-muted"
 													>
 														<Tooltip
 															content={note?.user?.email ?? $i18n.t('Deleted User')}

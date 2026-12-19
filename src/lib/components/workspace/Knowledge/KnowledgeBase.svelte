@@ -1,4 +1,5 @@
 <script lang="ts">
+	import '$lib/styles/qiyue-studio.css';
 	import { describeApiError } from '$lib/utils/api-error';
 	import { toast } from 'svelte-sonner';
 	import { v4 as uuidv4 } from 'uuid';
@@ -979,7 +980,11 @@
 	Do not alter, remove, obscure, or replace it except as LICENSE permits:
 	https://docs.openwebui.com/license. -->
 <PageTitle title={`${knowledge?.name ?? $i18n.t('Knowledge')} / ${$WEBUI_NAME}`} />
-<div class="flex h-full min-h-0 w-full flex-col overflow-hidden" id="collection-container">
+<div
+	class="qy-kb-page flex h-full min-h-0 w-full flex-col overflow-hidden"
+	id="collection-container"
+	data-qy-paper="material"
+>
 	{#if id && knowledge}
 		<AccessControlModal
 			bind:show={showAccessControlModal}
@@ -1001,7 +1006,7 @@
 			accessRoles={['read', 'write']}
 		/>
 		<div
-			class="flex min-h-8 shrink-0 flex-wrap items-center justify-between gap-2 pr-0.5 {$mobile && mobileReading
+			class="qy-kb-header flex min-h-8 shrink-0 flex-wrap items-center justify-between gap-2 pr-0.5 {$mobile && mobileReading
 				? 'hidden'
 				: ''}"
 		>
@@ -1078,43 +1083,47 @@
 					/>{:else}<span class="text-xs text-gray-500">{$i18n.t('Read Only')}</span>{/if}
 			</div>
 		</div>
-		<div class="shrink-0 px-1 pb-2.5 {$mobile && mobileReading ? 'hidden' : ''}">
+		<div class="qy-kb-title shrink-0 {$mobile && mobileReading ? 'hidden' : ''}">
 			{#if !isExternalKnowledge && knowledge.id}
 				<LinkedKnowledgeNotes knowledgeId={knowledge.id} />
 			{/if}
-			<input
-				class="w-full bg-transparent text-sm outline-hidden"
-				bind:value={knowledge.name}
-				aria-label={$i18n.t('Knowledge Name')}
-				placeholder={$i18n.t('Knowledge Name')}
-				disabled={!knowledge.write_access}
-				on:input={changeDebounceHandler}
-			/>
-			<div class="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-gray-500">
+			<div class="qy-kb-title-main min-w-0">
 				<input
-					class="min-w-0 flex-1 bg-transparent outline-hidden"
-					bind:value={knowledge.description}
-					aria-label={$i18n.t('Knowledge Description')}
-					placeholder={$i18n.t('Knowledge Description')}
+					class="qy-kb-name-input w-full min-w-0 bg-transparent outline-hidden"
+					bind:value={knowledge.name}
+					aria-label={$i18n.t('Knowledge Name')}
+					placeholder={$i18n.t('Knowledge Name')}
+					title={knowledge.name}
 					disabled={!knowledge.write_access}
 					on:input={changeDebounceHandler}
 				/>
-				<button
-					type="button"
-					title={`${$i18n.t('Click to copy ID')} — ${id}`}
-					aria-label={$i18n.t('Copy knowledge base ID')}
-					class="flex shrink-0 items-center gap-1 rounded-md px-1 font-mono text-[0.6875rem] text-gray-400 transition hover:bg-gray-100/60 hover:text-gray-700 dark:hover:bg-gray-800/60 dark:hover:text-gray-200"
-					on:click={() => {
-						copyToClipboard(id);
-						toast.success($i18n.t('ID copied to clipboard'));
-					}}
-				>
-					<span class="max-w-[5.5rem] truncate">{id.slice(0, 8)}</span>
-					<Clipboard className="size-3 shrink-0" strokeWidth="1.8" />
-				</button>
+				<div class="qy-kb-title-sub flex min-w-0 items-center gap-2">
+					<input
+						class="qy-kb-desc-input min-w-0 flex-1 bg-transparent outline-hidden"
+						bind:value={knowledge.description}
+						aria-label={$i18n.t('Knowledge Description')}
+						placeholder={$i18n.t('Knowledge Description')}
+						title={knowledge.description}
+						disabled={!knowledge.write_access}
+						on:input={changeDebounceHandler}
+					/>
+					<button
+						type="button"
+						title={`${$i18n.t('Click to copy ID')} — ${id}`}
+						aria-label={$i18n.t('Copy knowledge base ID')}
+						class="qy-kb-id flex shrink-0 items-center gap-1 rounded-md font-mono transition"
+						on:click={() => {
+							copyToClipboard(id);
+							toast.success($i18n.t('ID copied to clipboard'));
+						}}
+					>
+						<span class="qy-kb-id-label max-w-[5.5rem] truncate">{id.slice(0, 8)}</span>
+						<Clipboard className="size-3 shrink-0" strokeWidth="1.8" />
+					</button>
+				</div>
 			</div>
 		</div>
-		<div class="mb-2 min-h-0 flex-1">
+		<div class="qy-kb-body mb-2 min-h-0 flex-1">
 			{#if isExternalKnowledge}<div
 					class="h-full overflow-auto rounded-2xl border border-gray-100/80 dark:border-white/[0.04]"
 				>

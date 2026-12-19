@@ -5,6 +5,7 @@
 	import '$lib/styles/mist-reading.css';
 	import '$lib/styles/mist-messages.css';
 	import '$lib/styles/mist-messages-panel.css';
+	import '$lib/styles/qiyue-scene.css';
 
 	import { toast } from 'svelte-sonner';
 	import { onMount, tick, getContext, setContext } from 'svelte';
@@ -69,6 +70,12 @@
 	import { loadKeybindings, matchKeybinding, Shortcut } from '$lib/shortcuts';
 	import { canUseTemporaryChats } from '$lib/utils/settings-access';
 	import { isSlimBackend } from '$lib/utils/slim';
+	import {
+		buildChatHomeHref,
+		CHAT_HOME_HREF,
+		isChatRootUrl,
+		updateTemporaryChatSearch
+	} from '$lib/utils/workspace-home';
 
 	const i18n = getContext('i18n');
 	const getUserSettings = getContext<(token: string) => Promise<any>>('getUserSettings');
@@ -78,8 +85,12 @@
 	// Settings (including the admin panels) load on first open, then stay mounted.
 	let settingsRequested = false;
 	$: if ($showSettings) settingsRequested = true;
+	$: isRootRoute = $page.route.id === '/(app)';
+	$: showWorkspaceHome = isRootRoute && !isChatRootUrl($page.url);
 	$: routeHasTabs = ['/(app)', '/(app)/c/[id]'].includes($page.route.id ?? '');
 	$: usePageTabs = !routeHasTabs && !!pageTabKey($page.url);
+	$: mountChat = (routeHasTabs && !showWorkspaceHome) || usePageTabs;
+	$: showSlot = showWorkspaceHome || (!routeHasTabs && !usePageTabs);
 
 	let version;
 	let handledSettingsUrl = '';
@@ -315,7 +326,13 @@
 				} else if (shortcut === Shortcut.NEW_CHAT) {
 					console.log('Shortcut triggered: NEW_CHAT');
 					event.preventDefault();
-					document.getElementById('sidebar-new-chat-button')?.click();
+					const newChatButton = document.getElementById('sidebar-new-chat-button');
+					if (newChatButton) newChatButton.click();
+					else await goto(CHAT_HOME_HREF);
+				} else if (shortcut === Shortcut.NEW_CHAT_TAB && showWorkspaceHome) {
+					console.log('Shortcut triggered: NEW_CHAT_TAB');
+					event.preventDefault();
+					await goto(CHAT_HOME_HREF);
 				} else if (shortcut === Shortcut.FOCUS_INPUT) {
 					console.log('Shortcut triggered: FOCUS_INPUT');
 					event.preventDefault();
@@ -371,8 +388,8 @@
 						return;
 					}
 					const temporary = !$temporaryChat;
-					await goto('/');
-					setTimeout(() => appLayout.initNewChat?.({ temporary }), 0);
+					const search = updateTemporaryChatSearch('/', '', temporary, true);
+					await goto(buildChatHomeHref(search));
 				} else if (shortcut === Shortcut.GENERATE_MESSAGE_PAIR) {
 					console.log('Shortcut triggered: GENERATE_MESSAGE_PAIR');
 					event.preventDefault();
@@ -544,15 +561,17 @@
 				<PageChromeControls />
 
 				{#if loaded}
-					<main id="main-content" tabindex="-1" class="contents">
-						{#if routeHasTabs || usePageTabs}
+					<main id="main-content" tabindex="-1" class="contents" data-workspace-route={showWorkspaceHome
+						? 'home'
+						: 'app'}>
+						{#if mountChat}
 							<Chat
 								initialPage={usePageTabs
 									? $page.url.pathname + $page.url.search + $page.url.hash
 									: ''}
 							/>
 						{/if}
-						{#if !usePageTabs}<slot />{/if}
+						{#if showSlot}<slot />{/if}
 					</main>
 				{:else}
 					<div
