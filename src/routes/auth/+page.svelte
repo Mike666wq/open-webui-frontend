@@ -31,9 +31,16 @@
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import OnBoarding from '$lib/components/OnBoarding.svelte';
 	import SensitiveInput from '$lib/components/common/SensitiveInput.svelte';
+	import QiyueAuthScene from '$lib/components/auth/QiyueAuthScene.svelte';
+	import { createBilingual, type BilingualCopy } from '$lib/utils/bilingual';
+	import { formatQiyueTitle } from '$lib/utils/qiyue-title';
+	import '$lib/styles/qiyue-auth.css';
 	import { redirect } from '@sveltejs/kit';
 
-	const i18n = getContext('i18n');
+	const i18n = getContext<any>('i18n');
+
+	let copy: BilingualCopy = (zh) => zh;
+	$: copy = createBilingual($i18n?.language ?? 'zh-CN');
 
 	let loaded = false;
 
@@ -253,7 +260,7 @@
 	Do not alter, remove, obscure, or replace it except as LICENSE permits:
 	https://docs.openwebui.com/license. -->
 	<title>
-		{`${$WEBUI_NAME}`}
+		{formatQiyueTitle($i18n.t('Sign in'), $WEBUI_NAME, $i18n?.language)}
 	</title>
 </svelte:head>
 
@@ -267,7 +274,8 @@
 
 <div class="w-full h-dvh text-white relative" id="auth-page">
 	<div id="main-content" tabindex="-1" class="sr-only left-0 top-0"></div>
-	<div class="w-full h-full absolute top-0 left-0 bg-base-0 dark:bg-base-1000"></div>
+	<div class="qy-auth-base w-full h-full absolute top-0 left-0 bg-base-0 dark:bg-base-1000"></div>
+	<QiyueAuthScene />
 
 	<div class="w-full absolute top-0 left-0 right-0 h-8 drag-region" />
 
@@ -276,9 +284,40 @@
 			class="fixed inset-0 h-dvh overflow-y-auto bg-transparent w-full z-50 text-base-1000 dark:text-base-0"
 			id="auth-container"
 		>
-			<div class="w-full p-6 min-h-full flex flex-col text-center">
+			<div class="qy-auth-layout w-full p-6 min-h-full flex flex-col text-center">
+				<aside
+					class="qy-auth-stage"
+					aria-label={copy('栖页 · 学习空间', 'Qiyue · Study space')}
+				>
+					<div class="qy-auth-brand">
+						<span class="qy-auth-mark" aria-hidden="true">
+							<svg
+								viewBox="0 0 24 24"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="1.6"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								focusable="false"
+							>
+								<path
+									d="M3.6 7.1c3.3-.7 5.9 0 8.4 1.9 2.5-1.9 5.1-2.6 8.4-1.9v9.4c-3.3-.5-6 .2-8.4 2.1-2.4-1.9-5.1-2.6-8.4-2.1V7.1Z"
+								/>
+								<path d="M12 9v9.5" />
+								<path d="M12.4 7.4C12.2 5.4 13.4 4 15.3 3.6c.1 1.9-.9 3.2-2.9 3.8Z" />
+								<path d="M8 10.9c1.1-.1 2.1.1 3 .6M15.8 10.8c1.1-.1 2.1 0 3 .5" />
+							</svg>
+						</span>
+						<span>
+							<span class="qy-auth-name">{copy('栖页', 'Qiyue')}</span>
+							<span class="qy-auth-sub">{copy('学习空间', 'Study space')}</span>
+						</span>
+					</div>
+					<p class="qy-auth-attribution">{$WEBUI_NAME}</p>
+				</aside>
+				<div class="qy-auth-panel">
 				{#if mfaChallenge}
-					<div class="my-auto mx-auto w-full sm:max-w-md shrink-0">
+					<div class="qy-auth-mfa my-auto mx-auto w-full sm:max-w-md shrink-0">
 						<MfaChallengeForm
 							challenge={mfaChallenge}
 							onComplete={setSessionUser}
@@ -289,13 +328,13 @@
 						/>
 					</div>
 				{:else if pendingApproval}
-					<p class="my-auto text-sm text-base-500 dark:text-base-400">
+					<p class="qy-auth-pending my-auto text-sm text-base-500 dark:text-base-400">
 						{$i18n.t('Your account is awaiting administrator approval.')}
 					</p>
 				{:else if ($config?.features.auth_trusted_header ?? false) || $config?.features.auth === false}
-					<div class=" my-auto pb-10 w-full sm:max-w-md">
+					<div class="qy-auth-signing-in my-auto pb-10 w-full sm:max-w-md">
 						<div
-							class="flex items-center justify-center gap-3 text-xl sm:text-2xl text-center font-normal dark:text-base-200"
+							class="qy-auth-signing-row flex items-center justify-center gap-3 text-xl sm:text-2xl text-center font-normal dark:text-base-200"
 						>
 							<div>
 								{$i18n.t('Signing in to {{WEBUI_NAME}}', { WEBUI_NAME: $WEBUI_NAME })}
@@ -307,13 +346,13 @@
 						</div>
 					</div>
 				{:else}
-					<div class="my-auto flex flex-col justify-center items-center">
+					<div class="qy-auth-login-wrap my-auto flex flex-col justify-center items-center">
 						<div
 							id="auth-login-card"
 							class=" sm:max-w-md my-auto sm:pb-10 w-full dark:text-base-100"
 						>
 							{#if $config?.metadata?.auth_logo_position === 'center'}
-								<div class="flex justify-center mb-6">
+								<div class="qy-auth-center-logo flex justify-center mb-6">
 									<!-- LICENSE covers this Open WebUI sign-in logo.
 									Do not alter, remove, obscure, or replace it except as LICENSE permits:
 									https://docs.openwebui.com/license. -->
@@ -327,14 +366,14 @@
 								</div>
 							{/if}
 							<form
-								class=" flex flex-col justify-center"
+								class="qy-auth-form flex flex-col justify-center"
 								on:submit={(e) => {
 									e.preventDefault();
 									submitHandler();
 								}}
 							>
-								<div class="mb-1">
-									<div class=" text-2xl font-normal">
+								<div class="qy-auth-heading mb-1">
+									<div class="qy-auth-title text-2xl font-normal">
 										{#if $config?.onboarding ?? false}
 											{$i18n.t(`Get started with {{WEBUI_NAME}}`, { WEBUI_NAME: $WEBUI_NAME })}
 										{:else if mode === 'ldap'}
@@ -347,7 +386,7 @@
 									</div>
 
 									{#if $config?.onboarding ?? false}
-										<div class="mt-1 text-xs font-normal text-base-600 dark:text-base-500">
+										<div class="qy-auth-onboarding-note mt-1 text-xs font-normal text-base-600 dark:text-base-500">
 											ⓘ {$WEBUI_NAME}
 											{$i18n.t(
 												'does not make any external connections, and your data stays securely on your locally hosted server.'
@@ -357,7 +396,7 @@
 								</div>
 
 								{#if $config?.features.enable_login_form || $config?.features.enable_ldap || form}
-									<div class="flex flex-col mt-4">
+									<div class="qy-auth-fields flex flex-col mt-4">
 										{#if mode === 'signup'}
 											<div class="mb-2">
 												<label
@@ -457,11 +496,11 @@
 										{/if}
 									</div>
 								{/if}
-								<div class="mt-5">
+								<div class="qy-auth-actions mt-5">
 									{#if $config?.features.enable_login_form || $config?.features.enable_ldap || form}
 										{#if mode === 'ldap'}
 											<button
-												class="bg-base-700/5 hover:bg-base-700/10 dark:bg-base-100/5 dark:hover:bg-base-100/10 dark:text-base-300 dark:hover:text-base-0 transition w-full rounded-full font-normal text-[0.8125rem] leading-5 py-2.5 aria-disabled:opacity-50 flex justify-center"
+												class="qy-auth-submit bg-base-700/5 hover:bg-base-700/10 dark:bg-base-100/5 dark:hover:bg-base-100/10 dark:text-base-300 dark:hover:text-base-0 transition w-full rounded-full font-normal text-[0.8125rem] leading-5 py-2.5 aria-disabled:opacity-50 flex justify-center"
 												type="submit"
 												aria-disabled={submitting}
 											>
@@ -475,7 +514,7 @@
 											</button>
 										{:else}
 											<button
-												class="bg-base-700/5 hover:bg-base-700/10 dark:bg-base-100/5 dark:hover:bg-base-100/10 dark:text-base-300 dark:hover:text-base-0 transition w-full rounded-full font-normal text-[0.8125rem] leading-5 py-2.5 aria-disabled:opacity-50 flex justify-center"
+												class="qy-auth-submit bg-base-700/5 hover:bg-base-700/10 dark:bg-base-100/5 dark:hover:bg-base-100/10 dark:text-base-300 dark:hover:text-base-0 transition w-full rounded-full font-normal text-[0.8125rem] leading-5 py-2.5 aria-disabled:opacity-50 flex justify-center"
 												type="submit"
 												aria-disabled={submitting}
 											>
@@ -495,7 +534,7 @@
 											</button>
 
 											{#if $config?.features.enable_signup && !($config?.onboarding ?? false)}
-												<div class=" mt-4 text-[0.8125rem] leading-5 text-center">
+												<div class="qy-auth-switch mt-4 text-[0.8125rem] leading-5 text-center">
 													{mode === 'signin'
 														? $i18n.t("Don't have an account?")
 														: $i18n.t('Already have an account?')}
@@ -521,7 +560,7 @@
 							</form>
 
 							{#if Object.keys($config?.oauth?.providers ?? {}).length > 0}
-								<div class="inline-flex items-center justify-center w-full">
+								<div class="qy-auth-divider inline-flex items-center justify-center w-full">
 									<hr class="w-32 h-px my-4 border-0 dark:bg-base-100/10 bg-base-700/10" />
 									{#if $config?.features.enable_login_form || $config?.features.enable_ldap || form}
 										<span
@@ -532,10 +571,10 @@
 
 									<hr class="w-32 h-px my-4 border-0 dark:bg-base-100/10 bg-base-700/10" />
 								</div>
-								<div class="flex flex-col space-y-2">
+								<div class="qy-auth-oauth flex flex-col space-y-2">
 									{#if $config?.oauth?.providers?.google}
 										<button
-											class="flex justify-center items-center bg-base-700/5 hover:bg-base-700/10 dark:bg-base-100/5 dark:hover:bg-base-100/10 dark:text-base-300 dark:hover:text-base-0 transition w-full rounded-full font-normal text-[0.8125rem] leading-5 py-2.5"
+											class="qy-auth-oauth-btn flex justify-center items-center bg-base-700/5 hover:bg-base-700/10 dark:bg-base-100/5 dark:hover:bg-base-100/10 dark:text-base-300 dark:hover:text-base-0 transition w-full rounded-full font-normal text-[0.8125rem] leading-5 py-2.5"
 											on:click={() => {
 												window.location.href = `${WEBUI_BASE_URL}/oauth/google/login`;
 											}}
@@ -565,7 +604,7 @@
 									{/if}
 									{#if $config?.oauth?.providers?.microsoft}
 										<button
-											class="flex justify-center items-center bg-base-700/5 hover:bg-base-700/10 dark:bg-base-100/5 dark:hover:bg-base-100/10 dark:text-base-300 dark:hover:text-base-0 transition w-full rounded-full font-normal text-[0.8125rem] leading-5 py-2.5"
+											class="qy-auth-oauth-btn flex justify-center items-center bg-base-700/5 hover:bg-base-700/10 dark:bg-base-100/5 dark:hover:bg-base-100/10 dark:text-base-300 dark:hover:text-base-0 transition w-full rounded-full font-normal text-[0.8125rem] leading-5 py-2.5"
 											on:click={() => {
 												window.location.href = `${WEBUI_BASE_URL}/oauth/microsoft/login`;
 											}}
@@ -596,7 +635,7 @@
 									{/if}
 									{#if $config?.oauth?.providers?.github}
 										<button
-											class="flex justify-center items-center bg-base-700/5 hover:bg-base-700/10 dark:bg-base-100/5 dark:hover:bg-base-100/10 dark:text-base-300 dark:hover:text-base-0 transition w-full rounded-full font-normal text-[0.8125rem] leading-5 py-2.5"
+											class="qy-auth-oauth-btn flex justify-center items-center bg-base-700/5 hover:bg-base-700/10 dark:bg-base-100/5 dark:hover:bg-base-100/10 dark:text-base-300 dark:hover:text-base-0 transition w-full rounded-full font-normal text-[0.8125rem] leading-5 py-2.5"
 											on:click={() => {
 												window.location.href = `${WEBUI_BASE_URL}/oauth/github/login`;
 											}}
@@ -617,7 +656,7 @@
 									{/if}
 									{#if $config?.oauth?.providers?.oidc}
 										<button
-											class="flex justify-center items-center bg-base-700/5 hover:bg-base-700/10 dark:bg-base-100/5 dark:hover:bg-base-100/10 dark:text-base-300 dark:hover:text-base-0 transition w-full rounded-full font-normal text-[0.8125rem] leading-5 py-2.5"
+											class="qy-auth-oauth-btn flex justify-center items-center bg-base-700/5 hover:bg-base-700/10 dark:bg-base-100/5 dark:hover:bg-base-100/10 dark:text-base-300 dark:hover:text-base-0 transition w-full rounded-full font-normal text-[0.8125rem] leading-5 py-2.5"
 											on:click={() => {
 												window.location.href = `${WEBUI_BASE_URL}/oauth/oidc/login`;
 											}}
@@ -647,7 +686,7 @@
 									{/if}
 									{#if $config?.oauth?.providers?.feishu}
 										<button
-											class="flex justify-center items-center bg-base-700/5 hover:bg-base-700/10 dark:bg-base-100/5 dark:hover:bg-base-100/10 dark:text-base-300 dark:hover:text-base-0 transition w-full rounded-full font-normal text-[0.8125rem] leading-5 py-2.5"
+											class="qy-auth-oauth-btn flex justify-center items-center bg-base-700/5 hover:bg-base-700/10 dark:bg-base-100/5 dark:hover:bg-base-100/10 dark:text-base-300 dark:hover:text-base-0 transition w-full rounded-full font-normal text-[0.8125rem] leading-5 py-2.5"
 											on:click={() => {
 												window.location.href = `${WEBUI_BASE_URL}/oauth/feishu/login`;
 											}}
@@ -659,9 +698,9 @@
 							{/if}
 
 							{#if $config?.features.enable_ldap && $config?.features.enable_login_form}
-								<div class="mt-2">
+								<div class="qy-auth-alt mt-2">
 									<button
-										class="flex justify-center items-center text-xs w-full text-center underline"
+										class="qy-auth-alt-toggle flex justify-center items-center text-xs w-full text-center underline"
 										type="button"
 										on:click={() => {
 											if (mode === 'ldap')
@@ -679,7 +718,7 @@
 							{/if}
 						</div>
 						{#if $config?.metadata?.login_footer}
-							<div class="max-w-3xl mx-auto">
+							<div class="qy-auth-footer max-w-3xl mx-auto">
 								<div class="mt-2 text-[0.7rem] text-base-500 dark:text-base-400 marked">
 									{@html DOMPurify.sanitize(marked($config?.metadata?.login_footer))}
 								</div>
@@ -687,12 +726,13 @@
 						{/if}
 					</div>
 				{/if}
+				</div>
 			</div>
 		</div>
 
 		{#if !$config?.metadata?.auth_logo_position || $config?.metadata?.auth_logo_position === 'top-right'}
 			<div
-				class="fixed top-0 m-10 z-50"
+				class="qy-auth-corner-logo fixed top-0 m-10 z-50"
 				class:left-0={!$config?.metadata?.auth_logo_position}
 				class:right-0={$config?.metadata?.auth_logo_position === 'top-right'}
 			>

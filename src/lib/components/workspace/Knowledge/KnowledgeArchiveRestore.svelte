@@ -478,7 +478,7 @@
 
 <button
 	type="button"
-	class="flex h-7 shrink-0 items-center gap-1 rounded-lg px-2 text-xs text-base-500 transition hover:bg-base-1000/[0.04] hover:text-base-800 dark:text-base-400 dark:hover:bg-base-0/[0.06] dark:hover:text-base-100"
+	class="qy-knowledge-restore flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-xs text-base-500 transition hover:bg-base-1000/[0.04] hover:text-base-800 dark:text-base-400 dark:hover:bg-base-0/[0.06] dark:hover:text-base-100"
 	title={copy('从整库导出的 ZIP 还原知识库', 'Restore a library from an exported ZIP')}
 	data-testid="knowledge-restore-open"
 	on:click={open}

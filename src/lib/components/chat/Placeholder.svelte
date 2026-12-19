@@ -31,10 +31,13 @@
 	import MessageInput from './MessageInput.svelte';
 	import FolderPlaceholder from './Placeholder/FolderPlaceholder.svelte';
 	import { getChatContext } from '$lib/components/chat/context';
+	import { createBilingual, type BilingualCopy } from '$lib/utils/bilingual';
 
 	const { models: _models, temporary } = getChatContext();
 
 	const i18n: any = getContext('i18n');
+	let copy: BilingualCopy = createBilingual($i18n?.language);
+	$: copy = createBilingual($i18n?.language);
 
 	export let createMessagePair: Function;
 	export let stopResponse: Function;
@@ -57,13 +60,18 @@
 
 	export let prompt = '';
 	export let files = [];
+	export let materialAsk: {
+		knowledgeId?: string;
+		fileId?: string;
+		fileName?: string;
+	} | null = null;
 	export let machineContext: MachineContext | null = null;
 	export let machineSelectionEnabled = true;
 	export let disabled = false;
 	export let placeholder = '';
 	export let selectedMachineId: Pick<Writable<string | null>, 'subscribe' | 'set'>;
 	export let machineSkills: Writable<any[]>;
-	export let messageInput = null;
+	export let messageInput: MessageInput | undefined = undefined;
 
 	export let selectedToolIds = [];
 	export let selectedSkillIds = [];
@@ -172,6 +180,7 @@
 		{onParamChange}
 		bind:files
 		bind:prompt
+		{materialAsk}
 		bind:autoScroll
 		bind:selectedToolIds
 		bind:selectedSkillIds
@@ -202,6 +211,9 @@
 		{askUser}
 		{onWebSearchToggle}
 		on:chatVariables
+		on:removeMaterialAsk={(e) => {
+			dispatch('removeMaterialAsk', e.detail);
+		}}
 		on:submit={(e) => {
 			dispatch('submit', e.detail);
 		}}
@@ -209,9 +221,10 @@
 {/snippet}
 
 <div
-	class="w-full {$selectedFolder
+	class="qy-chat-empty w-full {$selectedFolder
 		? 'flex h-full min-h-0 flex-col overflow-hidden'
 		: 'm-auto max-w-[58rem] overflow-x-clip px-1 md:@3xl:px-20 py-24'} text-center"
+	class:qy-chat-empty--folder={!!$selectedFolder}
 >
 	<!-- In a folder, temporary mode shows on the composer alone. -->
 	{#if $temporary && !$selectedFolder}
@@ -257,8 +270,11 @@
 			{/if}
 		</div>
 	{:else}
+		<div class="qy-chat-empty__intro">
+			<p class="qy-chat-kicker">{copy('栖页 · 问答工作区', 'Qiyue · Q&A workspace')}</p>
+		</div>
 		<div
-			class="owui-home-hero w-full shrink-0 text-3xl text-base-800 dark:text-base-100 text-center flex items-center gap-4"
+			class="owui-home-hero qy-chat-hero w-full shrink-0 text-3xl text-base-800 dark:text-base-100 text-center flex items-center gap-4"
 		>
 			<div class="w-full flex flex-col justify-center items-center">
 				{#if showGreeting}
@@ -372,8 +388,15 @@
 			</div>
 		</div>
 
+		<p class="qy-chat-empty__hint">
+			{copy(
+				'先选知识库、上传资料或引用笔记，再开始提问；选中的内容会留在输入框，只有提交时才会随提问发送。',
+				'Pick a knowledge base, upload a material or cite a note before asking. Selected context stays in the composer until you submit.'
+			)}
+		</p>
+
 		<div
-			class="owui-home-composer relative text-base font-normal mx-auto @md:max-w-3xl py-3 w-full {atSelectedModel
+			class="owui-home-composer qy-chat-composer relative text-base font-normal mx-auto @md:max-w-3xl py-3 w-full {atSelectedModel
 				? 'mt-2'
 				: ''}"
 		>
@@ -383,12 +406,12 @@
 				class="pointer-events-none absolute -inset-x-8 -inset-y-3 rounded-[3rem] bg-base-0/40 blur-2xl dark:bg-base-900/40"
 			></div>
 			<div class="relative">
-				{@render composer($i18n.t('How can I help you today?'))}
+				{@render composer(copy('就资料或笔记提问…', 'Ask about your materials or notes…'))}
 			</div>
 		</div>
 
 		<div
-			class="owui-home-suggestions mx-auto max-w-2xl mt-3"
+			class="owui-home-suggestions qy-chat-secondary mx-auto max-w-2xl mt-3"
 			in:fade={{ duration: 200, delay: 200 }}
 		>
 			<!-- Held at the height of either list, so the centred composer doesn't jump when it arrives. -->

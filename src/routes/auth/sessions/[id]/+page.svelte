@@ -6,6 +6,7 @@
 	import { goto } from '$app/navigation';
 	import { user, config, WEBUI_NAME } from '$lib/stores';
 	import { WEBUI_API_BASE_URL, WEBUI_BASE_URL } from '$lib/constants';
+	import { formatQiyueTitle } from '$lib/utils/qiyue-title';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 
 	const i18n = getContext<Readable<I18n>>('i18n');
@@ -52,8 +53,15 @@
 </script>
 
 <svelte:head>
+	<!-- LICENSE covers this Open WebUI browser-title identifier.
+	Do not alter, remove, obscure, or replace it except as LICENSE permits:
+	https://docs.openwebui.com/license. -->
 	<title
-		>{error ? $i18n.t('Could not complete sign-in') : $i18n.t('Completing sign-in…')} · {$WEBUI_NAME}</title
+		>{formatQiyueTitle(
+			error ? $i18n.t('Could not complete sign-in') : $i18n.t('Completing sign-in…'),
+			$WEBUI_NAME,
+			$i18n?.language
+		)}</title
 	>
 </svelte:head>
 

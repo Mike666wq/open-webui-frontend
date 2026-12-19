@@ -910,6 +910,53 @@ describe('Appearance.svelte', () => {
 		expect(componentSource).toContain('data-qy-close');
 	});
 
+	it('closes only the topmost appearance dialog on Escape before parent capture listeners', () => {
+		const moduleStart = componentSource.indexOf('<script module lang="ts">');
+		const instanceStart = componentSource.indexOf('<script lang="ts">');
+		expect(moduleStart).toBeGreaterThanOrEqual(0);
+		expect(instanceStart).toBeGreaterThan(moduleStart);
+		const moduleBlock = componentSource.slice(moduleStart, instanceStart);
+		expect(moduleBlock).toContain("window.addEventListener('keydown', handleAppearanceEscape, true)");
+		expect(moduleBlock).toContain('appearanceDialogOwner.get()');
+		expect(moduleBlock).toContain('if (!owner) return;');
+		expect(moduleBlock).toContain('escapeClosers.get(owner)');
+		expect(moduleBlock).toContain('event.preventDefault()');
+		expect(moduleBlock).toContain('event.stopPropagation()');
+		expect(moduleBlock).toContain('event.stopImmediatePropagation()');
+		expect(moduleBlock).toContain('close()');
+		expect(componentSource).toContain("typeof window !== 'undefined'");
+		expect(componentSource).toContain(
+			'registerAppearanceEscapeCloser(uid, () => closeDialog(true))'
+		);
+	});
+
+	it('moves focus into the panel on open (including touch) and restores it on close', () => {
+		expect(componentSource).toContain('flushSync();');
+		expect(componentSource).toContain('if (panelEl) ensurePanelFocus(panelEl)');
+		expect(componentSource).toContain('use:focusDialogPanel');
+		expect(componentSource).toContain('restoreFocusEl');
+		expect(componentSource).toMatch(/restoreFocusEl\?\.isConnected/);
+		expect(componentSource).toContain('triggerEl?.focus({ preventScroll: true })');
+		expect(componentSource).toContain(
+			'if (!node.contains(document.activeElement)) node.focus({ preventScroll: true });'
+		);
+		// 面板关闭（含 Esc/遮罩/关闭按钮）时恢复焦点
+		expect(componentSource).toMatch(/closeDialog\(true\)/);
+	});
+
+	it('keeps 40-44px touch targets on appearance controls', () => {
+		const style = componentSource.slice(componentSource.indexOf('<style>'));
+		expect(style).toMatch(/\.qy-ap-trigger\s*\{[^}]*min-height:\s*40px/);
+		expect(style).toMatch(/\.qy-ap-close\s*\{[^}]*width:\s*40px;[^}]*height:\s*40px/);
+		expect(style).toMatch(/\.qy-ap-reset\s*\{[^}]*min-height:\s*40px/);
+		expect(style).toMatch(/\.qy-ap-all-reset\s*\{[^}]*min-height:\s*40px/);
+		const coarse = style.slice(style.indexOf('@media (pointer: coarse)'));
+		expect(coarse).toMatch(/\.qy-ap-trigger\s*\{[^}]*min-height:\s*44px/);
+		expect(coarse).toMatch(/\.qy-ap-close\s*\{[^}]*width:\s*44px;[^}]*height:\s*44px/);
+		expect(coarse).toMatch(/\.qy-ap-reset\s*\{[^}]*min-height:\s*44px/);
+		expect(coarse).toMatch(/\.qy-ap-all-reset\s*\{[^}]*min-height:\s*44px/);
+	});
+
 	it('switches instantly through the shared hub and offers section/all resets', () => {
 		expect(componentSource).toContain('appearanceHub.set(');
 		expect(componentSource).toContain('appearanceHub.reset(target)');

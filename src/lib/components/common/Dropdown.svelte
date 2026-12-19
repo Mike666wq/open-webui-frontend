@@ -27,6 +27,9 @@
 	/** CSS classes for the dropdown content container */
 	export let contentClass = '';
 
+	/** Optional test id for the trigger wrapper. */
+	export let triggerTestId: string | undefined = undefined;
+
 	const DEFAULT_MAX_HEIGHT = 'min(32rem, calc(100dvh - 2rem))';
 
 	/** Max height for the dropdown content; undefined uses the default */
@@ -417,6 +420,7 @@
 
 <span
 	use:trigger={show}
+	data-testid={triggerTestId}
 	style="display: contents; cursor: pointer;"
 	role={triggerControl ? undefined : 'button'}
 	aria-haspopup={triggerControl ? undefined : 'true'}

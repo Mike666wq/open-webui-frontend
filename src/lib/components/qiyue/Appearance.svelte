@@ -1,3 +1,38 @@
+<script module lang="ts">
+	import { appearanceDialogOwner } from './appearance';
+
+	const escapeClosers = new Map<string, () => void>();
+
+	/**
+	 * 模块加载时即注册 window 捕获监听：位于阅读器全屏（NoteEditor / FileViewer）等
+	 * 后注册的 window capture Esc 监听之前；只关闭当前最上层的外观面板，不把 Esc 传给父级。
+	 * 外观面板未打开时不拦截，全屏 Esc 行为保持原样。
+	 */
+	function handleAppearanceEscape(event: KeyboardEvent) {
+		if (event.key !== 'Escape' && event.key !== 'Esc') return;
+		if (event.defaultPrevented || event.isComposing) return;
+		const owner = appearanceDialogOwner.get();
+		if (!owner) return;
+		const close = escapeClosers.get(owner);
+		if (!close) return;
+		event.preventDefault();
+		event.stopPropagation();
+		event.stopImmediatePropagation();
+		close();
+	}
+
+	if (typeof window !== 'undefined') {
+		window.addEventListener('keydown', handleAppearanceEscape, true);
+	}
+
+	function registerAppearanceEscapeCloser(id: string, close: () => void): () => void {
+		escapeClosers.set(id, close);
+		return () => {
+			if (escapeClosers.get(id) === close) escapeClosers.delete(id);
+		};
+	}
+</script>
+
 <script lang="ts">
 	/**
 	 * 栖页 · 外观（无参引用：`import Appearance from '$lib/components/qiyue/Appearance.svelte'`）
@@ -7,7 +42,7 @@
 	 *       三组独立设置（外层背景 / 资料纸张 / 笔记纸张）、即时色样、分区与整体恢复默认。
 	 * 偏好状态由 appearance.ts 单例维护；本组件不重建正文，仅更新枚举与根属性。
 	 */
-	import { tick } from 'svelte';
+	import { tick, flushSync } from 'svelte';
 	import './appearance.css';
 	import './appearanceSync';
 	import {
@@ -34,6 +69,7 @@
 
 	let triggerEl: HTMLButtonElement | undefined = $state();
 	let panelEl: HTMLElement | undefined = $state();
+	let restoreFocusEl: HTMLElement | null = null;
 
 	const snapshot = $derived($appearance);
 	const isOpen = $derived($appearanceDialog === uid);
@@ -64,16 +100,54 @@
 	}
 
 	function openDialog() {
+		const active = typeof document !== 'undefined' ? document.activeElement : null;
+		restoreFocusEl =
+			active instanceof HTMLElement && active !== document.body ? active : (triggerEl ?? null);
 		openAppearanceDialog(uid);
+		// 同步刷新使焦点在点击手势内移入面板，移动端浏览器更可靠地接受聚焦。
+		flushSync();
+		if (panelEl) ensurePanelFocus(panelEl);
+	}
+
+	function focusRestoreTarget() {
+		if (restoreFocusEl?.isConnected && restoreFocusEl !== triggerEl) {
+			restoreFocusEl.focus({ preventScroll: true });
+			return;
+		}
+		triggerEl?.focus({ preventScroll: true });
 	}
 
 	function closeDialog(restoreFocus = false) {
 		closeAppearanceDialog(uid);
 		if (restoreFocus) {
 			tick().then(() => {
-				triggerEl?.focus({ preventScroll: true });
+				focusRestoreTarget();
 			});
 		}
+	}
+
+	function ensurePanelFocus(node: HTMLElement) {
+		if (!node) return;
+		const active = document.activeElement;
+		if (active && node.contains(active)) return;
+		const target =
+			node.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]') ?? node;
+		target.focus({ preventScroll: true });
+		if (!node.contains(document.activeElement)) node.focus({ preventScroll: true });
+	}
+
+	// 面板挂载即把焦点送入（包括触屏/375 宽度），并在下一帧处理被浏览器忽略的情况。
+	function focusDialogPanel(node: HTMLElement) {
+		ensurePanelFocus(node);
+		const rafId =
+			typeof requestAnimationFrame === 'function'
+				? requestAnimationFrame(() => ensurePanelFocus(node))
+				: 0;
+		return {
+			destroy() {
+				if (rafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
+			}
+		};
 	}
 
 	function select(group: QySectionId, value: string) {
@@ -120,6 +194,7 @@
 		if (event.key === 'Escape') {
 			event.preventDefault();
 			event.stopPropagation();
+			event.stopImmediatePropagation();
 			closeDialog(true);
 			return;
 		}
@@ -146,17 +221,19 @@
 		}
 	}
 
+	// 仅当前所有者注册 Esc 关闭句柄：多实例时只关最上层，关闭后自动注销。
+	$effect(() => {
+		if (!isOpen) return;
+		return registerAppearanceEscapeCloser(uid, () => closeDialog(true));
+	});
+
 	// 每次打开（含从另一实例切换过来）把焦点送到当前选中项，避免落到 body。
 	$effect(() => {
 		if (!isOpen) return;
 		let cancelled = false;
 		tick().then(() => {
 			if (cancelled || !panelEl) return;
-			const active = document.activeElement;
-			if (active && panelEl.contains(active)) return;
-			const target =
-				panelEl.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]') ?? panelEl;
-			target.focus({ preventScroll: true });
+			ensurePanelFocus(panelEl);
 		});
 		return () => {
 			cancelled = true;
@@ -216,6 +293,7 @@
 			aria-labelledby={titleId}
 			aria-describedby={subId}
 			tabindex="-1"
+			use:focusDialogPanel
 			onkeydown={onPanelKeydown}
 			data-qy-appearance-dialog
 		>
@@ -359,7 +437,7 @@
 		justify-content: center;
 		gap: 6px;
 		flex: none;
-		min-height: 36px;
+		min-height: 40px;
 		padding: 0 11px 0 10px;
 		border: 1px solid rgba(128, 128, 128, 0.32);
 		border-radius: 999px;
@@ -605,9 +683,9 @@
 		align-items: center;
 		justify-content: center;
 		flex: none;
-		width: 34px;
-		height: 34px;
-		margin: -2px -4px 0 0;
+		width: 40px;
+		height: 40px;
+		margin: -4px -6px 0 0;
 		padding: 0;
 		border: 0;
 		border-radius: 50%;
@@ -771,9 +849,9 @@
 
 	.qy-ap-reset {
 		flex: none;
-		min-height: 28px;
+		min-height: 40px;
 		margin-right: -6px;
-		padding: 0 8px;
+		padding: 0 10px;
 		border: 1px solid transparent;
 		border-radius: 6px;
 		background: transparent;
@@ -1048,7 +1126,7 @@
 
 	.qy-ap-all-reset {
 		flex: none;
-		min-height: 36px;
+		min-height: 40px;
 		padding: 0 15px;
 		border: 1px solid var(--ap-rule-strong);
 		border-radius: 7px;
@@ -1091,8 +1169,8 @@
 		}
 
 		.qy-ap-reset {
-			min-height: 40px;
-			padding: 0 10px;
+			min-height: 44px;
+			padding: 0 12px;
 		}
 
 		.qy-ap-opt {

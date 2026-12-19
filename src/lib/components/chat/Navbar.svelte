@@ -32,9 +32,12 @@
 	import ChatCheck from '../icons/ChatCheck.svelte';
 	import SplitPanel from '../icons/SplitPanel.svelte';
 	import { isTemporaryChatId } from '$lib/utils/chatId';
+	import { createBilingual, type BilingualCopy } from '$lib/utils/bilingual';
 	import ChatParticipants from '$lib/components/common/ChatParticipants.svelte';
 
 	const i18n: any = getContext('i18n');
+	let copy: BilingualCopy = createBilingual($i18n?.language);
+	$: copy = createBilingual($i18n?.language);
 
 	export let initNewChat: Function;
 	export let onTemporaryChange: ((value: boolean) => void) | null = null;
@@ -117,7 +120,7 @@
 />
 
 <nav
-	class="sticky top-0 z-30 w-full {$mobile ? 'pt-1.5' : ''} {tabbed
+	class="qy-chat-topbar sticky top-0 z-30 w-full {$mobile ? 'pt-1.5' : ''} {tabbed
 		? 'pb-0.5'
 		: $selectedFolder && !history.currentId
 			? 'shrink-0 pb-1'
@@ -162,11 +165,14 @@
 							{#if tabTitleEditor && !tabbed}
 								{@render tabTitleEditor()}
 							{:else}
-								<h1
-									class="min-w-0 truncate md:py-1 text-left text-[0.9375rem] font-normal text-base-700 dark:text-base-300"
-								>
-									{title || chat?.chat?.title || $i18n.t('New Chat')}
-								</h1>
+								<div class="qy-chat-titlebar">
+									<span class="qy-chat-overline">{copy('栖页 · 问答', 'Qiyue · Q&A')}</span>
+									<h1
+										class="qy-chat-title min-w-0 truncate md:py-1 text-left text-[0.9375rem] font-normal text-base-700 dark:text-base-300"
+									>
+										{title || chat?.chat?.title || $i18n.t('New Chat')}
+									</h1>
+								</div>
 							{/if}
 
 							{#if !$temporaryChat && ($user?.role === 'admin' || ($user?.permissions?.chat?.delete ?? true))}
@@ -183,13 +189,13 @@
 							{/if}
 						</div>
 					{:else}
-						<h1 class="sr-only">{$i18n.t('New Chat')}</h1>
-						<div class="pointer-events-none invisible flex max-w-full min-w-0 items-center gap-2">
-							<div
-								class="min-w-0 truncate md:py-1 text-left text-[0.9375rem] font-normal text-base-700 dark:text-base-300"
+						<div class="qy-chat-titlebar qy-chat-titlebar--new max-w-full min-w-0">
+							<span class="qy-chat-overline">{copy('栖页', 'Qiyue')}</span>
+							<h1
+								class="qy-chat-title min-w-0 truncate md:py-1 text-left text-[0.9375rem] font-normal text-base-700 dark:text-base-300"
 							>
-								{$i18n.t('New Chat')}
-							</div>
+								{copy('问答工作区', 'Q&A workspace')}
+							</h1>
 						</div>
 					{/if}
 				</div>

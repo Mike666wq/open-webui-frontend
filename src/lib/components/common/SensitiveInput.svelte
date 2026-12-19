@@ -42,6 +42,7 @@
 		<label class="sr-only" for={id}>{placeholder || $i18n.t('Password')}</label>
 	{/if}
 	<input
+		{...$$restProps}
 		{id}
 		class={resolvedInputClass}
 		{placeholder}

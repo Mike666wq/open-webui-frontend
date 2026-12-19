@@ -5,10 +5,20 @@
 	import { goto } from '$app/navigation';
 	import { WEBUI_NAME, config } from '$lib/stores';
 	import { WEBUI_BASE_URL } from '$lib/constants';
+	import { formatQiyueTitle } from '$lib/utils/qiyue-title';
 
 	const i18n = getContext<Readable<I18n>>('i18n');
 
 	let loaded = false;
+
+	$: backendRequiredTitle = $i18n.t('{{webUIName}} Backend Required', { webUIName: $WEBUI_NAME });
+	$: backendRequiredBase = (() => {
+		const rawName = `${$WEBUI_NAME ?? ''}`.trim();
+		const stripped = rawName
+			? backendRequiredTitle.split(rawName).join('').replace(/\s+/g, ' ').trim()
+			: backendRequiredTitle;
+		return stripped;
+	})();
 
 	onMount(async () => {
 		if ($config) return goto('/');
@@ -17,7 +27,10 @@
 </script>
 
 <svelte:head>
-	<title>{$i18n.t('{{webUIName}} Backend Required', { webUIName: $WEBUI_NAME })}</title>
+	<!-- LICENSE covers this Open WebUI browser-title identifier.
+	Do not alter, remove, obscure, or replace it except as LICENSE permits:
+	https://docs.openwebui.com/license. -->
+	<title>{formatQiyueTitle(backendRequiredBase, $WEBUI_NAME, $i18n?.language)}</title>
 </svelte:head>
 
 {#if loaded}

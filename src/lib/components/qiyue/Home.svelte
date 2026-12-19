@@ -3243,90 +3243,7 @@
 		}
 	}
 
-	/*
-	 * 首页限定的折叠侧栏可读性：仅当首页挂载时作用于原版 rail，
-	 * 不改变其他页面的侧栏配色；浅/深主题使用同一组高对比墨色与明确 hover/focus。
-	 */
-	:global(html[data-qy-scene='original']:has(#qy-home) #sidebar.owui-reader-rail),
-	:global(html[data-qy-scene='mist']:has(#qy-home) #sidebar.owui-reader-rail),
-	:global(html[data-qy-scene='dusk']:has(#qy-home) #sidebar.owui-reader-rail),
-	:global(html[data-qy-scene='plain']:has(#qy-home) #sidebar.owui-reader-rail) {
-		--qy-home-rail-ink: #eef4ea;
-		--qy-home-rail-active: #f3d6a7;
-		--qy-home-rail-hover: rgba(240, 247, 236, 0.14);
-		--qy-home-rail-active-bg: rgba(243, 214, 167, 0.14);
-		--qy-home-rail-focus: #f3d6a7;
-		background-color: rgba(7, 38, 39, 0.42) !important;
-		border-inline-end-color: rgba(240, 246, 234, 0.16) !important;
-		color: var(--qy-home-rail-ink) !important;
-		backdrop-filter: blur(12px) saturate(110%);
-		-webkit-backdrop-filter: blur(12px) saturate(110%);
-	}
-
-	:global(html[data-qy-scene='original'].dark:has(#qy-home) #sidebar.owui-reader-rail),
-	:global(html[data-qy-scene='mist'].dark:has(#qy-home) #sidebar.owui-reader-rail),
-	:global(html[data-qy-scene='dusk'].dark:has(#qy-home) #sidebar.owui-reader-rail),
-	:global(html[data-qy-scene='plain'].dark:has(#qy-home) #sidebar.owui-reader-rail) {
-		--qy-home-rail-ink: #f0ebe0;
-		--qy-home-rail-active: #f3d6a7;
-		--qy-home-rail-hover: rgba(143, 182, 204, 0.18);
-		--qy-home-rail-active-bg: rgba(143, 182, 204, 0.18);
-		--qy-home-rail-focus: #8fb6cc;
-		background-color: rgba(5, 14, 22, 0.58) !important;
-		border-inline-end-color: rgba(220, 228, 234, 0.16) !important;
-	}
-
-	:global(html[data-qy-scene='original']:has(#qy-home) #sidebar.owui-reader-rail :where(a, button, svg)),
-	:global(html[data-qy-scene='mist']:has(#qy-home) #sidebar.owui-reader-rail :where(a, button, svg)),
-	:global(html[data-qy-scene='dusk']:has(#qy-home) #sidebar.owui-reader-rail :where(a, button, svg)),
-	:global(html[data-qy-scene='plain']:has(#qy-home) #sidebar.owui-reader-rail :where(a, button, svg)) {
-		color: var(--qy-home-rail-ink) !important;
-	}
-
-	:global(html[data-qy-scene='original']:has(#qy-home) #sidebar.owui-reader-rail a[aria-current='page']),
-	:global(html[data-qy-scene='mist']:has(#qy-home) #sidebar.owui-reader-rail a[aria-current='page']),
-	:global(html[data-qy-scene='dusk']:has(#qy-home) #sidebar.owui-reader-rail a[aria-current='page']),
-	:global(html[data-qy-scene='plain']:has(#qy-home) #sidebar.owui-reader-rail a[aria-current='page']) {
-		color: var(--qy-home-rail-active) !important;
-	}
-
-	:global(html[data-qy-scene='original']:has(#qy-home) #sidebar.owui-reader-rail :where(a, button):hover),
-	:global(html[data-qy-scene='mist']:has(#qy-home) #sidebar.owui-reader-rail :where(a, button):hover),
-	:global(html[data-qy-scene='dusk']:has(#qy-home) #sidebar.owui-reader-rail :where(a, button):hover),
-	:global(html[data-qy-scene='plain']:has(#qy-home) #sidebar.owui-reader-rail :where(a, button):hover),
-	:global(html[data-qy-scene='original']:has(#qy-home) #sidebar.owui-reader-rail :where(a, button):focus-visible),
-	:global(html[data-qy-scene='mist']:has(#qy-home) #sidebar.owui-reader-rail :where(a, button):focus-visible),
-	:global(html[data-qy-scene='dusk']:has(#qy-home) #sidebar.owui-reader-rail :where(a, button):focus-visible),
-	:global(html[data-qy-scene='plain']:has(#qy-home) #sidebar.owui-reader-rail :where(a, button):focus-visible) {
-		background-color: var(--qy-home-rail-hover) !important;
-	}
-
-	:global(html[data-qy-scene='original']:has(#qy-home) #sidebar.owui-reader-rail :where(a, button):hover > div),
-	:global(html[data-qy-scene='mist']:has(#qy-home) #sidebar.owui-reader-rail :where(a, button):hover > div),
-	:global(html[data-qy-scene='dusk']:has(#qy-home) #sidebar.owui-reader-rail :where(a, button):hover > div),
-	:global(html[data-qy-scene='plain']:has(#qy-home) #sidebar.owui-reader-rail :where(a, button):hover > div),
-	:global(html[data-qy-scene='original']:has(#qy-home) #sidebar.owui-reader-rail :where(a, button):focus-visible > div),
-	:global(html[data-qy-scene='mist']:has(#qy-home) #sidebar.owui-reader-rail :where(a, button):focus-visible > div),
-	:global(html[data-qy-scene='dusk']:has(#qy-home) #sidebar.owui-reader-rail :where(a, button):focus-visible > div),
-	:global(html[data-qy-scene='plain']:has(#qy-home) #sidebar.owui-reader-rail :where(a, button):focus-visible > div) {
-		background-color: var(--qy-home-rail-hover) !important;
-	}
-
-	:global(html[data-qy-scene='original']:has(#qy-home) #sidebar.owui-reader-rail a[aria-current='page'] > div),
-	:global(html[data-qy-scene='mist']:has(#qy-home) #sidebar.owui-reader-rail a[aria-current='page'] > div),
-	:global(html[data-qy-scene='dusk']:has(#qy-home) #sidebar.owui-reader-rail a[aria-current='page'] > div),
-	:global(html[data-qy-scene='plain']:has(#qy-home) #sidebar.owui-reader-rail a[aria-current='page'] > div) {
-		background-color: var(--qy-home-rail-active-bg) !important;
-	}
-
-	:global(html[data-qy-scene='original']:has(#qy-home) #sidebar.owui-reader-rail :where(a, button):focus-visible),
-	:global(html[data-qy-scene='mist']:has(#qy-home) #sidebar.owui-reader-rail :where(a, button):focus-visible),
-	:global(html[data-qy-scene='dusk']:has(#qy-home) #sidebar.owui-reader-rail :where(a, button):focus-visible),
-	:global(html[data-qy-scene='plain']:has(#qy-home) #sidebar.owui-reader-rail :where(a, button):focus-visible) {
-		outline: 2px solid var(--qy-home-rail-focus) !important;
-		outline-offset: 2px !important;
-		border-radius: 10px;
-	}
+	/* 折叠侧栏配色已统一交由全局外壳 qiyue-shell.css（data-qy-shell）处理。 */
 
 	#qy-home .qy-stage a:focus-visible {
 		outline-color: #f3d6a7;
@@ -3703,6 +3620,13 @@
 			-webkit-backdrop-filter: blur(18px) saturate(1.12);
 			border-top: 1px solid rgba(235, 244, 231, 0.16);
 			box-shadow: 0 -12px 30px -24px rgba(0, 8, 10, 0.55);
+		}
+	}
+
+	/* 桌面与平板已有侧栏导航，不再重复底部导航；手机端保留单手可达底栏。 */
+	@media (min-width: 768px) {
+		#qy-home .qy-mobile-nav {
+			display: none;
 		}
 	}
 

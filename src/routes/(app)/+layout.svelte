@@ -6,6 +6,7 @@
 	import '$lib/styles/mist-messages.css';
 	import '$lib/styles/mist-messages-panel.css';
 	import '$lib/styles/qiyue-scene.css';
+	import '$lib/styles/qiyue-shell.css';
 
 	import { toast } from 'svelte-sonner';
 	import { onMount, tick, getContext, setContext } from 'svelte';
@@ -15,9 +16,13 @@
 	import { AppearanceProvider, appearanceSettings, wallpaperVariant } from '$lib/appearance';
 	import { navigatorOpen } from '$lib/stores/navigator';
 	import PageChromeControls from '$lib/components/layout/PageChromeControls.svelte';
+	import QiyueBrandMark from '$lib/components/layout/QiyueBrandMark.svelte';
+	import Appearance from '$lib/components/qiyue/Appearance.svelte';
 
-	import { goto } from '$app/navigation';
+	import { goto, afterNavigate } from '$app/navigation';
 	import { page } from '$app/stores';
+	import { subscribeShellHistory } from '$lib/utils/qiyue-shell-history';
+	import { pageChromeState, restorePageChrome } from '$lib/utils/page-chrome';
 	import { fade } from 'svelte/transition';
 
 	import { getBackendConfig, getModels, getVersionUpdates } from '$lib/apis';
@@ -77,7 +82,7 @@
 		updateTemporaryChatSearch
 	} from '$lib/utils/workspace-home';
 
-	const i18n = getContext('i18n');
+	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 	const getUserSettings = getContext<(token: string) => Promise<any>>('getUserSettings');
 	const appLayout = setContext<AppLayoutContext>('appLayout', {});
 
@@ -91,6 +96,71 @@
 	$: usePageTabs = !routeHasTabs && !!pageTabKey($page.url);
 	$: mountChat = (routeHasTabs && !showWorkspaceHome) || usePageTabs;
 	$: showSlot = showWorkspaceHome || (!routeHasTabs && !usePageTabs);
+
+	// 栖页外壳：按路由选择当前页面的纸张（资料纸/笔记纸），并写入根节点共享变量选择器。
+	const shellSurfaceForUrl = (url: URL) => {
+		const path = url.pathname;
+		if (path === '/notes/recordings' || path.startsWith('/notes/recordings/')) return 'material';
+		if (path === '/notes' || path.startsWith('/notes/')) return 'note';
+		if (isChatRootUrl(url) || path === '/c' || path.startsWith('/c/')) return 'note';
+		return 'material';
+	};
+
+	const syncShellAttributes = (url: URL) => {
+		if (typeof document === 'undefined') return;
+		const root = document.documentElement;
+		root.setAttribute('data-qy-shell', '');
+		root.setAttribute('data-qy-shell-surface', shellSurfaceForUrl(url));
+	};
+
+	// 标签页与对话会用 history.replaceState 更新地址栏而不触发 $page 变化；
+	// shellUrl 同时跟随 SvelteKit 路由与地址栏，切页签/新对话时外壳纸张与分区标题立即同步。
+	let shellUrl: URL = $page.url;
+	$: shellUrl = $page.url;
+	$: syncShellAttributes(shellUrl);
+
+	const syncShellFromLocation = () => {
+		if (typeof window === 'undefined') return;
+		const href = window.location.href;
+		if (shellUrl.href === href) return;
+		shellUrl = new URL(href);
+	};
+
+	// 框架导航（含前进/后退）由 SvelteKit 事件驱动外壳同步。
+	afterNavigate(() => {
+		syncShellFromLocation();
+	});
+
+	let shellSection = '';
+	$: shellSection = (() => {
+		const url = shellUrl;
+		const path = url.pathname;
+		const zh = ($i18n.language ?? '').startsWith('zh');
+		if (path === '/' && !isChatRootUrl(url)) return zh ? '工作台' : 'Workspace';
+		if (path.startsWith('/workspace')) return $i18n.t('Knowledge');
+		if (path.startsWith('/notes/recordings')) return $i18n.t('Recording to document');
+		if (path.startsWith('/notes')) return $i18n.t('Notes');
+		if (isChatRootUrl(url) || path.startsWith('/c/')) return $i18n.t('Chat');
+		return zh ? '工作台' : 'Workspace';
+	})();
+
+	// 只有直接调用 history.pushState/replaceState 的页签/对话需要桥接；
+	// 共享单例监听避免重复包装，卸载时注销监听并恢复原方法。
+	onMount(() => {
+		let disposed = false;
+		const stopHistory = subscribeShellHistory(() => {
+			if (!disposed) syncShellFromLocation();
+		});
+		syncShellFromLocation();
+
+		return () => {
+			disposed = true;
+			stopHistory();
+			if (typeof document === 'undefined') return;
+			document.documentElement.removeAttribute('data-qy-shell');
+			document.documentElement.removeAttribute('data-qy-shell-surface');
+		};
+	});
 
 	let version;
 	let handledSettingsUrl = '';
@@ -545,6 +615,8 @@
 	<AppearanceProvider />
 	<div
 		class="app owui-mist-app relative"
+		data-qy-shell
+		data-qy-shell-surface={shellSurfaceForUrl(shellUrl)}
 		data-appearance={$appearanceSettings.enabled ? 'on' : 'off'}
 		data-navigator-open={$navigatorOpen ? 'true' : 'false'}
 	>
@@ -559,6 +631,36 @@
 			{:else}
 				<Sidebar />
 				<PageChromeControls />
+
+				<!-- 栖页移动外壳顶栏：抽屉入口、当前分区与唯一全局外观入口。 -->
+				<div class="qy-shell-mobile-bar" data-qy-shell-mobile-bar>
+					<button
+						type="button"
+						class="qy-shell-mobile-menu"
+						aria-label={$i18n.t($showSidebar ? 'Close Sidebar' : 'Open Sidebar')}
+						on:click={() => showSidebar.set(true)}
+					>
+						<span class="qy-shell-brand-mark">
+							<QiyueBrandMark className="size-4" />
+						</span>
+						<span>{($i18n.language ?? '').startsWith('zh') ? '栖页' : 'Qiyue'}</span>
+					</button>
+					<span class="qy-shell-mobile-title">{shellSection}</span>
+					<div class="qy-shell-mobile-appearance" data-qy-shell-appearance>
+						<Appearance />
+					</div>
+				</div>
+
+				{#if $pageChromeState.sideHidden || $pageChromeState.topHidden}
+					<button
+						type="button"
+						class="qy-shell-chrome-restore"
+						on:click={() => restorePageChrome()}
+						aria-label={$i18n.t('Restore page layout')}
+					>
+						{$i18n.t('Restore page layout')}
+					</button>
+				{/if}
 
 				{#if loaded}
 					<main id="main-content" tabindex="-1" class="contents" data-workspace-route={showWorkspaceHome
@@ -628,5 +730,33 @@
 	pre[class*='language-'] button:hover {
 		cursor: pointer;
 		background-color: #bcbabb;
+	}
+
+	.qy-shell-chrome-restore {
+		position: fixed;
+		right: 0.75rem;
+		bottom: calc(0.75rem + env(safe-area-inset-bottom));
+		z-index: 1100;
+		min-height: 36px;
+		padding: 0.45rem 0.75rem;
+		border: 1px solid var(--qy-shell-line, rgba(31, 49, 66, 0.16));
+		border-radius: 0.625rem;
+		background: var(--qy-shell-bg, #f7f1e6);
+		color: var(--qy-shell-ink, #1c2a35);
+		box-shadow: 0 8px 22px -12px color-mix(in srgb, var(--qy-shell-ink, #1c2a35) 55%, transparent);
+		font-size: 0.8125rem;
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	.qy-shell-chrome-restore:hover,
+	.qy-shell-chrome-restore:focus-visible {
+		border-color: var(--qy-shell-accent, #24465e);
+		outline: 2px solid var(--qy-shell-accent, #24465e);
+		outline-offset: 2px;
+	}
+
+	:global(html[data-qy-shell]:has(.note-expanded, .reader-expanded)) .qy-shell-chrome-restore {
+		display: none;
 	}
 </style>

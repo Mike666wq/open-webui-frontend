@@ -21,10 +21,13 @@
 	import EyeSlash from '$lib/components/icons/EyeSlash.svelte';
 	import { getChatContext } from '$lib/components/chat/context';
 	import { firstNameOf, getGreeting } from '$lib/utils/greeting';
+	import { createBilingual, type BilingualCopy } from '$lib/utils/bilingual';
 
 	const { models: _models, temporary } = getChatContext();
 
 	const i18n: any = getContext('i18n');
+	let copy: BilingualCopy = createBilingual($i18n?.language);
+	$: copy = createBilingual($i18n?.language);
 
 	export let modelIds = [];
 	export let models = [];
@@ -75,8 +78,12 @@
 </script>
 
 {#key mounted}
-	<div class="m-auto w-full max-w-[58rem] px-8 lg:px-20">
-		<div class="flex justify-start" class:hidden={showGreeting}>
+	<div class="qy-chat-placeholder m-auto w-full max-w-[58rem] px-8 lg:px-20">
+		<div class="qy-chat-empty__intro">
+			<p class="qy-chat-kicker">{copy('栖页 · 问答工作区', 'Qiyue · Q&A workspace')}</p>
+		</div>
+
+		<div class="qy-chat-placeholder__models flex justify-start" class:hidden={showGreeting}>
 			<div class="flex -space-x-4 mb-0.5" in:fade={{ duration: 200 }}>
 				{#each models as model, modelIdx}
 					<button
@@ -129,7 +136,7 @@
 		{/if}
 
 		<div
-			class="owui-home-hero mt-2 mb-4 text-3xl text-base-800 dark:text-base-100 text-left flex items-center gap-4"
+			class="qy-chat-placeholder__hero owui-home-hero mt-2 mb-4 text-3xl text-base-800 dark:text-base-100 text-left flex items-center gap-4"
 		>
 			<div>
 				<h2 class="line-clamp-1" class:capitalize={!showGreeting} in:fade={{ duration: 200 }}>
@@ -178,9 +185,16 @@
 			</div>
 		</div>
 
+		<p class="qy-chat-placeholder__hint">
+			{copy(
+				'先选知识库、上传资料或引用笔记，再开始提问；选中的内容会留在输入框，只有提交时才会随提问发送。',
+				'Pick a knowledge base, upload a material or cite a note before asking. Selected context stays in the composer until you submit.'
+			)}
+		</p>
+
 		<!-- Held at the height of either list, so the centred block doesn't jump when it arrives. -->
 		<div
-			class="owui-home-suggestions w-full min-h-[10.5rem]"
+			class="qy-chat-placeholder__suggestions owui-home-suggestions w-full min-h-[10.5rem]"
 			in:fade={{ duration: 200, delay: 300 }}
 		>
 			{#if showRecentChats}

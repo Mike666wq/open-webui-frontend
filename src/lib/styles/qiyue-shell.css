@@ -1,0 +1,1447 @@
+/*
+ * 栖页全局外壳（feat/qiyue-shell）
+ *
+ * 根节点 html[data-qy-shell] 暴露统一外壳变量：
+ *   --qy-shell-bg / --qy-shell-ink / --qy-shell-muted / --qy-shell-line / --qy-shell-accent
+ * 颜色跟随根节点 data-qy-material / data-qy-note（由 data-qy-shell-surface 选择当前页面的纸张），
+ * 并读取 --qy-scene-bg 生成轻微的场景色过渡，确保切纸、切场景、切路由时侧栏、标签栏与页面同步。
+ *
+ * 本文件只作用于 [data-qy-shell] 外壳层，不修改页面正文、外观弹层与 --qy-paper-* 核心令牌。
+ */
+
+/* -------------------------------------------------------------------------- */
+/* 1. 外壳令牌：与 qiyue/appearance.css 的纸张色板一一对应                    */
+/* -------------------------------------------------------------------------- */
+
+:root[data-qy-shell] {
+	--qy-shell-bg: #f7f1e6;
+	--qy-shell-ink: #1c2a35;
+	--qy-shell-muted: #5c5a53;
+	--qy-shell-line: rgba(31, 49, 66, 0.16);
+	--qy-shell-accent: #24465e;
+	--qy-shell-panel: #efe7d9;
+	--qy-shell-on-accent: #fbf7ef;
+
+	--qy-shell-scene: var(--qy-scene-bg, #062a2c);
+	--qy-shell-tint: color-mix(in srgb, var(--qy-shell-scene) 7%, var(--qy-shell-bg));
+	--qy-shell-hover: color-mix(in srgb, var(--qy-shell-ink) 6%, transparent);
+	--qy-shell-active: color-mix(in srgb, var(--qy-shell-accent) 13%, transparent);
+	--qy-shell-accent-soft: color-mix(in srgb, var(--qy-shell-accent) 11%, var(--qy-shell-bg));
+	--qy-shell-line-strong: color-mix(in srgb, var(--qy-shell-ink) 26%, transparent);
+	--qy-shell-shadow: 0 18px 42px -28px color-mix(in srgb, var(--qy-shell-ink) 60%, transparent);
+
+	--qy-shell-rail-width: calc(54px * var(--app-text-scale, 1));
+	--qy-shell-tabbar-height: 34px;
+	--qy-shell-mobile-bar-height: 46px;
+}
+
+:root[data-qy-shell][data-qy-scene='original'] {
+	--qy-shell-scene: #062a2c;
+}
+:root[data-qy-shell][data-qy-scene='mist'] {
+	--qy-shell-scene: #bcd7d0;
+}
+:root[data-qy-shell][data-qy-scene='dusk'] {
+	--qy-shell-scene: #071126;
+}
+:root[data-qy-shell][data-qy-scene='plain'] {
+	--qy-shell-scene: #0e3f3d;
+}
+
+/* 深色系统 + 默认/原版纸张 → 深夜纸张；素白/豆绿纸张保持浅纸。 */
+:root.dark[data-qy-shell] {
+	--qy-shell-bg: #17232d;
+	--qy-shell-ink: #f0ebe0;
+	--qy-shell-muted: #b8b3a8;
+	--qy-shell-line: rgba(220, 228, 234, 0.18);
+	--qy-shell-accent: #8fb6cc;
+	--qy-shell-panel: #111b24;
+	--qy-shell-on-accent: #111b24;
+}
+
+:root[data-qy-shell][data-qy-material='original'] {
+	--qy-shell-bg: #f7f1e6;
+	--qy-shell-ink: #1c2a35;
+	--qy-shell-muted: #5c5a53;
+	--qy-shell-line: rgba(31, 49, 66, 0.16);
+	--qy-shell-accent: #24465e;
+	--qy-shell-panel: #efe7d9;
+	--qy-shell-on-accent: #fbf7ef;
+}
+
+:root.dark[data-qy-shell][data-qy-material='original'] {
+	--qy-shell-bg: #17232d;
+	--qy-shell-ink: #f0ebe0;
+	--qy-shell-muted: #b8b3a8;
+	--qy-shell-line: rgba(220, 228, 234, 0.18);
+	--qy-shell-accent: #8fb6cc;
+	--qy-shell-panel: #111b24;
+	--qy-shell-on-accent: #111b24;
+}
+
+:root[data-qy-shell][data-qy-material='white'] {
+	--qy-shell-bg: #fbfbf9;
+	--qy-shell-ink: #17222b;
+	--qy-shell-muted: #5e635f;
+	--qy-shell-line: rgba(25, 40, 52, 0.14);
+	--qy-shell-accent: #1f4660;
+	--qy-shell-panel: #f1f1ec;
+	--qy-shell-on-accent: #fbfbf9;
+}
+
+:root[data-qy-shell][data-qy-material='green'] {
+	--qy-shell-bg: #e9f0e1;
+	--qy-shell-ink: #1f3127;
+	--qy-shell-muted: #506456;
+	--qy-shell-line: rgba(38, 72, 52, 0.18);
+	--qy-shell-accent: #2a5563;
+	--qy-shell-panel: #dfe8d6;
+	--qy-shell-on-accent: #f4f8ee;
+}
+
+:root[data-qy-shell][data-qy-material='night'] {
+	--qy-shell-bg: #17232d;
+	--qy-shell-ink: #f0ebe0;
+	--qy-shell-muted: #b8b3a8;
+	--qy-shell-line: rgba(220, 228, 234, 0.18);
+	--qy-shell-accent: #8fb6cc;
+	--qy-shell-panel: #111b24;
+	--qy-shell-on-accent: #111b24;
+}
+
+/* 深色系统下的浅色纸张显式保持纸张色。 */
+:root.dark[data-qy-shell][data-qy-material='white'] {
+	--qy-shell-bg: #fbfbf9;
+	--qy-shell-ink: #17222b;
+	--qy-shell-muted: #5e635f;
+	--qy-shell-line: rgba(25, 40, 52, 0.14);
+	--qy-shell-accent: #1f4660;
+	--qy-shell-panel: #f1f1ec;
+	--qy-shell-on-accent: #fbfbf9;
+}
+:root.dark[data-qy-shell][data-qy-material='green'] {
+	--qy-shell-bg: #e9f0e1;
+	--qy-shell-ink: #1f3127;
+	--qy-shell-muted: #506456;
+	--qy-shell-line: rgba(38, 72, 52, 0.18);
+	--qy-shell-accent: #2a5563;
+	--qy-shell-panel: #dfe8d6;
+	--qy-shell-on-accent: #f4f8ee;
+}
+
+/* 笔记 / 对话页使用笔记纸张（data-qy-note），外壳随路由同步取色。 */
+:root[data-qy-shell][data-qy-shell-surface='note'] {
+	--qy-shell-bg: #f7f1e6;
+	--qy-shell-ink: #1c2a35;
+	--qy-shell-muted: #5c5a53;
+	--qy-shell-line: rgba(31, 49, 66, 0.16);
+	--qy-shell-accent: #24465e;
+	--qy-shell-panel: #efe7d9;
+	--qy-shell-on-accent: #fbf7ef;
+}
+:root.dark[data-qy-shell][data-qy-shell-surface='note'] {
+	--qy-shell-bg: #17232d;
+	--qy-shell-ink: #f0ebe0;
+	--qy-shell-muted: #b8b3a8;
+	--qy-shell-line: rgba(220, 228, 234, 0.18);
+	--qy-shell-accent: #8fb6cc;
+	--qy-shell-panel: #111b24;
+	--qy-shell-on-accent: #111b24;
+}
+:root[data-qy-shell][data-qy-shell-surface='note'][data-qy-note='original'] {
+	--qy-shell-bg: #f7f1e6;
+	--qy-shell-ink: #1c2a35;
+	--qy-shell-muted: #5c5a53;
+	--qy-shell-line: rgba(31, 49, 66, 0.16);
+	--qy-shell-accent: #24465e;
+	--qy-shell-panel: #efe7d9;
+	--qy-shell-on-accent: #fbf7ef;
+}
+:root.dark[data-qy-shell][data-qy-shell-surface='note'][data-qy-note='original'] {
+	--qy-shell-bg: #17232d;
+	--qy-shell-ink: #f0ebe0;
+	--qy-shell-muted: #b8b3a8;
+	--qy-shell-line: rgba(220, 228, 234, 0.18);
+	--qy-shell-accent: #8fb6cc;
+	--qy-shell-panel: #111b24;
+	--qy-shell-on-accent: #111b24;
+}
+:root[data-qy-shell][data-qy-shell-surface='note'][data-qy-note='white'] {
+	--qy-shell-bg: #fbfbf9;
+	--qy-shell-ink: #17222b;
+	--qy-shell-muted: #5e635f;
+	--qy-shell-line: rgba(25, 40, 52, 0.14);
+	--qy-shell-accent: #1f4660;
+	--qy-shell-panel: #f1f1ec;
+	--qy-shell-on-accent: #fbfbf9;
+}
+:root[data-qy-shell][data-qy-shell-surface='note'][data-qy-note='green'] {
+	--qy-shell-bg: #e9f0e1;
+	--qy-shell-ink: #1f3127;
+	--qy-shell-muted: #506456;
+	--qy-shell-line: rgba(38, 72, 52, 0.18);
+	--qy-shell-accent: #2a5563;
+	--qy-shell-panel: #dfe8d6;
+	--qy-shell-on-accent: #f4f8ee;
+}
+:root[data-qy-shell][data-qy-shell-surface='note'][data-qy-note='night'] {
+	--qy-shell-bg: #17232d;
+	--qy-shell-ink: #f0ebe0;
+	--qy-shell-muted: #b8b3a8;
+	--qy-shell-line: rgba(220, 228, 234, 0.18);
+	--qy-shell-accent: #8fb6cc;
+	--qy-shell-panel: #111b24;
+	--qy-shell-on-accent: #111b24;
+}
+:root.dark[data-qy-shell][data-qy-shell-surface='note'][data-qy-note='white'] {
+	--qy-shell-bg: #fbfbf9;
+	--qy-shell-ink: #17222b;
+	--qy-shell-muted: #5e635f;
+	--qy-shell-line: rgba(25, 40, 52, 0.14);
+	--qy-shell-accent: #1f4660;
+	--qy-shell-panel: #f1f1ec;
+	--qy-shell-on-accent: #fbfbf9;
+}
+:root.dark[data-qy-shell][data-qy-shell-surface='note'][data-qy-note='green'] {
+	--qy-shell-bg: #e9f0e1;
+	--qy-shell-ink: #1f3127;
+	--qy-shell-muted: #506456;
+	--qy-shell-line: rgba(38, 72, 52, 0.18);
+	--qy-shell-accent: #2a5563;
+	--qy-shell-panel: #dfe8d6;
+	--qy-shell-on-accent: #f4f8ee;
+}
+
+/* -------------------------------------------------------------------------- */
+/* 2. 外壳根节点与移动顶栏                                                    */
+/* -------------------------------------------------------------------------- */
+
+html[data-qy-shell] body {
+	color: var(--qy-shell-ink);
+}
+
+html[data-qy-shell] .owui-mist-app {
+	color: var(--qy-shell-ink);
+}
+
+/* 移动端统一顶栏：品牌/抽屉入口 + 当前分区 + 唯一外观入口。 */
+.qy-shell-mobile-bar {
+	display: none;
+}
+
+@media (max-width: 767px) {
+	html[data-qy-shell]:not(:has(#qy-home)) .qy-shell-mobile-bar {
+		display: flex;
+		position: fixed;
+		top: 0;
+		left: 0;
+		right: 0;
+		height: var(--qy-shell-mobile-bar-height);
+		z-index: 35;
+		align-items: center;
+		gap: 8px;
+		padding: 0 8px 0 6px;
+		background: var(--qy-shell-bg);
+		background-image: linear-gradient(180deg, var(--qy-shell-tint), transparent);
+		border-bottom: 1px solid var(--qy-shell-line);
+		color: var(--qy-shell-ink);
+		box-sizing: border-box;
+	}
+
+	html[data-qy-shell]:not(:has(#qy-home)) .owui-app-shell {
+		padding-top: var(--qy-shell-mobile-bar-height);
+		box-sizing: border-box;
+	}
+
+	html[data-qy-shell]:not(:has(#qy-home)) #main-content > * {
+		height: calc(100dvh - var(--qy-shell-mobile-bar-height)) !important;
+		max-height: calc(100dvh - var(--qy-shell-mobile-bar-height)) !important;
+	}
+
+	html[data-qy-shell]:has(.note-expanded, .reader-expanded) .qy-shell-mobile-bar {
+		display: none !important;
+	}
+
+	html[data-qy-shell]:has(.note-expanded, .reader-expanded) .owui-app-shell {
+		padding-top: 0 !important;
+	}
+
+	html[data-qy-shell]:has(.note-expanded, .reader-expanded) #main-content > * {
+		height: 100dvh !important;
+		max-height: 100dvh !important;
+	}
+
+	/* 页面自带的侧栏按钮由外壳统一入口替代，避免手机端出现重复菜单。 */
+	html[data-qy-shell] #main-content #sidebar-toggle-button {
+		display: none !important;
+	}
+
+	/* 抽屉展开时隐藏顶栏外观按钮，保证同屏只有一个外观入口。 */
+	html[data-qy-shell]:has(#sidebar[data-state='true']) .qy-shell-mobile-appearance {
+		display: none !important;
+	}
+
+	/* 手机端文档页渲染在全屏标签抽屉（z-999）内：把抽屉下移到统一顶栏之下，
+	   顶栏保持可见与可点；全屏阅读时抽屉回到整屏并隐藏顶栏。 */
+	html[data-qy-shell]:not(:has(#qy-home)) .modal[data-swipe-panel='right'] {
+		top: var(--qy-shell-mobile-bar-height) !important;
+		height: calc(100dvh - var(--qy-shell-mobile-bar-height)) !important;
+		max-height: calc(100dvh - var(--qy-shell-mobile-bar-height)) !important;
+	}
+
+	html[data-qy-shell]:not(:has(#qy-home)) .modal[data-swipe-panel='right'] .qy-shell-drawer {
+		height: calc(100dvh - var(--qy-shell-mobile-bar-height));
+		min-height: 0 !important;
+		max-height: calc(100dvh - var(--qy-shell-mobile-bar-height));
+		box-sizing: border-box;
+	}
+
+	html[data-qy-shell]:not(:has(#qy-home))
+		.modal[data-swipe-panel='right']
+		.qy-shell-drawer
+		> div {
+		height: calc(100dvh - var(--qy-shell-mobile-bar-height)) !important;
+	}
+
+	/* 全屏阅读时抽屉回到整屏。选择器必须带上与基础规则相同的 :not(:has(#qy-home))
+	   权重，否则会被上面的 46px 顶栏偏移规则压回去。 */
+	html[data-qy-shell]:not(:has(#qy-home)):has(.note-expanded, .reader-expanded)
+		.modal[data-swipe-panel='right'] {
+		top: 0 !important;
+		height: 100dvh !important;
+		max-height: 100dvh !important;
+	}
+
+	html[data-qy-shell]:not(:has(#qy-home)):has(.note-expanded, .reader-expanded)
+		.modal[data-swipe-panel='right']
+		.qy-shell-drawer,
+	html[data-qy-shell]:not(:has(#qy-home)):has(.note-expanded, .reader-expanded)
+		.modal[data-swipe-panel='right']
+		.qy-shell-drawer
+		> div {
+		height: 100dvh !important;
+		min-height: 0 !important;
+		max-height: 100dvh !important;
+	}
+
+	/* 手机导航抽屉必须盖在页面标签抽屉（z-999）之上，点顶栏菜单才能展开。
+	   展开侧栏位于 .app（isolation: isolate）与 .owui-app-shell（z-index: 10）
+	   形成的层叠上下文内，因此抽屉打开时按既有 navigator 模式解除隔离。 */
+	html[data-qy-shell]:has(#sidebar.qy-shell-sidebar[data-state='true']) .app.owui-mist-app {
+		isolation: auto !important;
+	}
+
+	html[data-qy-shell]:has(#sidebar.qy-shell-sidebar[data-state='true']) .owui-app-shell {
+		z-index: auto !important;
+	}
+
+	html[data-qy-shell] #sidebar.qy-shell-sidebar[data-state='true'] {
+		z-index: 1002 !important;
+	}
+
+	html[data-qy-shell] .qy-shell-scrim {
+		z-index: 1001 !important;
+	}
+}
+
+.qy-shell-mobile-menu {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	min-height: 36px;
+	padding: 0 10px 0 6px;
+	border: 1px solid var(--qy-shell-line);
+	border-radius: 11px;
+	background: color-mix(in srgb, var(--qy-shell-ink) 4%, transparent);
+	color: var(--qy-shell-ink);
+	font-family: inherit;
+	font-size: 13px;
+	font-weight: 600;
+	letter-spacing: 0.12em;
+	cursor: pointer;
+}
+
+.qy-shell-mobile-menu:hover {
+	background: var(--qy-shell-hover);
+}
+
+.qy-shell-mobile-menu .qy-shell-brand-mark {
+	width: 26px;
+	height: 26px;
+	border-radius: 8px 8px 8px 3px;
+}
+
+.qy-shell-mobile-menu .qy-shell-brand-mark svg {
+	width: 17px;
+	height: 17px;
+}
+
+.qy-shell-mobile-title {
+	min-width: 0;
+	flex: 1;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 12.5px;
+	font-weight: 500;
+	letter-spacing: 0.06em;
+	color: var(--qy-shell-muted);
+}
+
+.qy-shell-mobile-appearance {
+	display: inline-flex;
+	align-items: center;
+	flex: none;
+}
+
+html[data-qy-shell] .qy-shell-mobile-appearance .qy-ap-trigger {
+	min-height: 34px;
+	height: 34px;
+	padding: 0 10px 0 9px;
+	border-radius: 11px;
+	border-color: var(--qy-shell-line) !important;
+	background: color-mix(in srgb, var(--qy-shell-ink) 5%, transparent) !important;
+	color: var(--qy-shell-ink) !important;
+	font-size: 12px;
+}
+
+/* -------------------------------------------------------------------------- */
+/* 3. 折叠侧栏（rail）                                                        */
+/* -------------------------------------------------------------------------- */
+
+html[data-qy-shell] #sidebar.owui-reader-rail {
+	width: var(--qy-shell-rail-width) !important;
+	min-width: var(--qy-shell-rail-width) !important;
+	padding: 10px 7px 8px !important;
+	background: var(--qy-shell-bg) !important;
+	background-image: linear-gradient(180deg, var(--qy-shell-tint), transparent 180px) !important;
+	border-inline-end: 1px solid var(--qy-shell-line) !important;
+	color: var(--qy-shell-muted) !important;
+	box-shadow: none !important;
+	backdrop-filter: none !important;
+	-webkit-backdrop-filter: none !important;
+	box-sizing: border-box;
+}
+
+html[data-qy-shell] #sidebar.owui-reader-rail > div:first-child {
+	gap: 4px;
+}
+
+html[data-qy-shell] #sidebar.owui-reader-rail .qy-shell-rail-group {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 4px;
+}
+
+html[data-qy-shell] #sidebar.owui-reader-rail .qy-shell-rail-btn {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 40px !important;
+	height: 40px !important;
+	min-height: 40px;
+	margin: 0 auto;
+	border-radius: 12px;
+	color: var(--qy-shell-muted) !important;
+	background: transparent !important;
+	text-decoration: none;
+	transition:
+		background-color 0.16s ease,
+		color 0.16s ease;
+}
+
+html[data-qy-shell] #sidebar.owui-reader-rail .qy-shell-rail-btn > div {
+	width: 40px !important;
+	height: 40px !important;
+	border-radius: 12px !important;
+	background: transparent !important;
+	color: inherit !important;
+}
+
+html[data-qy-shell] #sidebar.owui-reader-rail .qy-shell-rail-btn:hover,
+html[data-qy-shell] #sidebar.owui-reader-rail .qy-shell-rail-btn:focus-visible {
+	background: var(--qy-shell-hover) !important;
+	color: var(--qy-shell-ink) !important;
+}
+
+html[data-qy-shell] #sidebar.owui-reader-rail .qy-shell-rail-btn[aria-current='page'] {
+	background: var(--qy-shell-accent-soft) !important;
+	color: var(--qy-shell-accent) !important;
+}
+
+html[data-qy-shell] #sidebar.owui-reader-rail .qy-shell-rail-btn[aria-current='page'] > div {
+	color: var(--qy-shell-accent) !important;
+}
+
+html[data-qy-shell] #sidebar.owui-reader-rail .qy-shell-rail-brand {
+	background: var(--qy-shell-accent-soft) !important;
+	color: var(--qy-shell-accent) !important;
+}
+
+html[data-qy-shell] #sidebar.owui-reader-rail .qy-shell-rail-brand:hover {
+	background: var(--qy-shell-active) !important;
+}
+
+html[data-qy-shell] #sidebar.owui-reader-rail .qy-shell-brand-mark {
+	width: 26px;
+	height: 26px;
+	border-radius: 8px 8px 8px 3px;
+	border: 0;
+	background: transparent;
+	color: inherit;
+}
+
+html[data-qy-shell] #sidebar.owui-reader-rail .qy-shell-brand-mark svg {
+	width: 22px;
+	height: 22px;
+}
+
+html[data-qy-shell] #sidebar.owui-reader-rail .qy-shell-rail-appearance {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	margin: 0 auto;
+}
+
+html[data-qy-shell] #sidebar.owui-reader-rail .qy-shell-rail-appearance .qy-ap-trigger {
+	width: 40px !important;
+	min-width: 40px !important;
+	height: 40px !important;
+	min-height: 40px !important;
+	padding: 0 !important;
+	border-radius: 12px !important;
+	border-color: transparent !important;
+	background: transparent !important;
+	color: var(--qy-shell-muted) !important;
+}
+
+html[data-qy-shell] #sidebar.owui-reader-rail .qy-shell-rail-appearance .qy-ap-trigger:hover {
+	background: var(--qy-shell-hover) !important;
+	color: var(--qy-shell-ink) !important;
+}
+
+html[data-qy-shell] #sidebar.owui-reader-rail .qy-shell-rail-appearance .qy-ap-trigger-icon {
+	width: 18px;
+	height: 18px;
+}
+
+html[data-qy-shell] #sidebar.owui-reader-rail .qy-shell-rail-appearance .qy-ap-trigger-label,
+html[data-qy-shell] #sidebar.owui-reader-rail .qy-shell-rail-appearance .qy-ap-trigger-dots {
+	display: none !important;
+}
+
+html[data-qy-shell] #sidebar.owui-reader-rail .qy-shell-rail-layout {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	margin: 0 auto;
+}
+
+html[data-qy-shell] #sidebar.owui-reader-rail .qy-shell-tool-btn.is-compact {
+	width: 40px !important;
+	height: 40px !important;
+	min-height: 40px !important;
+	padding: 0 !important;
+	border: 0 !important;
+	border-radius: 12px !important;
+	background: transparent !important;
+	color: var(--qy-shell-muted) !important;
+}
+
+html[data-qy-shell] #sidebar.owui-reader-rail .qy-shell-tool-btn.is-compact:hover,
+html[data-qy-shell] #sidebar.owui-reader-rail .qy-shell-tool-btn.is-compact.is-open {
+	background: var(--qy-shell-hover) !important;
+	color: var(--qy-shell-ink) !important;
+}
+
+html[data-qy-shell] #sidebar.owui-reader-rail .qy-shell-tool-btn.is-compact svg {
+	width: 18px;
+	height: 18px;
+}
+
+html[data-qy-shell] #sidebar.owui-reader-rail .qy-shell-rail-user {
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	padding-bottom: 2px;
+}
+
+html[data-qy-shell] #sidebar.owui-reader-rail .qy-shell-rail-user button {
+	width: 40px !important;
+	height: 40px !important;
+	border-radius: 12px !important;
+	color: var(--qy-shell-ink) !important;
+}
+
+html[data-qy-shell] #sidebar.owui-reader-rail .qy-shell-rail-user button:hover {
+	background: var(--qy-shell-hover) !important;
+}
+
+/* -------------------------------------------------------------------------- */
+/* 4. 展开侧栏 / 手机抽屉                                                     */
+/* -------------------------------------------------------------------------- */
+
+html[data-qy-shell] #sidebar.qy-shell-sidebar {
+	background: var(--qy-shell-bg) !important;
+	color: var(--qy-shell-ink) !important;
+	border-inline-end: 1px solid var(--qy-shell-line) !important;
+	box-shadow: var(--qy-shell-shadow);
+}
+
+/* 关闭态的展开侧栏在桌面仍留在 DOM 中（宽度 0、无 id），必须整体不可见，
+   否则页脚外观入口会与折叠侧栏/移动顶栏重复。 */
+html[data-qy-shell] #sidebar.qy-shell-sidebar[data-state='false'],
+html[data-qy-shell] .qy-shell-sidebar[data-state='false'] {
+	visibility: hidden !important;
+	pointer-events: none !important;
+}
+
+html[data-qy-shell] #sidebar.qy-shell-sidebar > div {
+	background: var(--qy-shell-bg) !important;
+	background-image: linear-gradient(180deg, var(--qy-shell-tint), transparent 200px) !important;
+	border-inline-end: 0 !important;
+	color: var(--qy-shell-ink) !important;
+}
+
+html[data-qy-shell] .qy-shell-sidebar .sidebar-bg-gradient-to-b,
+html[data-qy-shell] .qy-shell-sidebar .sidebar-bg-gradient-to-t {
+	display: none !important;
+}
+
+html[data-qy-shell] .qy-shell-sidebar-head {
+	align-items: center;
+	padding: 10px 10px 9px !important;
+	margin-bottom: 2px !important;
+	color: var(--qy-shell-ink) !important;
+	border-bottom: 1px solid var(--qy-shell-line);
+	background: transparent !important;
+}
+
+html[data-qy-shell] .qy-shell-brand {
+	display: inline-flex;
+	align-items: center;
+	gap: 9px;
+	min-width: 0;
+	padding: 2px 4px 2px 2px;
+	border-radius: 12px;
+	color: var(--qy-shell-ink) !important;
+	text-decoration: none;
+}
+
+html[data-qy-shell] .qy-shell-brand:hover {
+	background: var(--qy-shell-hover);
+}
+
+html[data-qy-shell] .qy-shell-brand-mark {
+	display: grid;
+	place-items: center;
+	width: 34px;
+	height: 34px;
+	flex: none;
+	border-radius: 11px 11px 11px 4px;
+	border: 1px solid var(--qy-shell-line);
+	background: var(--qy-shell-accent-soft);
+	color: var(--qy-shell-accent);
+}
+
+html[data-qy-shell] .qy-shell-brand-mark svg {
+	width: 21px;
+	height: 21px;
+}
+
+html[data-qy-shell] .qy-shell-brand-text {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	line-height: 1.1;
+}
+
+html[data-qy-shell] .qy-shell-brand-name {
+	font-family: var(--qy-serif, Georgia, 'Songti SC', 'Noto Serif CJK SC', serif);
+	font-size: 18px;
+	font-weight: 700;
+	letter-spacing: 0.16em;
+	color: var(--qy-shell-ink) !important;
+	white-space: nowrap;
+}
+
+html[data-qy-shell] .qy-shell-brand-sub {
+	margin-top: 3px;
+	font-size: 10px;
+	letter-spacing: 0.18em;
+	color: var(--qy-shell-muted) !important;
+	white-space: nowrap;
+}
+
+html[data-qy-shell] .qy-shell-sidebar-head .qy-shell-icon-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 30px;
+	height: 30px;
+	border-radius: 9px;
+	color: var(--qy-shell-muted) !important;
+	background: transparent !important;
+	text-decoration: none;
+	transition:
+		background-color 0.16s ease,
+		color 0.16s ease;
+}
+
+html[data-qy-shell] .qy-shell-sidebar-head .qy-shell-icon-btn:hover,
+html[data-qy-shell] .qy-shell-sidebar-head .qy-shell-icon-btn:focus-visible {
+	background: var(--qy-shell-hover) !important;
+	color: var(--qy-shell-ink) !important;
+}
+
+html[data-qy-shell] .qy-shell-sidebar-scroll {
+	padding-top: 6px !important;
+}
+
+html[data-qy-shell] .qy-shell-nav {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	padding: 4px 8px 8px;
+}
+
+html[data-qy-shell] .qy-shell-nav-label {
+	padding: 8px 8px 3px;
+	font-size: 10px;
+	font-weight: 600;
+	letter-spacing: 0.16em;
+	color: var(--qy-shell-muted) !important;
+	text-transform: uppercase;
+}
+
+html[data-qy-shell] .qy-shell-nav-item {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 36px;
+	padding: 6px 10px;
+	border: 1px solid transparent;
+	border-radius: 10px;
+	color: var(--qy-shell-ink) !important;
+	font-size: 0.8125rem;
+	font-weight: 500;
+	line-height: 1.25;
+	text-decoration: none;
+	transition:
+		background-color 0.16s ease,
+		border-color 0.16s ease,
+		color 0.16s ease;
+}
+
+html[data-qy-shell] .qy-shell-nav-item > div:first-child {
+	color: var(--qy-shell-muted);
+}
+
+html[data-qy-shell] .qy-shell-nav-item:hover,
+html[data-qy-shell] .qy-shell-nav-item:focus-visible {
+	background: var(--qy-shell-hover) !important;
+	color: var(--qy-shell-ink) !important;
+}
+
+html[data-qy-shell] .qy-shell-nav-item[aria-current='page'] {
+	background: var(--qy-shell-accent-soft) !important;
+	border-color: color-mix(in srgb, var(--qy-shell-accent) 22%, transparent);
+	color: var(--qy-shell-accent) !important;
+	font-weight: 600;
+	box-shadow: inset 3px 0 0 color-mix(in srgb, var(--qy-shell-accent) 72%, transparent);
+}
+
+html[data-qy-shell] .qy-shell-nav-item[aria-current='page'] > div:first-child {
+	color: var(--qy-shell-accent) !important;
+}
+
+/* 对话入口与其他导航项同级：常态不铺实色强调底，避免抢占笔记/知识库主位。 */
+html[data-qy-shell] .qy-shell-nav-chat {
+	background: transparent !important;
+	border-color: transparent !important;
+	color: var(--qy-shell-ink) !important;
+	font-weight: 500;
+	box-shadow: none;
+}
+
+html[data-qy-shell] .qy-shell-nav-chat > div:first-child,
+html[data-qy-shell] .qy-shell-nav-chat .text-base-400,
+html[data-qy-shell] .qy-shell-nav-chat svg {
+	color: var(--qy-shell-muted) !important;
+}
+
+html[data-qy-shell] .qy-shell-nav-chat:hover,
+html[data-qy-shell] .qy-shell-nav-chat:focus-visible {
+	background: var(--qy-shell-hover) !important;
+	color: var(--qy-shell-ink) !important;
+}
+
+html[data-qy-shell] .qy-shell-nav-chat:hover > div:first-child,
+html[data-qy-shell] .qy-shell-nav-chat:focus-visible > div:first-child {
+	color: var(--qy-shell-ink) !important;
+}
+
+html[data-qy-shell] .qy-shell-nav-chat[aria-current='page'] {
+	background: var(--qy-shell-accent-soft) !important;
+	border-color: color-mix(in srgb, var(--qy-shell-accent) 22%, transparent) !important;
+	color: var(--qy-shell-accent) !important;
+	font-weight: 600;
+}
+
+html[data-qy-shell] .qy-shell-nav-chat[aria-current='page'] > div:first-child {
+	color: var(--qy-shell-accent) !important;
+}
+
+html[data-qy-shell] .qy-shell-sidebar :where(.text-base-400, .text-base-500, .text-base-600, .text-gray-400, .text-gray-500) {
+	color: var(--qy-shell-muted) !important;
+}
+
+html[data-qy-shell] .qy-shell-sidebar :where(.text-base-700, .text-base-800, .text-base-900, .text-base-1000) {
+	color: var(--qy-shell-ink) !important;
+}
+
+html[data-qy-shell] .qy-shell-sidebar :where(a, button):hover {
+	background-color: var(--qy-shell-hover) !important;
+}
+
+html[data-qy-shell] .qy-shell-sidebar #pinned-menu-items-list {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+html[data-qy-shell] .qy-shell-sidebar #pinned-menu-items-list > div {
+	padding: 0 8px;
+}
+
+html[data-qy-shell] .qy-shell-sidebar #pinned-menu-items-list .qy-shell-nav-item {
+	width: 100%;
+	box-sizing: border-box;
+}
+
+html[data-qy-shell] .qy-shell-foot {
+	position: sticky;
+	bottom: 0;
+	z-index: 10;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin-top: -6px;
+	padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+	background: var(--qy-shell-bg);
+	border-top: 1px solid var(--qy-shell-line);
+}
+
+html[data-qy-shell] .qy-shell-foot-actions {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+html[data-qy-shell] .qy-shell-appearance {
+	display: flex;
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+html[data-qy-shell] .qy-shell-appearance .qy-ap-trigger {
+	width: 100%;
+	justify-content: center;
+	min-height: 34px;
+	padding: 0 9px;
+	border-radius: 10px;
+	border-color: var(--qy-shell-line) !important;
+	background: color-mix(in srgb, var(--qy-shell-ink) 5%, transparent) !important;
+	color: var(--qy-shell-ink) !important;
+	font-size: 12.5px;
+}
+
+html[data-qy-shell] .qy-shell-appearance .qy-ap-trigger:hover {
+	background: var(--qy-shell-hover) !important;
+	color: var(--qy-shell-ink) !important;
+}
+
+html[data-qy-shell] .qy-shell-tool-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	min-height: 34px;
+	padding: 0 10px;
+	border: 1px solid var(--qy-shell-line);
+	border-radius: 10px;
+	background: color-mix(in srgb, var(--qy-shell-ink) 5%, transparent);
+	color: var(--qy-shell-ink);
+	font-family: inherit;
+	font-size: 12.5px;
+	font-weight: 500;
+	line-height: 1;
+	cursor: pointer;
+	transition:
+		background-color 0.16s ease,
+		color 0.16s ease,
+		border-color 0.16s ease;
+}
+
+html[data-qy-shell] .qy-shell-tool-btn svg {
+	width: 16px;
+	height: 16px;
+	flex: none;
+}
+
+html[data-qy-shell] .qy-shell-tool-btn:hover,
+html[data-qy-shell] .qy-shell-tool-btn.is-open {
+	background: var(--qy-shell-hover);
+	color: var(--qy-shell-ink);
+}
+
+html[data-qy-shell] .qy-shell-tool-btn:focus-visible,
+html[data-qy-shell] .qy-shell-appearance .qy-ap-trigger:focus-visible,
+html[data-qy-shell] .qy-shell-nav-item:focus-visible,
+html[data-qy-shell] .qy-shell-rail-btn:focus-visible,
+html[data-qy-shell] .qy-shell-mobile-menu:focus-visible {
+	outline: 2px solid var(--qy-shell-accent);
+	outline-offset: 2px;
+}
+
+html[data-qy-shell] .qy-shell-foot .qy-shell-tool-btn.is-compact {
+	width: 34px;
+	height: 34px;
+	min-height: 34px;
+	padding: 0;
+	flex: none;
+}
+
+html[data-qy-shell] .qy-shell-foot .qy-shell-tool-btn.is-compact svg {
+	width: 16px;
+	height: 16px;
+}
+
+html[data-qy-shell] .qy-shell-tab-action {
+	width: 26px;
+	height: 26px;
+	border-radius: 8px;
+}
+
+html[data-qy-shell] .qy-shell-user-btn {
+	border-radius: 10px !important;
+	color: var(--qy-shell-ink) !important;
+}
+
+html[data-qy-shell] .qy-shell-user-btn:hover {
+	background: var(--qy-shell-hover) !important;
+}
+
+html[data-qy-shell] .qy-shell-attribution {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	padding: 1px 6px 0;
+	color: var(--qy-shell-muted) !important;
+	font-size: 10px;
+	line-height: 1.4;
+	letter-spacing: 0.04em;
+	text-decoration: none;
+	opacity: 0.82;
+}
+
+html[data-qy-shell] .qy-shell-attribution img {
+	width: 14px;
+	height: 14px;
+	flex: none;
+	border-radius: 999px;
+	object-fit: cover;
+}
+
+html[data-qy-shell] .qy-shell-attribution span {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+html[data-qy-shell] .qy-shell-attribution:hover {
+	opacity: 1;
+	color: var(--qy-shell-ink) !important;
+}
+
+/* 布局菜单（Dropdown 已 portal 到 body）。 */
+.qy-shell-layout-popover {
+	z-index: 1200;
+}
+
+.qy-shell-layout-panel {
+	display: grid;
+	gap: 4px;
+	min-width: 12rem;
+	padding: 8px;
+	border: 1px solid var(--qy-shell-line, rgba(31, 49, 66, 0.16));
+	border-radius: 14px;
+	background: var(--qy-shell-bg, #f7f1e6);
+	color: var(--qy-shell-ink, #1c2a35);
+	box-shadow: 0 18px 42px -22px rgba(8, 20, 28, 0.45);
+	font-size: 12.5px;
+}
+
+.qy-shell-layout-panel strong {
+	padding: 2px 6px 4px;
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.08em;
+	color: var(--qy-shell-muted, #5c5a53);
+}
+
+.qy-shell-layout-panel button {
+	min-height: 36px;
+	padding: 0 8px;
+	border: 0;
+	border-radius: 9px;
+	background: transparent;
+	color: inherit;
+	font-family: inherit;
+	font-size: 12.5px;
+	text-align: left;
+	cursor: pointer;
+}
+
+.qy-shell-layout-panel button:hover,
+.qy-shell-layout-panel button:focus-visible {
+	background: color-mix(in srgb, var(--qy-shell-ink, #1c2a35) 7%, transparent);
+	outline: none;
+}
+
+.qy-shell-layout-panel button[aria-pressed='true'] {
+	background: color-mix(in srgb, var(--qy-shell-accent, #24465e) 12%, transparent);
+	color: var(--qy-shell-accent, #24465e);
+	font-weight: 600;
+}
+
+/* -------------------------------------------------------------------------- */
+/* 5. 轻量标签栏                                                              */
+/* -------------------------------------------------------------------------- */
+
+html[data-qy-shell][data-qy-shell-surface] .owui-mist-app #main-content [data-panel-tab-bar],
+html[data-qy-shell][data-qy-shell-surface] .owui-mist-app #controls-container [data-panel-tab-bar],
+html[data-qy-shell][data-qy-shell-surface] #controls-container [data-panel-tab-bar] {
+	height: var(--qy-shell-tabbar-height) !important;
+	padding: 0 8px !important;
+	gap: 4px !important;
+	background-color: var(--qy-shell-bg) !important;
+	background-image: linear-gradient(180deg, var(--qy-shell-tint), transparent) !important;
+	border-bottom: 1px solid var(--qy-shell-line) !important;
+	color: var(--qy-shell-ink) !important;
+	box-shadow: none !important;
+	backdrop-filter: none !important;
+	-webkit-backdrop-filter: none !important;
+	box-sizing: border-box;
+}
+
+html[data-qy-shell][data-qy-shell-surface] #main-content [data-panel-tab-bar] > div {
+	padding-block: 0 !important;
+}
+
+html[data-qy-shell][data-qy-shell-surface] [data-panel-tab-bar] .panel-tab {
+	height: 26px !important;
+	padding: 0 9px !important;
+	border-radius: 9px !important;
+	color: var(--qy-shell-muted) !important;
+	font-size: 12.5px !important;
+	transition:
+		background-color 0.15s ease,
+		color 0.15s ease;
+}
+
+html[data-qy-shell][data-qy-shell-surface] [data-panel-tab-bar] .panel-tab:hover {
+	background: var(--qy-shell-hover) !important;
+	color: var(--qy-shell-ink) !important;
+}
+
+html[data-qy-shell][data-qy-shell-surface]
+	[data-panel-tab-bar]
+	.panel-tab:has([role='tab'][aria-selected='true']) {
+	background: var(--qy-shell-accent-soft) !important;
+	color: var(--qy-shell-accent) !important;
+	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--qy-shell-accent) 20%, transparent);
+}
+
+html[data-qy-shell][data-qy-shell-surface] [data-panel-tab-bar] :where(button, a, svg, span) {
+	color: inherit !important;
+}
+
+html[data-qy-shell][data-qy-shell-surface] [data-panel-tab-bar] :where(button, a):hover {
+	background-color: var(--qy-shell-hover) !important;
+}
+
+html[data-qy-shell][data-qy-shell-surface]
+	[data-panel-tab-bar]
+	.panel-tab:has([role='tab'][aria-selected='true'])
+	button:hover {
+	background-color: color-mix(in srgb, var(--qy-shell-accent) 16%, transparent) !important;
+}
+
+/* 只约束图标动作按钮（+ 等），不要把主对话页签的文字按钮压成 26px 宽。 */
+html[data-qy-shell][data-qy-shell-surface] [data-panel-tab-bar] .qy-shell-tab-action,
+html[data-qy-shell][data-qy-shell-surface]
+	[data-panel-tab-bar]
+	> div
+	> button:not([role='tab']):not(.qy-shell-tab-close),
+html[data-qy-shell][data-qy-shell-surface]
+	[data-panel-tab-bar]
+	> button:not([role='tab']):not(.qy-shell-tab-close) {
+	width: 28px;
+	height: 28px;
+	border-radius: 8px;
+}
+
+html[data-qy-shell] .qy-shell-tab-close {
+	width: 22px;
+	height: 22px;
+	border-radius: 6px;
+}
+
+/* 阅读器/全局外观兼容层也会给 [data-panel-tab-bar] 上色；外壳统一用当前纸张令牌并显式覆盖，
+   保证暗色系统 + 素白纸等组合下页签文字、关闭和 + 始终是纸色前景而不是白底白字。 */
+html[data-qy-shell][data-qy-shell-surface] [data-panel-tab-bar].qy-shell-tabbar {
+	background-color: var(--qy-shell-bg) !important;
+	background-image: linear-gradient(180deg, var(--qy-shell-tint), transparent) !important;
+	border-bottom-color: var(--qy-shell-line) !important;
+	color: var(--qy-shell-ink) !important;
+}
+
+html[data-qy-shell][data-qy-shell-surface]
+	[data-panel-tab-bar].qy-shell-tabbar
+	.panel-tab.qy-shell-tab {
+	color: var(--qy-shell-muted) !important;
+}
+
+html[data-qy-shell][data-qy-shell-surface]
+	[data-panel-tab-bar].qy-shell-tabbar
+	.panel-tab.qy-shell-tab:hover {
+	background: var(--qy-shell-hover) !important;
+	color: var(--qy-shell-ink) !important;
+}
+
+html[data-qy-shell][data-qy-shell-surface]
+	[data-panel-tab-bar].qy-shell-tabbar
+	.panel-tab.qy-shell-tab:has([role='tab'][aria-selected='true']),
+html[data-qy-shell][data-qy-shell-surface]
+	[data-panel-tab-bar].qy-shell-tabbar
+	.panel-tab.qy-shell-tab.qy-shell-tab-active {
+	background: var(--qy-shell-accent-soft) !important;
+	color: var(--qy-shell-accent) !important;
+	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--qy-shell-accent) 20%, transparent);
+}
+
+html[data-qy-shell][data-qy-shell-surface]
+	[data-panel-tab-bar].qy-shell-tabbar
+	.qy-shell-tab
+	:where(button, a, svg, span) {
+	color: inherit !important;
+}
+
+html[data-qy-shell][data-qy-shell-surface]
+	[data-panel-tab-bar].qy-shell-tabbar
+	.qy-shell-tab
+	:where(button, a, svg, span):hover {
+	color: inherit !important;
+}
+
+html[data-qy-shell][data-qy-shell-surface]
+	[data-panel-tab-bar].qy-shell-tabbar
+	.qy-shell-tab-action,
+html[data-qy-shell][data-qy-shell-surface]
+	[data-panel-tab-bar].qy-shell-tabbar
+	> button:not([role='tab']):not(.qy-shell-tab-close) {
+	color: var(--qy-shell-ink) !important;
+}
+
+html[data-qy-shell][data-qy-shell-surface]
+	[data-panel-tab-bar].qy-shell-tabbar
+	.qy-shell-tab-action
+	svg,
+html[data-qy-shell][data-qy-shell-surface]
+	[data-panel-tab-bar].qy-shell-tabbar
+	> button:not([role='tab']):not(.qy-shell-tab-close)
+	svg {
+	color: inherit !important;
+}
+
+html[data-qy-shell][data-qy-shell-surface]
+	[data-panel-tab-bar].qy-shell-tabbar
+	.qy-shell-tab
+	.qy-shell-tab-close {
+	color: inherit !important;
+}
+
+html[data-qy-shell] .modal .qy-shell-drawer {
+	background: var(--qy-shell-bg) !important;
+	color: var(--qy-shell-ink) !important;
+}
+
+/* -------------------------------------------------------------------------- */
+/* 6. 页面外框清理：去掉浮层布局按钮与厚顶栏                                   */
+/* -------------------------------------------------------------------------- */
+
+html[data-qy-shell] .chrome-dock {
+	display: none !important;
+}
+
+html[data-qy-shell][data-qy-shell-surface] .owui-mist-app #main-content nav.drag-region,
+html[data-qy-shell][data-qy-shell-surface] #main-content nav.drag-region {
+	background: transparent !important;
+	background-color: transparent !important;
+	border-bottom: 0 !important;
+	box-shadow: none !important;
+	backdrop-filter: none !important;
+	-webkit-backdrop-filter: none !important;
+	color: var(--qy-shell-ink) !important;
+	padding: 4px 10px !important;
+	min-height: 0 !important;
+}
+
+html[data-qy-shell][data-qy-shell-surface] .owui-mist-app #main-content nav.drag-region :where(a, button, svg, span),
+html[data-qy-shell][data-qy-shell-surface] #main-content nav.drag-region :where(a, button, svg, span) {
+	color: inherit;
+}
+
+/* -------------------------------------------------------------------------- */
+/* 7. 工作台（Home）外框协调                                                  */
+/* -------------------------------------------------------------------------- */
+
+/* 工作台使用首页自带的「外观」入口，侧栏不重复渲染。 */
+html[data-qy-shell]:has(#qy-home) .qy-shell-sidebar [data-qy-shell-appearance],
+html[data-qy-shell]:has(#qy-home) #sidebar.owui-reader-rail [data-qy-shell-appearance],
+html[data-qy-shell]:has(#qy-home) #sidebar.owui-reader-rail .qy-shell-rail-appearance {
+	display: none !important;
+}
+
+@media (min-width: 768px) {
+	/* 桌面展开侧栏后，首页不再重复品牌行；外观入口仍保留在舞台右上。 */
+	html[data-qy-shell]:has(#sidebar.qy-shell-sidebar[data-state='true']) #qy-home .qy-brand {
+		display: none !important;
+	}
+
+	html[data-qy-shell]:has(#sidebar.qy-shell-sidebar[data-state='true']) #qy-home .qy-brand-row {
+		justify-content: flex-end;
+	}
+
+	html[data-qy-shell] #qy-home .qy-sidebar-trigger {
+		display: none !important;
+	}
+}
+
+/* -------------------------------------------------------------------------- */
+/* 8. 专注 / 全屏阅读：隐藏全局外观入口，交回正文局部入口                      */
+/* -------------------------------------------------------------------------- */
+
+html[data-qy-shell]:has(.note-expanded, .reader-expanded) [data-qy-shell-appearance],
+html[data-qy-shell]:has(.note-expanded, .reader-expanded) .qy-shell-rail-appearance {
+	display: none !important;
+}
+
+/* -------------------------------------------------------------------------- */
+/* 9. 旧 Mist 外观与壁纸兼容：保持壁纸，同时统一外壳材质                       */
+/* -------------------------------------------------------------------------- */
+
+html[data-qy-shell][data-qy-shell-surface][data-owui-appearance='on'] .owui-mist-app #sidebar.owui-reader-rail,
+html[data-qy-shell][data-qy-shell-surface][data-owui-appearance='on'] .owui-mist-app #sidebar.qy-shell-sidebar {
+	background-color: var(--qy-shell-bg) !important;
+	background-image: linear-gradient(180deg, var(--qy-shell-tint), transparent 200px) !important;
+	color: var(--qy-shell-ink) !important;
+	border-inline-end-color: var(--qy-shell-line) !important;
+	box-shadow: none !important;
+	backdrop-filter: none !important;
+	-webkit-backdrop-filter: none !important;
+}
+
+html[data-qy-shell][data-qy-shell-surface][data-owui-appearance='on']
+	.owui-mist-app
+	#sidebar
+	:where(a, button, svg, #sidebar-webui-name) {
+	color: var(--qy-shell-ink) !important;
+}
+
+html[data-qy-shell][data-qy-shell-surface][data-owui-appearance='on']
+	.owui-mist-app
+	#sidebar
+	:where(.text-base-300, .text-base-400, .text-base-500, .text-base-600, .text-gray-400, .text-gray-500) {
+	color: var(--qy-shell-muted) !important;
+}
+
+html[data-qy-shell][data-qy-shell-surface][data-owui-appearance='on'] .owui-mist-app #controls-container [data-panel-tab-bar],
+html[data-qy-shell][data-qy-shell-surface][data-owui-appearance='on'] .owui-mist-app #main-content [data-panel-tab-bar] {
+	background-color: var(--qy-shell-bg) !important;
+	background-image: linear-gradient(180deg, var(--qy-shell-tint), transparent) !important;
+	border-bottom-color: var(--qy-shell-line) !important;
+	color: var(--qy-shell-ink) !important;
+	backdrop-filter: none !important;
+	-webkit-backdrop-filter: none !important;
+}
+
+html[data-qy-shell][data-qy-shell-surface][data-owui-appearance='on']
+	.owui-mist-app
+	#controls-container
+	[data-panel-tab-bar]
+	.panel-tab,
+html[data-qy-shell][data-qy-shell-surface][data-owui-appearance='on']
+	.owui-mist-app
+	#main-content
+	[data-panel-tab-bar]
+	.panel-tab {
+	color: var(--qy-shell-muted) !important;
+}
+
+html[data-qy-shell][data-qy-shell-surface][data-owui-appearance='on']
+	.owui-mist-app
+	#controls-container
+	[data-panel-tab-bar]
+	.panel-tab:has([role='tab'][aria-selected='true']),
+html[data-qy-shell][data-qy-shell-surface][data-owui-appearance='on']
+	.owui-mist-app
+	#main-content
+	[data-panel-tab-bar]
+	.panel-tab:has([role='tab'][aria-selected='true']) {
+	background: var(--qy-shell-accent-soft) !important;
+	color: var(--qy-shell-accent) !important;
+}
+
+html[data-qy-shell][data-qy-shell-surface][data-owui-appearance='on']
+	.owui-mist-app
+	#main-content
+	nav.drag-region {
+	background: transparent !important;
+	background-color: transparent !important;
+	border-bottom-color: transparent !important;
+	backdrop-filter: none !important;
+	-webkit-backdrop-filter: none !important;
+}
+
+/* 旧版 Mist 外观的对比保护：外壳给 #chat-container 标记 data-qy-paper="note"
+ * 后会继承 --mist-document-shadow: none，令 workspace-container 上的
+ * text-shadow 失效。仅在 workspace 容器恢复原变量值；内部纸张仍由
+ * qiyue-studio.css 关闭文字阴影，视觉不变。 */
+html[data-owui-appearance='on'] #workspace-container {
+	--mist-document-shadow: 0 1px 1px rgb(255 255 255 / 0.95), 0 0 3px rgb(255 255 255 / 0.9);
+}
+
+html.dark[data-owui-appearance='on'] #workspace-container {
+	--mist-document-shadow: 0 1px 2px rgb(0 0 0 / 0.95), 0 0 3px rgb(0 0 0 / 0.85);
+}
+
+/* -------------------------------------------------------------------------- */
+/* 10. 外观兼容层与触控/移动端收尾                                              */
+/* -------------------------------------------------------------------------- */
+
+/* 指针悬停在活动导航项上时保持激活底纹，不退回普通 hover 灰底。 */
+html[data-qy-shell] .qy-shell-sidebar a.qy-shell-nav-item[aria-current='page']:hover,
+html[data-qy-shell] .qy-shell-sidebar a.qy-shell-nav-item[aria-current='page']:focus-visible {
+	background: var(--qy-shell-accent-soft) !important;
+	color: var(--qy-shell-accent) !important;
+}
+
+/* 外观兼容层的 #sidebar ink 兜底会盖住活动导航项；活动项恢复强调色。 */
+html[data-qy-shell][data-qy-shell-surface][data-owui-appearance='on']
+	.owui-mist-app
+	#sidebar
+	a.qy-shell-nav-item[aria-current='page'],
+html[data-qy-shell][data-qy-shell-surface][data-owui-appearance='on']
+	.owui-mist-app
+	#sidebar
+	a.qy-shell-nav-item[aria-current='page']
+	> div:first-child,
+html[data-qy-shell][data-qy-shell-surface][data-owui-appearance='on']
+	.owui-mist-app
+	#sidebar
+	a.qy-shell-nav-item[aria-current='page']
+	svg {
+	color: var(--qy-shell-accent) !important;
+}
+
+/* 对话入口在兼容层下也保持中性图标色。 */
+html[data-qy-shell][data-qy-shell-surface][data-owui-appearance='on']
+	.owui-mist-app
+	#sidebar
+	a.qy-shell-nav-chat:not([aria-current='page'])
+	> div:first-child,
+html[data-qy-shell][data-qy-shell-surface][data-owui-appearance='on']
+	.owui-mist-app
+	#sidebar
+	a.qy-shell-nav-chat:not([aria-current='page'])
+	svg {
+	color: var(--qy-shell-muted) !important;
+}
+
+@media (max-width: 767px) {
+	/* 手机顶栏不再重复分区标题（页签与页面标题已表达当前分区）。 */
+	html[data-qy-shell]:not(:has(#qy-home)) .qy-shell-mobile-bar {
+		justify-content: space-between;
+	}
+
+	html[data-qy-shell]:not(:has(#qy-home)) .qy-shell-mobile-title {
+		display: none !important;
+	}
+
+	/* 手机触控区适度提升：约 36–44px，同时保持 375px 横向不溢出。 */
+	:root[data-qy-shell] {
+		--qy-shell-tabbar-height: 40px;
+	}
+
+	html[data-qy-shell] .qy-shell-mobile-menu {
+		min-height: 40px;
+		padding: 0 12px 0 7px;
+	}
+
+	html[data-qy-shell] .qy-shell-mobile-appearance .qy-ap-trigger {
+		min-height: 40px;
+		height: 40px !important;
+		padding-inline: 12px;
+	}
+
+	html[data-qy-shell] .qy-shell-sidebar-head .qy-shell-icon-btn {
+		width: 40px;
+		height: 40px;
+	}
+
+	html[data-qy-shell] .qy-shell-nav-item {
+		min-height: 44px;
+		padding-block: 10px;
+	}
+
+	html[data-qy-shell] .qy-shell-appearance .qy-ap-trigger {
+		min-height: 40px;
+	}
+
+	html[data-qy-shell] .qy-shell-foot .qy-shell-tool-btn.is-compact {
+		width: 40px;
+		height: 40px;
+		min-height: 40px;
+	}
+
+	html[data-qy-shell] .qy-shell-user-btn {
+		min-height: 44px;
+	}
+
+	html[data-qy-shell][data-qy-shell-surface]
+		[data-panel-tab-bar].qy-shell-tabbar
+		.panel-tab {
+		height: 32px !important;
+	}
+
+	html[data-qy-shell][data-qy-shell-surface]
+		[data-panel-tab-bar].qy-shell-tabbar
+		.qy-shell-tab-close,
+	html[data-qy-shell][data-qy-shell-surface]
+		[data-panel-tab-bar].qy-shell-tabbar
+		.qy-shell-tab-action,
+	html[data-qy-shell][data-qy-shell-surface]
+		[data-panel-tab-bar].qy-shell-tabbar
+		> button:not([role='tab']):not(.qy-shell-tab-close) {
+		width: 36px;
+		height: 36px;
+		min-width: 36px;
+		min-height: 36px;
+		border-radius: 10px;
+	}
+}

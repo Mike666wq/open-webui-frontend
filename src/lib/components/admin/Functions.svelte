@@ -45,6 +45,7 @@
 	import TagSelector from '../workspace/common/TagSelector.svelte';
 	import CommunityDiscover from '../workspace/common/CommunityDiscover.svelte';
 	import { capitalizeFirstLetter } from '$lib/utils';
+	import { formatQiyueTitle } from '$lib/utils/qiyue-title';
 	import Spinner from '../common/Spinner.svelte';
 	import SplitCreateButton from '../common/SplitCreateButton.svelte';
 	import ChevronDown from '../icons/ChevronDown.svelte';
@@ -302,7 +303,7 @@
 	Do not alter, remove, obscure, or replace it except as LICENSE permits:
 	https://docs.openwebui.com/license. -->
 	<title>
-		{$i18n.t('Functions')} / {$WEBUI_NAME}
+		{formatQiyueTitle($i18n.t('Functions'), $WEBUI_NAME, $i18n?.language)}
 	</title>
 </svelte:head>
 

@@ -1,11 +1,18 @@
 <script lang="ts">
+	import { getContext } from 'svelte';
 	import { page } from '$app/stores';
 	import { WEBUI_NAME } from '$lib/stores';
 	import { WEBUI_BASE_URL } from '$lib/constants';
+	import { formatQiyueTitle } from '$lib/utils/qiyue-title';
+
+	const i18n = getContext<any>('i18n');
 </script>
 
 <svelte:head>
-	<title>{$page.status} · {$WEBUI_NAME}</title>
+	<!-- LICENSE covers this Open WebUI browser-title identifier.
+	Do not alter, remove, obscure, or replace it except as LICENSE permits:
+	https://docs.openwebui.com/license. -->
+	<title>{formatQiyueTitle(String($page.status), $WEBUI_NAME, $i18n?.language)}</title>
 </svelte:head>
 
 <div class="min-h-dvh bg-base-0 text-base-1000 dark:bg-base-1000 dark:text-base-0 relative">

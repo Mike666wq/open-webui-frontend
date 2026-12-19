@@ -118,7 +118,7 @@ describe('qiyue A reading studio surfaces', () => {
 		expect(css).toContain('.qy-kb-title .qy-kb-name-input');
 		expect(css).toContain('.qy-kb-title .qy-kb-desc-input');
 		expect(css).toContain('background: var(--qy-paper-c) !important');
-		expect(viewer).toContain('{#if mobile || expanded}');
+		expect(viewer).toContain('{#if $qyShellState.ready && (expanded || !$qyShellState.visible)}');
 		expect(css).toContain('.qy-note-editor .note-meta-row button[aria-label]');
 	});
 
