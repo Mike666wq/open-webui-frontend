@@ -1,20 +1,20 @@
 import React, { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Loader2, Moon, Sun } from 'lucide-react';
+import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { signIn, signUp } from '../api/auth';
 import { useAuth } from '../context/AuthContext';
-import { useTheme } from '../context/ThemeContext';
 import { ErrorBanner } from '../components/ui';
+import { ReadingPopover } from '../components/ReadingPopover';
 
 export function AuthPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const { setUser } = useAuth();
-  const { resolved, setMode } = useTheme();
   const [isSignup, setIsSignup] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -43,26 +43,18 @@ export function AuthPage() {
       style={{ backgroundColor: 'var(--wb-canvas)', color: 'var(--wb-ink)' }}
     >
       <div className="absolute top-4 right-4">
-        <button
-          type="button"
-          className="wb-btn wb-btn-secondary wb-btn-sm"
-          onClick={() => setMode(resolved === 'dark' ? 'light' : 'dark')}
-          aria-label="切换明暗主题"
-        >
-          {resolved === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          <span>{resolved === 'dark' ? '浅色' : '深色'}</span>
-        </button>
+        <ReadingPopover label="外观" compact align="right" />
       </div>
 
       <div className="wb-card w-full max-w-sm p-6 sm:p-8">
         <div className="mb-6 flex flex-col items-center text-center">
           <div
-            className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl text-lg font-bold"
+            className="wb-serif mb-3 flex h-11 w-11 items-center justify-center rounded-xl text-lg font-bold"
             style={{ backgroundColor: 'var(--wb-accent)', color: 'var(--wb-accent-fg)' }}
           >
-            W
+            阅
           </div>
-          <h1 className="text-xl font-semibold">Open WebUI 知识工作台</h1>
+          <h1 className="wb-serif text-xl font-semibold">栖阅 · 工作台</h1>
           <p className="mt-1 text-xs" style={{ color: 'var(--wb-ink-muted)' }}>
             {isSignup ? '创建账号以开始使用' : '登录以管理笔记、知识库、录音与服务'}
           </p>
@@ -108,16 +100,27 @@ export function AuthPage() {
             <label htmlFor="auth-password" className="mb-1 block text-xs font-medium" style={{ color: 'var(--wb-ink-secondary)' }}>
               密码
             </label>
-            <input
-              id="auth-password"
-              type="password"
-              autoComplete={isSignup ? 'new-password' : 'current-password'}
-              className="wb-input"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="请输入密码"
-              required
-            />
+            <div className="relative">
+              <input
+                id="auth-password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete={isSignup ? 'new-password' : 'current-password'}
+                className="wb-input pr-10"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="请输入密码"
+                required
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                className="wb-btn wb-btn-ghost absolute top-1/2 right-1 -translate-y-1/2 p-1.5"
+                aria-label={showPassword ? '隐藏密码' : '显示密码'}
+                title={showPassword ? '隐藏密码' : '显示密码'}
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
           </div>
 
           <button type="submit" className="wb-btn wb-btn-primary w-full py-2.5" disabled={submitting}>

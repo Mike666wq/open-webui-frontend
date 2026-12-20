@@ -1,4 +1,4 @@
-import { apiRequest, withAuthQuery } from './client';
+import { apiRequest } from './client';
 import type { RecordingItem } from './types';
 
 export async function listRecordings(offset = 0): Promise<RecordingItem[]> {
@@ -69,5 +69,6 @@ export async function deleteRecording(recordingId: string): Promise<unknown> {
 }
 
 export function getRecordingAudioUrl(recordingId: string): string {
-  return withAuthQuery(`/api/v1/recordings/${encodeURIComponent(recordingId)}/audio`);
+  // Same-origin audio element authenticates via session cookie instead of leaking JWT in query strings.
+  return `/api/v1/recordings/${encodeURIComponent(recordingId)}/audio`;
 }

@@ -21,7 +21,7 @@ import { getLastRead, type LastReadRecord } from '../lib/reading';
 import { getWorkbenchOverview } from '../api/workbench';
 import { createNote } from '../api/notes';
 import type { WorkbenchOverview } from '../api/types';
-import { formatRelativeTime, getRecordingStateMeta } from '../lib/format';
+import { extractNoteMarkdown, formatRelativeTime, getRecordingStateMeta, stripMarkdownExcerpt } from '../lib/format';
 import { Badge, ErrorBanner, LoadingState, ServicePhaseBadge } from '../components/ui';
 import { ReadingPopover } from '../components/ReadingPopover';
 
@@ -338,20 +338,22 @@ export function HomePage() {
 
       {/* 3 Recent Study Streams */}
       <div className="grid gap-5 lg:grid-cols-3">
-        <section className="wb-card flex flex-col p-5">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="wb-serif text-base font-semibold">近期笔记</h2>
-            <Link to="/notes" className="text-xs font-medium" style={{ color: 'var(--wb-accent-ink)' }}>查看全部</Link>
+        <section className="wb-card flex min-w-0 flex-col p-5">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="wb-serif min-w-0 truncate text-base font-semibold">近期笔记</h2>
+            <Link to="/notes" className="shrink-0 whitespace-nowrap text-xs font-medium" style={{ color: 'var(--wb-accent-ink)' }}>查看全部</Link>
           </div>
           <div className="space-y-2.5">
             {(data?.recent_notes || []).length === 0 ? (
               <p className="py-6 text-center text-xs" style={{ color: 'var(--wb-ink-muted)' }}>暂无笔记</p>
             ) : (
-              data!.recent_notes.slice(0, 6).map((note) => (
+              data!.recent_notes.slice(0, 6).map((note) => {
+                const excerpt = stripMarkdownExcerpt(note.excerpt || extractNoteMarkdown(note), 140);
+                return (
                 <Link
                   key={note.id}
                   to={`/notes/${note.id}`}
-                  className="block rounded-xl border p-3 transition hover:opacity-95"
+                  className="block min-w-0 rounded-xl border p-3 transition hover:opacity-95"
                   style={{ borderColor: 'var(--wb-border)', backgroundColor: 'var(--wb-surface-subtle)' }}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -359,25 +361,26 @@ export function HomePage() {
                       {note.is_pinned && <Pin className="h-3 w-3 shrink-0" style={{ color: 'var(--wb-accent-ink)' }} />}
                       <span className="truncate">{note.title || '未命名笔记'}</span>
                     </span>
-                    <span className="shrink-0 text-[11px]" style={{ color: 'var(--wb-ink-muted)' }}>
+                    <span className="shrink-0 whitespace-nowrap text-[11px]" style={{ color: 'var(--wb-ink-muted)' }}>
                       {formatRelativeTime(note.updated_at)}
                     </span>
                   </div>
-                  {note.excerpt && (
-                    <p className="mt-1 line-clamp-2 text-xs leading-5" style={{ color: 'var(--wb-ink-muted)' }}>
-                      {note.excerpt}
+                  {excerpt && (
+                    <p className="mt-1 line-clamp-2 break-words text-xs leading-5" style={{ color: 'var(--wb-ink-muted)' }}>
+                      {excerpt}
                     </p>
                   )}
                 </Link>
-              ))
+                );
+              })
             )}
           </div>
         </section>
 
-        <section className="wb-card flex flex-col p-5">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="wb-serif text-base font-semibold">知识库</h2>
-            <Link to="/workspace/knowledge" className="text-xs font-medium" style={{ color: 'var(--wb-accent-ink)' }}>查看全部</Link>
+        <section className="wb-card flex min-w-0 flex-col p-5">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="wb-serif min-w-0 truncate text-base font-semibold">知识库</h2>
+            <Link to="/workspace/knowledge" className="shrink-0 whitespace-nowrap text-xs font-medium" style={{ color: 'var(--wb-accent-ink)' }}>查看全部</Link>
           </div>
           <div className="space-y-2.5">
             {(data?.recent_knowledge || []).length === 0 ? (
@@ -407,10 +410,10 @@ export function HomePage() {
           </div>
         </section>
 
-        <section className="wb-card flex flex-col p-5">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="wb-serif text-base font-semibold">最近录音</h2>
-            <Link to="/notes/recordings" className="text-xs font-medium" style={{ color: 'var(--wb-accent-ink)' }}>查看全部</Link>
+        <section className="wb-card flex min-w-0 flex-col p-5">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="wb-serif min-w-0 truncate text-base font-semibold">最近录音</h2>
+            <Link to="/notes/recordings" className="shrink-0 whitespace-nowrap text-xs font-medium" style={{ color: 'var(--wb-accent-ink)' }}>查看全部</Link>
           </div>
           <div className="space-y-2.5">
             {(data?.recent_recordings || []).length === 0 ? (

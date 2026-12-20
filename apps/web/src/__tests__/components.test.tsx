@@ -43,7 +43,7 @@ describe('UI components', () => {
         </AuthProvider>
       </ThemeProvider>,
     );
-    expect(screen.getByRole('heading', { name: /Open WebUI 知识工作台/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /栖阅 · 工作台/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '登录' })).toBeInTheDocument();
   });
 

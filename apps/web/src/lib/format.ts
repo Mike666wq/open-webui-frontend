@@ -199,6 +199,62 @@ export function getRecordingStateMeta(rawState: string | null | undefined): {
   return { label: rawState || '未知', bg: 'var(--wb-neutral-bg)', ink: 'var(--wb-neutral-ink)', active: false };
 }
 
+export function stripMarkdownExcerpt(source: string | null | undefined, maxLen = 140): string {
+  if (!source) return '';
+  let s = String(source);
+  s = s.replace(/!\[[^\]]*\]\(\s*data:[^)]*\)/gi, ' ');
+  s = s.replace(/data:image\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+/gi, ' ');
+  s = s.replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1');
+  s = s.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
+  s = s.replace(/```[\w+-]*|~~~[\w+-]*/g, ' ');
+  s = s.replace(/<[^>]+>/g, ' ');
+  const cleanedLines: string[] = [];
+  for (const rawLine of s.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    if (/^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?$/.test(line)) continue;
+    if (/^[-*_]{3,}$/.test(line)) continue;
+    cleanedLines.push(
+      line
+        .replace(/^#{1,6}\s+/, '')
+        .replace(/^>\s*/, '')
+        .replace(/^[-*+]\s+/, '')
+        .replace(/^\d+\.\s+/, '')
+        .replace(/\|/g, ' '),
+    );
+  }
+  const out = cleanedLines.join(' ').replace(/[*_`~]+/g, '').replace(/\s+/g, ' ').trim();
+  if (maxLen > 0 && out.length > maxLen) return out.slice(0, maxLen).trimEnd();
+  return out;
+}
+
+export function countReadableWords(source: string | null | undefined): number {
+  if (!source) return 0;
+  let s = String(source);
+  s = s.replace(/!\[([^\]]*)\]\(\s*data:[^)]*\)/gi, '$1');
+  s = s.replace(/data:image\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+/gi, '');
+  s = s.replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1');
+  s = s.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
+  s = s.replace(/<[^>]+>/g, '');
+  s = s.replace(/```[\w+-]*|~~~[\w+-]*/g, '');
+  s = s.replace(/[#>*_`~|\-]+/g, '');
+  s = s.replace(/\s+/g, '');
+  return s.length;
+}
+
+export function formatDocVersionLabel(version: string | number | null | undefined): string {
+  if (version === undefined || version === null || version === '') return '';
+  if (typeof version === 'number' || /^\d+$/.test(String(version).trim())) {
+    return `v${String(version).trim()}`;
+  }
+  const raw = String(version).trim();
+  const sha = /^sha256:([0-9a-f]+)/i.exec(raw);
+  if (sha) {
+    return `sha256:${sha[1].slice(0, 8)}`;
+  }
+  return raw;
+}
+
 export function extractNoteMarkdown(note: { data?: { content?: unknown } } | null | undefined): string {
   const content = note?.data?.content;
   if (typeof content === 'string') return content;

@@ -74,7 +74,7 @@ export interface KnowledgeDocumentDetail {
   knowledge_id?: string;
   filename?: string;
   content?: string;
-  version?: number;
+  version?: number | string;
   updated_at?: number;
   editable?: boolean;
   [key: string]: unknown;
@@ -115,6 +115,8 @@ export interface RecordingItem {
   error?: string | null;
   segments?: RecordingSegment[];
   speakers?: Record<string, string>;
+  speaker_names?: Record<string, string>;
+  source_present?: boolean;
   has_audio?: boolean;
   created_at?: number;
   updated_at?: number;

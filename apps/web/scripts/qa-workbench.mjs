@@ -368,13 +368,14 @@ async function main() {
     await cdpCall(ws, 'Page.enable', {}, seq);
     await cdpCall(ws, 'Runtime.enable', {}, seq);
 
-    const routes = ['/', '/notes/note-1', '/workspace/knowledge/kb-1?file=f-1', '/notes/recordings?id=rec-1', '/settings/models'];
+    const routes = ['/', '/notes/note-1', '/workspace/knowledge/kb-1?file=f-1', '/notes/recordings?id=rec-1', '/settings/models', '/settings/account'];
     const scenarios = [
       { name: 'paper-desktop', width: 1440, height: 900, preset: 'paper', scene: 'auto' },
       { name: 'sepia-desktop', width: 1440, height: 900, preset: 'sepia', scene: 'auto' },
       { name: 'editorial-desktop', width: 1440, height: 900, preset: 'editorial', scene: 'auto' },
       { name: 'ink-desktop', width: 1440, height: 900, preset: 'ink', scene: 'auto' },
       { name: 'forest-desktop', width: 1440, height: 900, preset: 'forest', scene: 'auto' },
+      { name: 'tablet-768', width: 768, height: 900, preset: 'paper', scene: 'auto' },
       { name: 'auto-dusk-mobile', width: 390, height: 844, preset: 'auto-scene', scene: 'dusk' },
       { name: 'auto-night-mobile', width: 390, height: 844, preset: 'auto-scene', scene: 'night' },
     ];
@@ -399,8 +400,8 @@ async function main() {
       }
     }
 
-    // Verify Fullscreen Zen mode toggles cleanly on Notes & Knowledge
-    await cdpCall(ws, 'Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }, seq);
+    // Verify Fullscreen Zen mode + visible TOC + unclipped ReadingPopover
+    await cdpCall(ws, 'Emulation.setDeviceMetricsOverride', { width: 1280, height: 860, deviceScaleFactor: 1, mobile: false }, seq);
     for (const zenRoute of ['/notes/note-1', '/workspace/knowledge/kb-1?file=f-1']) {
       await cdpCall(ws, 'Page.navigate', { url: `http://127.0.0.1:${serverPort}${zenRoute}` }, seq);
       await new Promise((r) => setTimeout(r, 500));
@@ -417,6 +418,69 @@ async function main() {
       }, seq);
       if (!zenRes.result?.value?.ok || !zenRes.result?.value?.exitBtn) {
         errors.push(`Fullscreen Zen check failed on ${zenRoute}: ` + JSON.stringify(zenRes.result?.value));
+      }
+      // Open TOC inside Zen mode and verify it is visibly rendered inside viewport
+      await cdpCall(ws, 'Runtime.evaluate', {
+        expression: `Array.from(document.querySelectorAll('section.fixed.inset-0 button')).find(b => b.textContent?.includes('大纲'))?.click()`,
+      }, seq);
+      await new Promise((r) => setTimeout(r, 150));
+      const tocRes = await cdpCall(ws, 'Runtime.evaluate', {
+        expression: `(() => {
+          const toc = Array.from(document.querySelectorAll('aside')).find(a => a.textContent?.includes('本页大纲'));
+          const r = toc?.getBoundingClientRect();
+          return { visible: Boolean(r && r.width > 120 && r.height > 100 && r.right <= window.innerWidth + 1) };
+        })()`,
+        returnByValue: true,
+      }, seq);
+      if (!tocRes.result?.value?.visible) {
+        errors.push(`Zen TOC check failed on ${zenRoute}: ` + JSON.stringify(tocRes.result?.value));
+      }
+    }
+
+    // Verify ReadingPopover is never clipped on Home Hero or Knowledge Detail header
+    for (const popCheck of [
+      { route: '/', label: '场景与排版' },
+      { route: '/workspace/knowledge/kb-1?file=f-1', label: '主题与排版' },
+    ]) {
+      await cdpCall(ws, 'Page.navigate', { url: `http://127.0.0.1:${serverPort}${popCheck.route}` }, seq);
+      await new Promise((r) => setTimeout(r, 450));
+      await cdpCall(ws, 'Runtime.evaluate', {
+        expression: `document.querySelector('button[aria-label="${popCheck.label}"]')?.click()`,
+      }, seq);
+      await new Promise((r) => setTimeout(r, 200));
+      const popRes = await cdpCall(ws, 'Runtime.evaluate', {
+        expression: `(() => {
+          const dlg = document.querySelector('[role="dialog"][aria-label="主题与阅读排版设置"]');
+          if (!dlg) return { ok: false, reason: 'missing' };
+          const r = dlg.getBoundingClientRect();
+          return {
+            ok: r.left >= 0 && r.right <= window.innerWidth + 1 && r.top >= 0 && r.bottom <= window.innerHeight + 1 && r.height >= 260,
+            rect: { left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), bottom: Math.round(r.bottom), height: Math.round(r.height) },
+          };
+        })()`,
+        returnByValue: true,
+      }, seq);
+      if (!popRes.result?.value?.ok) {
+        errors.push(`ReadingPopover clipping check failed on ${popCheck.route}: ` + JSON.stringify(popRes.result?.value));
+      }
+    }
+
+    // Verify Tailwind @layer components fix preserves pl-9/pl-8 padding on search inputs
+    for (const sr of [
+      { route: '/workspace/knowledge', minPad: 32 },
+      { route: '/notes', minPad: 28 },
+    ]) {
+      await cdpCall(ws, 'Page.navigate', { url: `http://127.0.0.1:${serverPort}${sr.route}` }, seq);
+      await new Promise((r) => setTimeout(r, 400));
+      const padRes = await cdpCall(ws, 'Runtime.evaluate', {
+        expression: `(() => {
+          const inp = document.querySelector('input[type="search"]');
+          return inp ? parseFloat(getComputedStyle(inp).paddingLeft) : 0;
+        })()`,
+        returnByValue: true,
+      }, seq);
+      if ((padRes.result?.value || 0) < sr.minPad) {
+        errors.push(`Search input paddingLeft too small on ${sr.route}: ${padRes.result?.value} < ${sr.minPad}`);
       }
     }
 

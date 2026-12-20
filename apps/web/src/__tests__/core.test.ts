@@ -1,14 +1,17 @@
 import { describe, expect, it, beforeEach } from 'vitest';
 import { extractErrorMessage } from '../api/client';
 import {
+  countReadableWords,
   extractNoteMarkdown,
   formatBytes,
+  formatDocVersionLabel,
   formatDuration,
   getRecordingStateMeta,
   getServicePhaseMeta,
   normalizeServicePhase,
   renderMarkdown,
   renderRichMarkdown,
+  stripMarkdownExcerpt,
 } from '../lib/format';
 import {
   applyTheme,
@@ -64,6 +67,32 @@ describe('format helpers', () => {
     const html = renderMarkdown('**bold** <script>alert(1)</script>');
     expect(html).toContain('<strong>bold</strong>');
     expect(html).not.toContain('<script>');
+  });
+
+  it('strips markdown excerpts, ignores base64 images in word counts, and formats version labels', () => {
+    const raw = [
+      '# 单片机复习笔记',
+      '> 依据：[串口文档](https://example.com)',
+      '| 术语 | 含义 |',
+      '| --- | --- |',
+      '| SCON | 控制寄存器 |',
+      `![img](data:image/png;base64,${'A'.repeat(2000)})`,
+      '**重点** `9600`',
+    ].join('\n');
+    const excerpt = stripMarkdownExcerpt(raw, 120);
+    expect(excerpt).not.toMatch(/[#|>]|data:image|---/);
+    expect(excerpt).toContain('单片机复习笔记');
+    expect(excerpt).toContain('串口文档');
+    expect(excerpt).toContain('SCON');
+
+    const words = countReadableWords(raw);
+    expect(words).toBeGreaterThan(15);
+    expect(words).toBeLessThan(80);
+
+    expect(formatDocVersionLabel(3)).toBe('v3');
+    expect(formatDocVersionLabel('12')).toBe('v12');
+    expect(formatDocVersionLabel('sha256:885122803fd75940abcd')).toBe('sha256:88512280');
+    expect(formatDocVersionLabel(undefined)).toBe('');
   });
 });
 

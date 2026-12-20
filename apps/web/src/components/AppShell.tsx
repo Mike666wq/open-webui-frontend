@@ -50,8 +50,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { preset, scene } = useTheme();
   const location = useLocation();
   const navigate = useNavigate();
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 1180 : false,
+  );
   const [searchOpen, setSearchOpen] = useState(false);
+
+  useEffect(() => {
+    const onResize = () => {
+      if (window.innerWidth < 1180) setCollapsed(true);
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -78,7 +88,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="flex h-full w-full overflow-hidden" style={{ color: 'var(--wb-ink)' }}>
       {/* Desktop Sidebar */}
       <aside
-        className={`hidden md:flex shrink-0 flex-col border-r transition-[width] duration-150 ${collapsed ? 'w-[68px]' : 'w-[228px]'}`}
+        className={`hidden md:flex shrink-0 flex-col border-r transition-[width] duration-150 ${collapsed ? 'w-[64px]' : 'w-[224px]'}`}
         style={{ backgroundColor: 'var(--wb-surface)', borderColor: 'var(--wb-border)' }}
         aria-label="主导航"
       >
@@ -215,7 +225,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="min-h-0 flex-1 overflow-y-auto pb-16 md:pb-0">
+        <main className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden pb-16 md:pb-0">
           {children}
         </main>
 

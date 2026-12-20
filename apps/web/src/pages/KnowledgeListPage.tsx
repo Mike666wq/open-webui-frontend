@@ -155,7 +155,15 @@ export function KnowledgeListPage({ openCreateOnMount = false }: { openCreateOnM
                   </p>
                 </Link>
 
-                <div className="mt-4 flex items-center justify-end gap-1 border-t pt-3" style={{ borderColor: 'var(--wb-border)' }}>
+                <div className="mt-4 flex items-center justify-between gap-2 border-t pt-3" style={{ borderColor: 'var(--wb-border)' }}>
+                  <Link
+                    to={`/workspace/knowledge/${kb.id}`}
+                    className="text-xs font-medium hover:underline"
+                    style={{ color: 'var(--wb-ink-muted)' }}
+                  >
+                    {fileCount !== undefined ? `${fileCount} 个文件` : '进入知识库 →'}
+                  </Link>
+                  <div className="flex items-center gap-1">
                   <a
                     href={getKnowledgeExportUrl(kb.id)}
                     className="wb-btn wb-btn-ghost wb-btn-sm"
@@ -174,6 +182,7 @@ export function KnowledgeListPage({ openCreateOnMount = false }: { openCreateOnM
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
+                  </div>
                 </div>
               </div>
             );

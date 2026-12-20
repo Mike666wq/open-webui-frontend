@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Palette, Type, X } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { SCENES, THEME_PRESETS, type SceneId, type SceneOverride } from '../lib/theme';
@@ -36,6 +37,13 @@ const MEASURE_OPTIONS: Array<{ id: ReadingMeasure; label: string }> = [
   { id: 'full', label: '全宽' },
 ];
 
+interface PopoverPos {
+  top: number;
+  left: number;
+  width: number;
+  maxHeight: number;
+}
+
 export function ReadingPopover({
   label = '主题与排版',
   compact = false,
@@ -57,46 +65,88 @@ export function ReadingPopover({
     updateReadingPrefs,
   } = useTheme();
   const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<PopoverPos>({ top: 56, left: 12, width: 320, maxHeight: 520 });
+
+  const updatePosition = useCallback(() => {
+    const trigger = triggerRef.current;
+    if (!trigger) return;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const margin = 12;
+    const width = Math.min(336, Math.max(260, vw - margin * 2));
+    const maxHeight = Math.max(240, vh - margin * 2);
+    const rect = trigger.getBoundingClientRect();
+    const measuredH = Math.min(panelRef.current?.offsetHeight || 470, maxHeight);
+
+    let left = align === 'left' ? rect.left : rect.right - width;
+    if (left + width > vw - margin) left = vw - margin - width;
+    if (left < margin) left = margin;
+
+    const spaceBelow = vh - rect.bottom - margin - 8;
+    const spaceAbove = rect.top - margin - 8;
+    let top: number;
+    if (spaceBelow >= measuredH || spaceBelow >= spaceAbove) {
+      top = Math.min(rect.bottom + 8, vh - margin - measuredH);
+    } else {
+      top = Math.max(margin, rect.top - measuredH - 8);
+    }
+    top = Math.max(margin, Math.min(top, vh - margin - Math.min(measuredH, maxHeight)));
+
+    setPos({ top: Math.round(top), left: Math.round(left), width: Math.round(width), maxHeight: Math.round(maxHeight) });
+  }, [align]);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    updatePosition();
+    const raf = requestAnimationFrame(updatePosition);
+    return () => cancelAnimationFrame(raf);
+  }, [open, preset, updatePosition]);
 
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
+      const target = e.target as Node;
+      if (triggerRef.current?.contains(target)) return;
+      if (panelRef.current?.contains(target)) return;
+      setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        setOpen(false);
+      }
     };
     window.addEventListener('mousedown', onDown);
-    window.addEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
     return () => {
       window.removeEventListener('mousedown', onDown);
-      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
     };
-  }, [open]);
+  }, [open, updatePosition]);
 
   const sizeIdx = READING_FONT_SIZES.indexOf(readingPrefs.fontSize as (typeof READING_FONT_SIZES)[number]);
 
-  return (
-    <div ref={rootRef} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className={`wb-btn wb-btn-secondary wb-btn-sm ${compact ? 'px-2' : ''}`}
-        aria-expanded={open}
-        aria-label={label}
-        title={label}
-      >
-        <Palette className="h-3.5 w-3.5" />
-        {!compact && <span className="hidden sm:inline">{label}</span>}
-      </button>
-
-      {open && (
+  const dialog = open && typeof document !== 'undefined'
+    ? createPortal(
         <div
+          ref={panelRef}
           role="dialog"
           aria-label="主题与阅读排版设置"
-          className={`wb-card fixed right-3 left-3 top-14 z-50 max-h-[80vh] overflow-y-auto p-4 sm:absolute sm:top-full sm:mt-2 sm:w-80 sm:left-auto ${align === 'left' ? 'sm:left-0 sm:right-auto' : 'sm:right-0 sm:left-auto'}`}
-          style={{ boxShadow: 'var(--wb-shadow-md)' }}
+          className="wb-card fixed z-[70] overflow-y-auto p-4"
+          style={{
+            top: pos.top,
+            left: pos.left,
+            width: pos.width,
+            maxHeight: pos.maxHeight,
+            boxShadow: 'var(--wb-shadow-md)',
+          }}
         >
           <div className="mb-3 flex items-center justify-between">
             <span className="text-xs font-semibold" style={{ color: 'var(--wb-ink)' }}>
@@ -290,8 +340,26 @@ export function ReadingPopover({
               </div>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+        document.body,
+      )
+    : null;
+
+  return (
+    <div className="relative inline-flex">
+      <button
+        ref={triggerRef}
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className={`wb-btn wb-btn-secondary wb-btn-sm ${compact ? 'px-2' : ''}`}
+        aria-expanded={open}
+        aria-label={label}
+        title={label}
+      >
+        <Palette className="h-3.5 w-3.5" />
+        {!compact && <span className="hidden sm:inline">{label}</span>}
+      </button>
+      {dialog}
     </div>
   );
 }
