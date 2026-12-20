@@ -21,6 +21,9 @@ const mimeMap = {
   '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
+  '.ttf': 'font/ttf',
   '.json': 'application/json',
 };
 
@@ -367,9 +370,13 @@ async function main() {
 
     const routes = ['/', '/notes/note-1', '/workspace/knowledge/kb-1?file=f-1', '/notes/recordings?id=rec-1', '/settings/models'];
     const scenarios = [
-      { name: 'desktop-light', width: 1440, height: 900, theme: 'light' },
-      { name: 'desktop-dark', width: 1440, height: 900, theme: 'dark' },
-      { name: 'mobile-light', width: 390, height: 844, theme: 'light' },
+      { name: 'paper-desktop', width: 1440, height: 900, preset: 'paper', scene: 'auto' },
+      { name: 'sepia-desktop', width: 1440, height: 900, preset: 'sepia', scene: 'auto' },
+      { name: 'editorial-desktop', width: 1440, height: 900, preset: 'editorial', scene: 'auto' },
+      { name: 'ink-desktop', width: 1440, height: 900, preset: 'ink', scene: 'auto' },
+      { name: 'forest-desktop', width: 1440, height: 900, preset: 'forest', scene: 'auto' },
+      { name: 'auto-dusk-mobile', width: 390, height: 844, preset: 'auto-scene', scene: 'dusk' },
+      { name: 'auto-night-mobile', width: 390, height: 844, preset: 'auto-scene', scene: 'night' },
     ];
 
     const report = [];
@@ -378,17 +385,38 @@ async function main() {
         width: sc.width, height: sc.height, deviceScaleFactor: 1, mobile: sc.width < 600,
       }, seq);
       await cdpCall(ws, 'Page.navigate', { url: `http://127.0.0.1:${serverPort}/` }, seq);
-      await new Promise((r) => setTimeout(r, 400));
+      await new Promise((r) => setTimeout(r, 350));
       await cdpCall(ws, 'Runtime.evaluate', {
-        expression: `localStorage.setItem('workbench-theme', '${sc.theme}'); localStorage.setItem('token', 'mock-jwt');`,
+        expression: `localStorage.setItem('workbench-preset', '${sc.preset}'); localStorage.setItem('wb-scene-override', '${sc.scene}'); localStorage.setItem('token', 'mock-jwt');`,
       }, seq);
 
       for (const route of routes) {
         await cdpCall(ws, 'Page.navigate', { url: `http://127.0.0.1:${serverPort}${route}` }, seq);
-        await new Promise((r) => setTimeout(r, 650));
+        await new Promise((r) => setTimeout(r, 500));
         const evalRes = await cdpCall(ws, 'Runtime.evaluate', { expression: AUDIT_SCRIPT, returnByValue: true }, seq);
         const result = evalRes.result?.value || { checked: 0, issues: [], overflowX: false };
         report.push({ scenario: sc.name, route, ...result });
+      }
+    }
+
+    // Verify Fullscreen Zen mode toggles cleanly on Notes & Knowledge
+    await cdpCall(ws, 'Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }, seq);
+    for (const zenRoute of ['/notes/note-1', '/workspace/knowledge/kb-1?file=f-1']) {
+      await cdpCall(ws, 'Page.navigate', { url: `http://127.0.0.1:${serverPort}${zenRoute}` }, seq);
+      await new Promise((r) => setTimeout(r, 500));
+      await cdpCall(ws, 'Runtime.evaluate', {
+        expression: `document.querySelector('button[aria-label="全屏沉浸阅读"]')?.click()`,
+      }, seq);
+      await new Promise((r) => setTimeout(r, 200));
+      const zenRes = await cdpCall(ws, 'Runtime.evaluate', {
+        expression: `(() => {
+          const section = document.querySelector('section.fixed.inset-0');
+          return { ok: Boolean(section), exitBtn: Boolean(document.querySelector('button[aria-label="退出全屏"]')) };
+        })()`,
+        returnByValue: true,
+      }, seq);
+      if (!zenRes.result?.value?.ok || !zenRes.result?.value?.exitBtn) {
+        errors.push(`Fullscreen Zen check failed on ${zenRoute}: ` + JSON.stringify(zenRes.result?.value));
       }
     }
 

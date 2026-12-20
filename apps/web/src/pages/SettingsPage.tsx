@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { THEME_PRESETS } from '../lib/theme';
 import {
   clearMediaAssignment,
   controlService,
@@ -63,7 +64,6 @@ import type {
   WorkbenchSettingsSummary,
 } from '../api/types';
 import { formatBytes, formatDateTime } from '../lib/format';
-import type { ThemeMode } from '../lib/theme';
 import { Badge, ConfirmDialog, ErrorBanner, LoadingState, Modal, ServicePhaseBadge } from '../components/ui';
 
 type SettingsTab = 'models' | 'retrieval' | 'resources' | 'account';
@@ -930,7 +930,7 @@ function ResourcesTab() {
 
 function AccountTab() {
   const { user } = useAuth();
-  const { mode, setMode } = useTheme();
+  const { preset, setPreset } = useTheme();
   const [apiKey, setApiKey] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [oldPwd, setOldPwd] = useState('');
@@ -996,23 +996,19 @@ function AccountTab() {
             <h2 className="text-base font-semibold">{user?.name || '用户'}</h2>
             <p className="text-xs" style={{ color: 'var(--wb-ink-muted)' }}>{user?.email} · {user?.role}</p>
           </div>
-          <div className="flex items-center gap-1.5 rounded-lg border p-1" style={{ borderColor: 'var(--wb-border)' }}>
-            {([
-              { id: 'system', label: '跟随系统' },
-              { id: 'light', label: '浅色' },
-              { id: 'dark', label: '深色' },
-            ] as Array<{ id: ThemeMode; label: string }>).map((t) => (
+          <div className="flex flex-wrap items-center gap-1.5 rounded-lg border p-1" style={{ borderColor: 'var(--wb-border)' }}>
+            {THEME_PRESETS.map((t) => (
               <button
                 key={t.id}
                 type="button"
-                onClick={() => setMode(t.id)}
+                onClick={() => setPreset(t.id)}
                 className="rounded-md px-2.5 py-1 text-xs font-medium"
                 style={{
-                  backgroundColor: mode === t.id ? 'var(--wb-accent-soft)' : 'transparent',
-                  color: mode === t.id ? 'var(--wb-accent-ink)' : 'var(--wb-ink-secondary)',
+                  backgroundColor: preset === t.id ? 'var(--wb-accent-soft)' : 'transparent',
+                  color: preset === t.id ? 'var(--wb-accent-ink)' : 'var(--wb-ink-secondary)',
                 }}
               >
-                {t.label}
+                {t.name}
               </button>
             ))}
           </div>

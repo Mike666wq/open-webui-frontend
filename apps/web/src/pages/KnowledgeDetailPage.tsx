@@ -13,6 +13,10 @@ import {
   Activity,
   Search,
   PanelRight,
+  PanelLeft,
+  Maximize2,
+  Minimize2,
+  ListTree,
   Loader2,
   X,
   Edit3,
@@ -45,12 +49,20 @@ import type {
   KnowledgeDocumentVersion,
   KnowledgeFileItem,
 } from '../api/types';
-import { formatBytes, formatDateTime } from '../lib/format';
+import { formatBytes, formatDateTime, type RichMarkdownHeading } from '../lib/format';
+import {
+  getLocalReadProgress,
+  saveLastRead,
+  syncReadingProgressToServer,
+} from '../lib/reading';
 import { Badge, ConfirmDialog, ErrorBanner, LoadingState, Modal } from '../components/ui';
 import { MarkdownView } from '../components/MarkdownView';
 import { DiffViewer } from '../components/DiffViewer';
+import { TableOfContents } from '../components/TableOfContents';
+import { ReadingPopover } from '../components/ReadingPopover';
+import { ImageLightbox } from '../components/ImageLightbox';
 
-type InspectorTab = 'versions' | 'health' | 'search';
+type InspectorTab = 'toc' | 'versions' | 'health' | 'search';
 
 function getFileName(file: KnowledgeFileItem): string {
   return file.filename || file.name || file.meta?.name || file.id;
@@ -80,6 +92,8 @@ export function KnowledgeDetailPage() {
   const { id } = useParams<{ id: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const uploadInputRef = useRef<HTMLInputElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const syncTimerRef = useRef<number | null>(null);
 
   const [kb, setKb] = useState<KnowledgeBaseItem | null>(null);
   const [files, setFiles] = useState<KnowledgeFileItem[]>([]);
@@ -95,6 +109,16 @@ export function KnowledgeDetailPage() {
     [files, activeFileId],
   );
 
+  // Reading-first layout: tree toggleable, inspector closed by default to maximize reading area
+  const [treeOpen, setTreeOpen] = useState(true);
+  const [inspectorOpen, setInspectorOpen] = useState(false);
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('toc');
+  const [fullscreen, setFullscreen] = useState(false);
+  const [headings, setHeadings] = useState<RichMarkdownHeading[]>([]);
+  const [activeHeadingId, setActiveHeadingId] = useState<string | null>(null);
+  const [readProgress, setReadProgress] = useState(0);
+  const [imageZoom, setImageZoom] = useState<string | null>(null);
+
   // Document viewer/editor state
   const [docLoading, setDocLoading] = useState(false);
   const [docContent, setDocContent] = useState('');
@@ -104,9 +128,7 @@ export function KnowledgeDetailPage() {
   const [docEditMode, setDocEditMode] = useState(false);
   const [docSaving, setDocSaving] = useState(false);
 
-  // Inspector state
-  const [inspectorOpen, setInspectorOpen] = useState(true);
-  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('versions');
+  // Versions / Health / RAG state
   const [versions, setVersions] = useState<KnowledgeDocumentVersion[]>([]);
   const [selectedVersion, setSelectedVersion] = useState<number | null>(null);
   const [compareContent, setCompareContent] = useState<string | null>(null);
@@ -123,6 +145,44 @@ export function KnowledgeDetailPage() {
   const [deleteFileTarget, setDeleteFileTarget] = useState<KnowledgeFileItem | null>(null);
   const [uploading, setUploading] = useState(false);
   const [mobileTreeOpen, setMobileTreeOpen] = useState(false);
+
+  const toggleFullscreen = useCallback(() => {
+    const el = scrollRef.current;
+    const ratio = el && el.scrollHeight > el.clientHeight
+      ? el.scrollTop / (el.scrollHeight - el.clientHeight)
+      : 0;
+    setFullscreen((prev) => !prev);
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        const next = scrollRef.current;
+        if (next && next.scrollHeight > next.clientHeight) {
+          next.scrollTop = ratio * (next.scrollHeight - next.clientHeight);
+        }
+      });
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!activeFile) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const typing =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+      if (e.key === 'Escape' && fullscreen) {
+        e.preventDefault();
+        toggleFullscreen();
+      } else if (!typing && !e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        toggleFullscreen();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeFile, fullscreen, toggleFullscreen]);
 
   const loadBase = useCallback(async () => {
     if (!id) return;
@@ -146,7 +206,6 @@ export function KnowledgeDetailPage() {
     void loadBase();
   }, [loadBase]);
 
-  // Load selected document content and versions
   useEffect(() => {
     if (!id || !activeFileId || !activeFile) {
       setDocContent('');
@@ -156,9 +215,23 @@ export function KnowledgeDetailPage() {
       setVersions([]);
       setSelectedVersion(null);
       setCompareContent(null);
+      setHeadings([]);
+      setActiveHeadingId(null);
       return;
     }
     const name = getFileName(activeFile);
+    const prevProg = getLocalReadProgress('file', activeFileId);
+    setReadProgress(prevProg);
+    saveLastRead({
+      kind: 'knowledge_file',
+      id: activeFileId,
+      knowledgeId: id,
+      title: name,
+      url: `/workspace/knowledge/${id}?file=${encodeURIComponent(activeFileId)}`,
+      progress: prevProg,
+      updatedAt: Date.now(),
+    });
+
     if (isImageFile(name) || isPdfFile(name)) {
       setDocEditable(false);
       setDocEditMode(false);
@@ -168,6 +241,7 @@ export function KnowledgeDetailPage() {
     setDocLoading(true);
     setCompareContent(null);
     setSelectedVersion(null);
+    setHeadings([]);
     getKnowledgeDocument(id, activeFileId)
       .then((doc) => {
         if (cancelled) return;
@@ -208,12 +282,51 @@ export function KnowledgeDetailPage() {
     };
   }, [id, activeFileId, activeFile]);
 
-  // Load health & linked notes when switching to health tab
   useEffect(() => {
     if (!id || !inspectorOpen || inspectorTab !== 'health') return;
     getDocumentsHealth(id).then(setHealthData).catch(() => setHealthData(null));
     getLinkedNotes(id).then(setLinkedNotes).catch(() => setLinkedNotes([]));
   }, [id, inspectorOpen, inspectorTab]);
+
+  const handleReaderScroll = () => {
+    const el = scrollRef.current;
+    if (!el || !id || !activeFile) return;
+    const max = el.scrollHeight - el.clientHeight;
+    const ratio = max > 0 ? Math.max(0, Math.min(1, el.scrollTop / max)) : 1;
+    setReadProgress(ratio);
+
+    if (headings.length > 0) {
+      let currentId = headings[0].id;
+      const containerTop = el.getBoundingClientRect().top;
+      for (const h of headings) {
+        const node = el.querySelector(`#${CSS.escape(h.id)}`);
+        if (node && node.getBoundingClientRect().top - containerTop <= 110) {
+          currentId = h.id;
+        }
+      }
+      setActiveHeadingId(currentId);
+    }
+
+    saveLastRead({
+      kind: 'knowledge_file',
+      id: activeFile.id,
+      knowledgeId: id,
+      title: getFileName(activeFile),
+      url: `/workspace/knowledge/${id}?file=${encodeURIComponent(activeFile.id)}`,
+      progress: ratio,
+      updatedAt: Date.now(),
+    });
+    if (syncTimerRef.current) window.clearTimeout(syncTimerRef.current);
+    syncTimerRef.current = window.setTimeout(() => {
+      void syncReadingProgressToServer('file', activeFile.id, ratio);
+    }, 900);
+  };
+
+  const jumpToHeading = (headingId: string) => {
+    const node = scrollRef.current?.querySelector(`#${CSS.escape(headingId)}`);
+    node?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setActiveHeadingId(headingId);
+  };
 
   const visibleFiles = useMemo(() => {
     if (activeDirId === null) return files;
@@ -225,6 +338,12 @@ export function KnowledgeDetailPage() {
     next.set('file', fileId);
     setSearchParams(next);
     setMobileTreeOpen(false);
+  };
+
+  const backToFilesMobile = () => {
+    const next = new URLSearchParams(searchParams);
+    next.delete('file');
+    setSearchParams(next);
   };
 
   const handleSaveDoc = async () => {
@@ -319,11 +438,7 @@ export function KnowledgeDetailPage() {
     if (!id || !deleteFileTarget) return;
     try {
       await removeKnowledgeFile(id, deleteFileTarget.id);
-      if (activeFileId === deleteFileTarget.id) {
-        const next = new URLSearchParams(searchParams);
-        next.delete('file');
-        setSearchParams(next);
-      }
+      if (activeFileId === deleteFileTarget.id) backToFilesMobile();
       setDeleteFileTarget(null);
       await loadBase();
     } catch (err) {
@@ -355,76 +470,103 @@ export function KnowledgeDetailPage() {
     }
   };
 
-  if (loading) return <LoadingState label="加载知识库工作区…" />;
+  if (loading) return <LoadingState label="加载知识库…" />;
 
   const activeName = activeFile ? getFileName(activeFile) : '';
   const dirty = docContent !== docSavedContent;
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
-      {/* Header */}
-      <header
-        className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2.5 md:px-4"
-        style={{ backgroundColor: 'var(--wb-surface)', borderColor: 'var(--wb-border)' }}
-      >
-        <div className="flex min-w-0 items-center gap-2">
-          <Link to="/workspace/knowledge" className="wb-btn wb-btn-ghost p-1.5" aria-label="返回知识库列表">
-            <ArrowLeft className="h-4 w-4" />
-          </Link>
-          <div className="min-w-0">
-            <h1 className="truncate text-sm font-semibold md:text-base">{kb?.name || '知识库'}</h1>
-            {kb?.description && (
-              <p className="hidden truncate text-xs sm:block" style={{ color: 'var(--wb-ink-muted)' }}>
-                {kb.description}
-              </p>
+      {/* Knowledge Header (hidden in fullscreen) */}
+      {!fullscreen && (
+        <header
+          className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 py-2.5 md:px-4"
+          style={{ backgroundColor: 'var(--wb-surface)', borderColor: 'var(--wb-border)' }}
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            {activeFile ? (
+              <button
+                type="button"
+                className="wb-btn wb-btn-ghost p-1.5 md:hidden"
+                onClick={backToFilesMobile}
+                aria-label="返回文件列表"
+              >
+                <ArrowLeft className="h-4 w-4" />
+              </button>
+            ) : (
+              <Link to="/workspace/knowledge" className="wb-btn wb-btn-ghost p-1.5 md:hidden" aria-label="返回知识库列表">
+                <ArrowLeft className="h-4 w-4" />
+              </Link>
             )}
+            <Link to="/workspace/knowledge" className="wb-btn wb-btn-ghost hidden p-1.5 md:inline-flex" aria-label="返回知识库列表">
+              <ArrowLeft className="h-4 w-4" />
+            </Link>
+            <button
+              type="button"
+              onClick={() => setTreeOpen((v) => !v)}
+              className="wb-btn wb-btn-ghost hidden p-1.5 md:inline-flex"
+              title={treeOpen ? '收起目录树' : '展开目录树'}
+              aria-label={treeOpen ? '收起目录树' : '展开目录树'}
+            >
+              <PanelLeft className="h-4 w-4" />
+            </button>
+            <div className="min-w-0">
+              <h1 className="wb-serif truncate text-sm font-semibold md:text-base">{kb?.name || '知识库'}</h1>
+              {kb?.description && (
+                <p className="hidden truncate text-xs sm:block" style={{ color: 'var(--wb-ink-muted)' }}>
+                  {kb.description}
+                </p>
+              )}
+            </div>
           </div>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            className="wb-btn wb-btn-secondary wb-btn-sm md:hidden"
-            onClick={() => setMobileTreeOpen((v) => !v)}
-          >
-            <Folder className="h-3.5 w-3.5" />
-            文件 ({files.length})
-          </button>
-          <button
-            type="button"
-            className="wb-btn wb-btn-secondary wb-btn-sm"
-            onClick={() => uploadInputRef.current?.click()}
-            disabled={uploading}
-          >
-            {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
-            上传
-          </button>
-          <input
-            ref={uploadInputRef}
-            type="file"
-            multiple
-            className="hidden"
-            onChange={(e) => {
-              void handleUpload(e.target.files);
-              e.target.value = '';
-            }}
-          />
-          {id && (
-            <a href={getKnowledgeExportUrl(id)} download className="wb-btn wb-btn-ghost wb-btn-sm" title="导出 ZIP">
-              <Download className="h-3.5 w-3.5" />
-            </a>
-          )}
-          <button
-            type="button"
-            className="wb-btn wb-btn-ghost wb-btn-sm"
-            onClick={() => setInspectorOpen((v) => !v)}
-            title="切换侧边检查器"
-          >
-            <PanelRight className="h-4 w-4" />
-          </button>
-        </div>
-      </header>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              className="wb-btn wb-btn-secondary wb-btn-sm md:hidden"
+              onClick={() => setMobileTreeOpen((v) => !v)}
+            >
+              <Folder className="h-3.5 w-3.5" />
+              文件 ({files.length})
+            </button>
+            <button
+              type="button"
+              className="wb-btn wb-btn-secondary wb-btn-sm"
+              onClick={() => uploadInputRef.current?.click()}
+              disabled={uploading}
+            >
+              {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+              <span className="hidden sm:inline">上传</span>
+            </button>
+            <input
+              ref={uploadInputRef}
+              type="file"
+              multiple
+              className="hidden"
+              onChange={(e) => {
+                void handleUpload(e.target.files);
+                e.target.value = '';
+              }}
+            />
+            {id && (
+              <a href={getKnowledgeExportUrl(id)} download className="wb-btn wb-btn-ghost wb-btn-sm" title="导出 ZIP">
+                <Download className="h-3.5 w-3.5" />
+              </a>
+            )}
+            <ReadingPopover compact />
+            <button
+              type="button"
+              className="wb-btn wb-btn-secondary wb-btn-sm"
+              onClick={() => setInspectorOpen((v) => !v)}
+              title="切换右侧大纲与版本检查器"
+            >
+              <PanelRight className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">工具栏</span>
+            </button>
+          </div>
+        </header>
+      )}
 
-      {(error || notice) && (
+      {!fullscreen && (error || notice) && (
         <div className="space-y-1.5 px-4 pt-2">
           <ErrorBanner message={error} onDismiss={() => setError(null)} />
           {notice && (
@@ -439,152 +581,176 @@ export function KnowledgeDetailPage() {
         </div>
       )}
 
-      {/* 3-Pane Body */}
       <div className="flex min-h-0 flex-1 overflow-hidden">
         {/* Left Directory & Files Tree */}
-        <aside
-          className={`${mobileTreeOpen ? 'flex fixed inset-0 z-40 w-72 shadow-xl' : 'hidden'} md:flex md:static md:w-64 lg:w-72 shrink-0 flex-col border-r`}
-          style={{ backgroundColor: 'var(--wb-surface)', borderColor: 'var(--wb-border)' }}
-        >
-          <div className="flex items-center justify-between border-b px-3 py-2" style={{ borderColor: 'var(--wb-border)' }}>
-            <span className="text-xs font-semibold" style={{ color: 'var(--wb-ink-secondary)' }}>目录与文件</span>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                className="wb-btn wb-btn-ghost p-1"
-                onClick={() => {
-                  setEditingDir(null);
-                  setDirModalName('');
-                  setDirModalOpen(true);
-                }}
-                title="新建目录"
-              >
-                <FolderPlus className="h-4 w-4" />
-              </button>
-              <button type="button" className="wb-btn wb-btn-ghost p-1 md:hidden" onClick={() => setMobileTreeOpen(false)}>
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-
-          <div className="flex-1 overflow-y-auto p-2 text-xs">
-            <button
-              type="button"
-              onClick={() => setActiveDirId(null)}
-              className="mb-1 flex w-full items-center justify-between rounded-md px-2 py-1.5 font-medium"
-              style={{
-                backgroundColor: activeDirId === null ? 'var(--wb-accent-soft)' : 'transparent',
-                color: activeDirId === null ? 'var(--wb-accent-ink)' : 'var(--wb-ink-secondary)',
-              }}
-            >
-              <span>全部文件</span>
-              <span>{files.length}</span>
-            </button>
-
-            {directories.map((dir) => (
-              <div
-                key={dir.id}
-                className="group mb-0.5 flex items-center justify-between rounded-md px-2 py-1.5"
-                style={{
-                  backgroundColor: activeDirId === dir.id ? 'var(--wb-accent-soft)' : 'transparent',
-                  color: activeDirId === dir.id ? 'var(--wb-accent-ink)' : 'var(--wb-ink-secondary)',
-                }}
-              >
+        {!fullscreen && (treeOpen || mobileTreeOpen) && (
+          <aside
+            className={`${mobileTreeOpen ? 'fixed inset-0 z-40 flex w-72 shadow-xl' : activeFile ? 'hidden md:flex' : 'flex'} shrink-0 flex-col border-r md:static md:w-64 lg:w-72`}
+            style={{ backgroundColor: 'var(--wb-surface)', borderColor: 'var(--wb-border)' }}
+          >
+            <div className="flex items-center justify-between border-b px-3 py-2" style={{ borderColor: 'var(--wb-border)' }}>
+              <span className="text-xs font-semibold" style={{ color: 'var(--wb-ink-secondary)' }}>目录与文件</span>
+              <div className="flex items-center gap-1">
                 <button
                   type="button"
-                  onClick={() => setActiveDirId(dir.id)}
-                  className="flex min-w-0 flex-1 items-center gap-1.5 text-left font-medium"
+                  className="wb-btn wb-btn-ghost p-1"
+                  onClick={() => {
+                    setEditingDir(null);
+                    setDirModalName('');
+                    setDirModalOpen(true);
+                  }}
+                  title="新建目录"
                 >
-                  <Folder className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">{dir.name}</span>
+                  <FolderPlus className="h-4 w-4" />
                 </button>
-                <div className="hidden gap-1 group-hover:flex">
+                <button type="button" className="wb-btn wb-btn-ghost p-1 md:hidden" onClick={() => setMobileTreeOpen(false)}>
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-2 text-xs">
+              <button
+                type="button"
+                onClick={() => setActiveDirId(null)}
+                className="mb-1 flex w-full items-center justify-between rounded-md px-2 py-1.5 font-medium"
+                style={{
+                  backgroundColor: activeDirId === null ? 'var(--wb-accent-soft)' : 'transparent',
+                  color: activeDirId === null ? 'var(--wb-accent-ink)' : 'var(--wb-ink-secondary)',
+                }}
+              >
+                <span>全部文件</span>
+                <span>{files.length}</span>
+              </button>
+
+              {directories.map((dir) => (
+                <div
+                  key={dir.id}
+                  className="group mb-0.5 flex items-center justify-between rounded-md px-2 py-1.5"
+                  style={{
+                    backgroundColor: activeDirId === dir.id ? 'var(--wb-accent-soft)' : 'transparent',
+                    color: activeDirId === dir.id ? 'var(--wb-accent-ink)' : 'var(--wb-ink-secondary)',
+                  }}
+                >
                   <button
                     type="button"
-                    onClick={() => {
-                      setEditingDir(dir);
-                      setDirModalName(dir.name);
-                      setDirModalOpen(true);
-                    }}
-                    title="重命名目录"
+                    onClick={() => setActiveDirId(dir.id)}
+                    className="flex min-w-0 flex-1 items-center gap-1.5 text-left font-medium"
                   >
-                    <Edit3 className="h-3 w-3" />
+                    <Folder className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">{dir.name}</span>
                   </button>
-                  <button type="button" onClick={() => void handleDeleteDir(dir.id)} title="删除目录">
-                    <Trash2 className="h-3 w-3" style={{ color: 'var(--wb-err-ink)' }} />
-                  </button>
-                </div>
-              </div>
-            ))}
-
-            <div className="my-2 border-t" style={{ borderColor: 'var(--wb-border)' }} />
-
-            {visibleFiles.length === 0 ? (
-              <p className="py-6 text-center" style={{ color: 'var(--wb-ink-muted)' }}>当前目录暂无文件</p>
-            ) : (
-              <ul className="space-y-0.5">
-                {visibleFiles.map((file) => {
-                  const name = getFileName(file);
-                  const active = file.id === activeFileId;
-                  return (
-                    <li
-                      key={file.id}
-                      className="group flex items-center justify-between gap-1 rounded-md px-2 py-1.5"
-                      style={{
-                        backgroundColor: active ? 'var(--wb-accent-soft)' : 'transparent',
-                        color: active ? 'var(--wb-accent-ink)' : 'var(--wb-ink)',
+                  <div className="hidden gap-1 group-hover:flex">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingDir(dir);
+                        setDirModalName(dir.name);
+                        setDirModalOpen(true);
                       }}
+                      title="重命名目录"
                     >
-                      <button
-                        type="button"
-                        onClick={() => selectFile(file.id)}
-                        className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
-                      >
-                        <FileText className="h-3.5 w-3.5 shrink-0" />
-                        <span className="truncate">{name}</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="hidden shrink-0 opacity-75 hover:opacity-100 group-hover:inline-flex"
-                        onClick={() => setDeleteFileTarget(file)}
-                        title="移出知识库"
-                      >
-                        <Trash2 className="h-3 w-3" style={{ color: 'var(--wb-err-ink)' }} />
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </div>
-        </aside>
+                      <Edit3 className="h-3 w-3" />
+                    </button>
+                    <button type="button" onClick={() => void handleDeleteDir(dir.id)} title="删除目录">
+                      <Trash2 className="h-3 w-3" style={{ color: 'var(--wb-err-ink)' }} />
+                    </button>
+                  </div>
+                </div>
+              ))}
 
-        {/* Center Document Viewer / Editor */}
-        <section className="flex min-w-0 flex-1 flex-col overflow-hidden" style={{ backgroundColor: 'var(--wb-canvas)' }}>
+              <div className="my-2 border-t" style={{ borderColor: 'var(--wb-border)' }} />
+
+              {visibleFiles.length === 0 ? (
+                <p className="py-6 text-center" style={{ color: 'var(--wb-ink-muted)' }}>当前目录暂无文件</p>
+              ) : (
+                <ul className="space-y-0.5">
+                  {visibleFiles.map((file) => {
+                    const name = getFileName(file);
+                    const active = file.id === activeFileId;
+                    return (
+                      <li
+                        key={file.id}
+                        className="group flex items-center justify-between gap-1 rounded-md px-2 py-1.5"
+                        style={{
+                          backgroundColor: active ? 'var(--wb-accent-soft)' : 'transparent',
+                          color: active ? 'var(--wb-accent-ink)' : 'var(--wb-ink)',
+                        }}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => selectFile(file.id)}
+                          className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
+                        >
+                          <FileText className="h-3.5 w-3.5 shrink-0" />
+                          <span className="truncate">{name}</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="hidden shrink-0 opacity-75 hover:opacity-100 group-hover:inline-flex"
+                          onClick={() => setDeleteFileTarget(file)}
+                          title="移出知识库"
+                        >
+                          <Trash2 className="h-3 w-3" style={{ color: 'var(--wb-err-ink)' }} />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          </aside>
+        )}
+
+        {/* Center Document Studio (becomes fixed fullscreen in Zen mode) */}
+        <section
+          className={
+            fullscreen
+              ? 'fixed inset-0 z-40 flex flex-col overflow-hidden'
+              : `${activeFile ? 'flex' : 'hidden md:flex'} min-w-0 flex-1 flex-col overflow-hidden`
+          }
+          style={{ backgroundColor: 'var(--wb-surface)' }}
+        >
           {!activeFile ? (
-            <div className="flex h-full flex-col items-center justify-center p-6 text-center">
+            <div className="flex h-full flex-col items-center justify-center p-6 text-center" style={{ backgroundColor: 'var(--wb-canvas)' }}>
               <FileText className="mb-3 h-10 w-10" style={{ color: 'var(--wb-border-strong)' }} />
-              <p className="text-sm font-medium" style={{ color: 'var(--wb-ink-secondary)' }}>从左侧选择一个文件查看或编辑</p>
-              <p className="mt-1 text-xs" style={{ color: 'var(--wb-ink-muted)' }}>支持 Markdown 原地编辑、版本 Diff、PDF / PPT / 图片预览。</p>
+              <p className="wb-serif text-base font-medium" style={{ color: 'var(--wb-ink-secondary)' }}>
+                从左侧选取一卷文档开始阅读
+              </p>
+              <p className="mt-1 text-xs" style={{ color: 'var(--wb-ink-muted)' }}>
+                支持一键全屏 (F)、目录大纲、KaTeX 公式、代码复制、版本 Diff 与 PDF/PPT/图片预览。
+              </p>
             </div>
           ) : (
             <>
+              {/* Reading Progress Hairline */}
+              {!docEditMode && !isImageFile(activeName) && !isPdfFile(activeName) && (
+                <div className="h-[2px] w-full shrink-0" style={{ backgroundColor: 'var(--wb-border)' }}>
+                  <div className="wb-progress-bar" style={{ width: `${Math.round(readProgress * 100)}%` }} />
+                </div>
+              )}
+
+              {/* Document Toolbar */}
               <div
-                className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2"
+                className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-4 py-2"
                 style={{ backgroundColor: 'var(--wb-surface)', borderColor: 'var(--wb-border)' }}
               >
                 <div className="flex min-w-0 items-center gap-2">
-                  <span className="truncate text-sm font-semibold">{activeName}</span>
+                  <span className="wb-serif truncate text-sm font-semibold md:text-[15px]" title={activeName}>
+                    {activeName}
+                  </span>
                   {docVersion !== undefined && <Badge tone="neutral">v{docVersion}</Badge>}
                   {activeFile.meta?.size ? (
-                    <span className="text-xs" style={{ color: 'var(--wb-ink-muted)' }}>{formatBytes(activeFile.meta.size)}</span>
+                    <span className="hidden text-xs sm:inline" style={{ color: 'var(--wb-ink-muted)' }}>
+                      {formatBytes(activeFile.meta.size)}
+                    </span>
                   ) : null}
                   {dirty && <Badge tone="warn">未保存</Badge>}
                 </div>
-                <div className="flex items-center gap-1.5">
-                  {directories.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {!fullscreen && directories.length > 0 && (
                     <select
-                      className="wb-input w-auto py-1 text-xs"
+                      className="wb-input hidden w-auto py-1 text-xs sm:block"
                       value={getFileDirId(activeFile) || '__root__'}
                       onChange={(e) => void handleMoveFile(activeFile.id, e.target.value)}
                       aria-label="移动到目录"
@@ -594,6 +760,19 @@ export function KnowledgeDetailPage() {
                         <option key={d.id} value={d.id}>{d.name}</option>
                       ))}
                     </select>
+                  )}
+                  {headings.length > 0 && !docEditMode && (
+                    <button
+                      type="button"
+                      className="wb-btn wb-btn-secondary wb-btn-sm"
+                      onClick={() => {
+                        setInspectorTab('toc');
+                        setInspectorOpen((v) => !v);
+                      }}
+                    >
+                      <ListTree className="h-3.5 w-3.5" />
+                      <span className="hidden sm:inline">大纲</span>
+                    </button>
                   )}
                   {docEditable && (
                     <button
@@ -615,6 +794,17 @@ export function KnowledgeDetailPage() {
                       保存版本
                     </button>
                   )}
+                  {fullscreen && <ReadingPopover compact />}
+                  <button
+                    type="button"
+                    className="wb-btn wb-btn-secondary wb-btn-sm"
+                    onClick={toggleFullscreen}
+                    title={fullscreen ? '退出全屏 (Esc)' : '全屏沉浸阅读 (F)'}
+                    aria-label={fullscreen ? '退出全屏' : '全屏沉浸阅读'}
+                  >
+                    {fullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+                    <span className="hidden sm:inline">{fullscreen ? '退出' : '全屏'}</span>
+                  </button>
                   <a
                     href={getFileContentUrl(activeFile.id)}
                     download={activeName}
@@ -626,9 +816,15 @@ export function KnowledgeDetailPage() {
                 </div>
               </div>
 
-              <div className="min-h-0 flex-1 overflow-auto p-4 md:p-6">
+              {/* Scrollable Reading Body */}
+              <div
+                ref={scrollRef}
+                onScroll={handleReaderScroll}
+                className={`min-h-0 flex-1 overflow-auto ${isPdfFile(activeName) ? 'p-2 md:p-4' : 'px-5 py-8 md:px-10 md:py-12'}`}
+                style={{ backgroundColor: 'var(--wb-surface)' }}
+              >
                 {compareContent !== null ? (
-                  <div className="space-y-3">
+                  <div className="mx-auto w-full space-y-3" style={{ maxWidth: 'var(--wb-read-measure)' }}>
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-semibold">对比版本 v{selectedVersion} 与当前内容</span>
                       <button type="button" className="wb-btn wb-btn-secondary wb-btn-sm" onClick={() => setCompareContent(null)}>
@@ -644,28 +840,46 @@ export function KnowledgeDetailPage() {
                   </div>
                 ) : isImageFile(activeName) ? (
                   <div className="flex justify-center">
-                    <img src={getFileContentUrl(activeFile.id)} alt={activeName} className="max-h-[75vh] rounded-lg border object-contain" style={{ borderColor: 'var(--wb-border)' }} />
+                    <img
+                      src={getFileContentUrl(activeFile.id)}
+                      alt={activeName}
+                      onClick={() => setImageZoom(getFileContentUrl(activeFile.id))}
+                      className="max-h-[82vh] cursor-zoom-in rounded-xl border object-contain"
+                      style={{ borderColor: 'var(--wb-border)' }}
+                    />
                   </div>
                 ) : isPdfFile(activeName) ? (
                   <iframe
                     src={getFileContentUrl(activeFile.id)}
                     title={activeName}
-                    className="h-[75vh] w-full rounded-lg border"
+                    className={`${fullscreen ? 'h-[calc(100vh-76px)]' : 'h-[78vh]'} w-full rounded-lg border`}
                     style={{ borderColor: 'var(--wb-border)', backgroundColor: '#ffffff' }}
                   />
                 ) : docLoading ? (
-                  <LoadingState label="读取文件内容…" />
+                  <LoadingState label="展开文档…" />
                 ) : docEditMode ? (
-                  <textarea
-                    value={docContent}
-                    onChange={(e) => setDocContent(e.target.value)}
-                    className="h-full min-h-[420px] w-full resize-y rounded-lg border p-4 font-mono text-sm leading-6 outline-none"
-                    style={{ backgroundColor: 'var(--wb-surface)', color: 'var(--wb-ink)', borderColor: 'var(--wb-border-strong)' }}
-                  />
+                  <div className="mx-auto h-full w-full" style={{ maxWidth: 'var(--wb-read-measure)' }}>
+                    <textarea
+                      value={docContent}
+                      onChange={(e) => setDocContent(e.target.value)}
+                      className="h-full min-h-[520px] w-full resize-y rounded-xl border p-5 outline-none"
+                      style={{
+                        backgroundColor: 'var(--wb-surface)',
+                        color: 'var(--wb-ink)',
+                        borderColor: 'var(--wb-border-strong)',
+                        fontFamily: 'var(--wb-read-font)',
+                        fontSize: 'var(--wb-read-size)',
+                        lineHeight: 'var(--wb-read-lh)',
+                      }}
+                    />
+                  </div>
                 ) : (
-                  <div className="mx-auto max-w-3xl space-y-4">
+                  <article className="mx-auto w-full space-y-5" style={{ maxWidth: 'var(--wb-read-measure)' }}>
                     {isPptFile(activeName) && (
-                      <div className="flex items-center justify-between rounded-lg border px-3 py-2 text-xs" style={{ backgroundColor: 'var(--wb-surface)', borderColor: 'var(--wb-border)' }}>
+                      <div
+                        className="flex items-center justify-between rounded-lg border px-3.5 py-2 text-xs"
+                        style={{ backgroundColor: 'var(--wb-surface-subtle)', borderColor: 'var(--wb-border)' }}
+                      >
                         <span>以下为服务端抽取的文本视图。</span>
                         <a href={getFilePreviewUrl(activeFile.id)} target="_blank" rel="noreferrer" className="font-medium underline" style={{ color: 'var(--wb-accent-ink)' }}>
                           打开幻灯片预览
@@ -673,52 +887,65 @@ export function KnowledgeDetailPage() {
                       </div>
                     )}
                     {isMarkdownFile(activeName) ? (
-                      <MarkdownView content={docContent || '（空文档）'} />
+                      <MarkdownView content={docContent || '（空文档）'} onHeadingsChange={setHeadings} />
                     ) : (
-                      <pre className="whitespace-pre-wrap break-words rounded-lg border p-4 font-mono text-xs leading-6" style={{ backgroundColor: 'var(--wb-surface)', borderColor: 'var(--wb-border)' }}>
+                      <pre
+                        className="whitespace-pre-wrap break-words rounded-xl border p-5 text-sm leading-7"
+                        style={{ backgroundColor: 'var(--wb-code-bg)', borderColor: 'var(--wb-border)', fontFamily: 'var(--wb-read-font)' }}
+                      >
                         {docContent || '（无可显示的文本内容）'}
                       </pre>
                     )}
-                  </div>
+                  </article>
                 )}
               </div>
             </>
           )}
         </section>
 
-        {/* Right Inspector Drawer */}
+        {/* Right Collapsible Inspector Drawer (TOC / Versions / Health / RAG) */}
         {inspectorOpen && (
           <aside
-            className="hidden w-72 shrink-0 flex-col border-l lg:flex xl:w-80"
+            className="fixed inset-y-0 right-0 z-50 flex w-72 shrink-0 flex-col border-l shadow-xl lg:static lg:z-auto lg:shadow-none xl:w-80"
             style={{ backgroundColor: 'var(--wb-surface)', borderColor: 'var(--wb-border)' }}
           >
-            <div className="flex border-b" style={{ borderColor: 'var(--wb-border)' }}>
-              {([
-                { id: 'versions', label: '版本', icon: History },
-                { id: 'health', label: '健康/关联', icon: Activity },
-                { id: 'search', label: '检索测试', icon: Search },
-              ] as const).map((tab) => {
-                const Icon = tab.icon;
-                const active = inspectorTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setInspectorTab(tab.id)}
-                    className="flex flex-1 items-center justify-center gap-1 border-b-2 px-2 py-2.5 text-xs font-medium"
-                    style={{
-                      borderColor: active ? 'var(--wb-accent)' : 'transparent',
-                      color: active ? 'var(--wb-accent-ink)' : 'var(--wb-ink-muted)',
-                    }}
-                  >
-                    <Icon className="h-3.5 w-3.5" />
-                    {tab.label}
-                  </button>
-                );
-              })}
+            <div className="flex items-center justify-between border-b px-2" style={{ borderColor: 'var(--wb-border)' }}>
+              <div className="flex flex-1">
+                {([
+                  { id: 'toc', label: '大纲', icon: ListTree },
+                  { id: 'versions', label: '版本', icon: History },
+                  { id: 'health', label: '健康', icon: Activity },
+                  { id: 'search', label: '检索', icon: Search },
+                ] as const).map((tab) => {
+                  const Icon = tab.icon;
+                  const active = inspectorTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setInspectorTab(tab.id)}
+                      className="flex flex-1 items-center justify-center gap-1 border-b-2 px-1.5 py-2.5 text-[11px] font-medium"
+                      style={{
+                        borderColor: active ? 'var(--wb-accent)' : 'transparent',
+                        color: active ? 'var(--wb-accent-ink)' : 'var(--wb-ink-muted)',
+                      }}
+                    >
+                      <Icon className="h-3.5 w-3.5" />
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <button type="button" className="wb-btn wb-btn-ghost p-1 lg:hidden" onClick={() => setInspectorOpen(false)} aria-label="关闭侧栏">
+                <X className="h-3.5 w-3.5" />
+              </button>
             </div>
 
             <div className="flex-1 overflow-y-auto p-3 text-xs">
+              {inspectorTab === 'toc' && (
+                <TableOfContents headings={headings} activeId={activeHeadingId} onSelect={jumpToHeading} />
+              )}
+
               {inspectorTab === 'versions' && (
                 !activeFile ? (
                   <p className="py-6 text-center" style={{ color: 'var(--wb-ink-muted)' }}>请选择一个文件查看版本历史</p>
@@ -824,6 +1051,8 @@ export function KnowledgeDetailPage() {
           </aside>
         )}
       </div>
+
+      <ImageLightbox src={imageZoom} alt={activeName} onClose={() => setImageZoom(null)} />
 
       <Modal open={dirModalOpen} title={editingDir ? '重命名目录' : '新建目录'} onClose={() => setDirModalOpen(false)}>
         <form onSubmit={(e) => void handleSaveDir(e)} className="space-y-4">

@@ -23,6 +23,12 @@ import {
   Unlink,
   Loader2,
   RotateCcw,
+  Maximize2,
+  Minimize2,
+  PanelLeft,
+  ListTree,
+  Edit3,
+  Eye,
 } from 'lucide-react';
 import {
   addNoteTag,
@@ -40,11 +46,18 @@ import { getAggregatedNote } from '../api/workbench';
 import { listKnowledgeBases } from '../api/knowledge';
 import { apiRequest } from '../api/client';
 import type { KnowledgeBaseItem, NoteItem, TagItem } from '../api/types';
-import { extractNoteMarkdown, formatRelativeTime } from '../lib/format';
+import { extractNoteMarkdown, formatRelativeTime, type RichMarkdownHeading } from '../lib/format';
+import {
+  getLocalReadProgress,
+  saveLastRead,
+  syncReadingProgressToServer,
+} from '../lib/reading';
 import { Badge, ConfirmDialog, ErrorBanner, LoadingState } from '../components/ui';
 import { MarkdownView } from '../components/MarkdownView';
+import { TableOfContents } from '../components/TableOfContents';
+import { ReadingPopover } from '../components/ReadingPopover';
 
-type EditorMode = 'edit' | 'split' | 'read';
+type EditorMode = 'read' | 'edit' | 'split';
 
 interface LocalDraft {
   title: string;
@@ -59,10 +72,13 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
   const navigate = useNavigate();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const syncTimerRef = useRef<number | null>(null);
 
   const [notes, setNotes] = useState<NoteItem[]>([]);
   const [listLoading, setListLoading] = useState(true);
   const [listQuery, setListQuery] = useState('');
+  const [listOpen, setListOpen] = useState(true);
 
   const [activeNote, setActiveNote] = useState<NoteItem | null>(null);
   const [title, setTitle] = useState('');
@@ -75,7 +91,14 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
   const [linkDrawerOpen, setLinkDrawerOpen] = useState(false);
   const [selectedKbId, setSelectedKbId] = useState('');
 
-  const [mode, setMode] = useState<EditorMode>('split');
+  // Reading-first: existing notes open in Read mode; new notes open in Edit mode
+  const [mode, setMode] = useState<EditorMode>(isNew ? 'edit' : 'read');
+  const [fullscreen, setFullscreen] = useState(false);
+  const [tocOpen, setTocOpen] = useState(false);
+  const [headings, setHeadings] = useState<RichMarkdownHeading[]>([]);
+  const [activeHeadingId, setActiveHeadingId] = useState<string | null>(null);
+  const [readProgress, setReadProgress] = useState(0);
+
   const [detailLoading, setDetailLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -85,6 +108,45 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
 
   const effectiveId = isNew ? 'new' : id || null;
   const dirty = title !== savedSnapshot.title || content !== savedSnapshot.content;
+
+  const toggleFullscreen = useCallback(() => {
+    const el = scrollRef.current;
+    const ratio = el && el.scrollHeight > el.clientHeight
+      ? el.scrollTop / (el.scrollHeight - el.clientHeight)
+      : 0;
+    setFullscreen((prev) => !prev);
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        const next = scrollRef.current;
+        if (next && next.scrollHeight > next.clientHeight) {
+          next.scrollTop = ratio * (next.scrollHeight - next.clientHeight);
+        }
+      });
+    });
+  }, []);
+
+  // Keyboard shortcuts: F enters/toggles fullscreen when not typing; Esc exits fullscreen
+  useEffect(() => {
+    if (!effectiveId) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const typing =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+      if (e.key === 'Escape' && fullscreen) {
+        e.preventDefault();
+        toggleFullscreen();
+      } else if (!typing && !e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        toggleFullscreen();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [effectiveId, fullscreen, toggleFullscreen]);
 
   const loadList = useCallback(async () => {
     try {
@@ -108,6 +170,8 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
     setError(null);
     setNotice(null);
     setPendingDraft(null);
+    setHeadings([]);
+    setActiveHeadingId(null);
     if (isNew) {
       setActiveNote(null);
       setTitle('');
@@ -116,6 +180,7 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
       setTags([]);
       setLinkedKbs([]);
       setMode('edit');
+      setReadProgress(0);
       try {
         const raw = localStorage.getItem(draftKey('new'));
         if (raw) {
@@ -133,6 +198,7 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
     }
     let cancelled = false;
     setDetailLoading(true);
+    setMode('read');
     getAggregatedNote(id)
       .then((res) => {
         if (cancelled) return;
@@ -143,6 +209,16 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
         setSavedSnapshot({ title: res.note.title || '', content: md });
         setTags(res.tags || []);
         setLinkedKbs(res.linked_knowledge?.links || []);
+        const prevProg = getLocalReadProgress('note', id);
+        setReadProgress(prevProg);
+        saveLastRead({
+          kind: 'note',
+          id,
+          title: res.note.title || '未命名笔记',
+          url: `/notes/${id}`,
+          progress: prevProg,
+          updatedAt: Date.now(),
+        });
         try {
           const raw = localStorage.getItem(draftKey(id));
           if (raw) {
@@ -179,6 +255,47 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
     }, 500);
     return () => clearTimeout(timer);
   }, [effectiveId, dirty, title, content]);
+
+  const handleReaderScroll = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const max = el.scrollHeight - el.clientHeight;
+    const ratio = max > 0 ? Math.max(0, Math.min(1, el.scrollTop / max)) : 1;
+    setReadProgress(ratio);
+
+    if (headings.length > 0) {
+      let currentId = headings[0].id;
+      const containerTop = el.getBoundingClientRect().top;
+      for (const h of headings) {
+        const node = el.querySelector(`#${CSS.escape(h.id)}`);
+        if (node && node.getBoundingClientRect().top - containerTop <= 110) {
+          currentId = h.id;
+        }
+      }
+      setActiveHeadingId(currentId);
+    }
+
+    if (activeNote) {
+      saveLastRead({
+        kind: 'note',
+        id: activeNote.id,
+        title: title || activeNote.title || '未命名笔记',
+        url: `/notes/${activeNote.id}`,
+        progress: ratio,
+        updatedAt: Date.now(),
+      });
+      if (syncTimerRef.current) window.clearTimeout(syncTimerRef.current);
+      syncTimerRef.current = window.setTimeout(() => {
+        void syncReadingProgressToServer('note', activeNote.id, ratio);
+      }, 900);
+    }
+  };
+
+  const jumpToHeading = (headingId: string) => {
+    const node = scrollRef.current?.querySelector(`#${CSS.escape(headingId)}`);
+    node?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setActiveHeadingId(headingId);
+  };
 
   const filteredNotes = useMemo(() => {
     const q = listQuery.trim().toLowerCase();
@@ -354,135 +471,220 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
 
   return (
     <div className="flex h-full min-h-0 w-full overflow-hidden">
-      {/* Notes List Pane */}
-      <aside
-        className={`${showEditorOnMobile ? 'hidden md:flex' : 'flex'} w-full shrink-0 flex-col border-r md:w-72 lg:w-80`}
-        style={{ backgroundColor: 'var(--wb-surface)', borderColor: 'var(--wb-border)' }}
-      >
-        <div className="flex items-center justify-between border-b px-3 py-3" style={{ borderColor: 'var(--wb-border)' }}>
-          <h1 className="text-sm font-semibold">笔记 ({notes.length})</h1>
-          <Link to="/notes/new" className="wb-btn wb-btn-primary wb-btn-sm">
-            <Plus className="h-3.5 w-3.5" />
-            新建
-          </Link>
-        </div>
-        <div className="border-b p-2.5" style={{ borderColor: 'var(--wb-border)' }}>
-          <div className="relative">
-            <Search className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5" style={{ color: 'var(--wb-ink-muted)' }} />
-            <input
-              type="search"
-              className="wb-input pl-8 py-1.5 text-xs"
-              placeholder="筛选笔记…"
-              value={listQuery}
-              onChange={(e) => setListQuery(e.target.value)}
-            />
+      {/* Collapsible Notes List Pane */}
+      {!fullscreen && listOpen && (
+        <aside
+          className={`${showEditorOnMobile ? 'hidden md:flex' : 'flex'} w-full shrink-0 flex-col border-r md:w-72`}
+          style={{ backgroundColor: 'var(--wb-surface)', borderColor: 'var(--wb-border)' }}
+        >
+          <div className="flex items-center justify-between border-b px-3 py-3" style={{ borderColor: 'var(--wb-border)' }}>
+            <h1 className="wb-serif text-sm font-semibold">笔记 ({notes.length})</h1>
+            <Link to="/notes/new" className="wb-btn wb-btn-primary wb-btn-sm">
+              <Plus className="h-3.5 w-3.5" />
+              新建
+            </Link>
           </div>
-        </div>
-        <div className="flex-1 overflow-y-auto p-2">
-          {listLoading ? (
-            <LoadingState label="加载列表…" />
-          ) : filteredNotes.length === 0 ? (
-            <p className="py-10 text-center text-xs" style={{ color: 'var(--wb-ink-muted)' }}>
-              {listQuery ? '没有匹配的笔记' : '还没有笔记，点右上角新建'}
-            </p>
-          ) : (
-            <ul className="space-y-1">
-              {filteredNotes.map((item) => {
-                const active = item.id === id;
-                return (
-                  <li key={item.id}>
-                    <Link
-                      to={`/notes/${item.id}`}
-                      className="block rounded-lg border px-3 py-2.5 transition"
-                      style={{
-                        backgroundColor: active ? 'var(--wb-accent-soft)' : 'transparent',
-                        borderColor: active ? 'var(--wb-accent)' : 'transparent',
-                      }}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium" style={{ color: active ? 'var(--wb-accent-ink)' : 'var(--wb-ink)' }}>
-                          {item.is_pinned && <Pin className="h-3 w-3 shrink-0" />}
-                          <span className="truncate">{item.title || '未命名笔记'}</span>
-                        </span>
-                        <span className="shrink-0 text-[11px]" style={{ color: 'var(--wb-ink-muted)' }}>
-                          {formatRelativeTime(item.updated_at)}
-                        </span>
-                      </div>
-                      <p className="mt-0.5 line-clamp-1 text-xs" style={{ color: 'var(--wb-ink-muted)' }}>
-                        {extractNoteMarkdown(item).slice(0, 80) || '空白笔记'}
-                      </p>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
-      </aside>
+          <div className="border-b p-2.5" style={{ borderColor: 'var(--wb-border)' }}>
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5" style={{ color: 'var(--wb-ink-muted)' }} />
+              <input
+                type="search"
+                className="wb-input py-1.5 pl-8 text-xs"
+                placeholder="筛选笔记…"
+                value={listQuery}
+                onChange={(e) => setListQuery(e.target.value)}
+              />
+            </div>
+          </div>
+          <div className="flex-1 overflow-y-auto p-2">
+            {listLoading ? (
+              <LoadingState label="加载列表…" />
+            ) : filteredNotes.length === 0 ? (
+              <p className="py-10 text-center text-xs" style={{ color: 'var(--wb-ink-muted)' }}>
+                {listQuery ? '没有匹配的笔记' : '还没有笔记，点右上角新建'}
+              </p>
+            ) : (
+              <ul className="space-y-1">
+                {filteredNotes.map((item) => {
+                  const active = item.id === id;
+                  return (
+                    <li key={item.id}>
+                      <Link
+                        to={`/notes/${item.id}`}
+                        className="block rounded-lg border px-3 py-2.5 transition"
+                        style={{
+                          backgroundColor: active ? 'var(--wb-accent-soft)' : 'transparent',
+                          borderColor: active ? 'var(--wb-accent)' : 'transparent',
+                        }}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className="flex min-w-0 items-center gap-1.5 text-sm font-medium"
+                            style={{ color: active ? 'var(--wb-accent-ink)' : 'var(--wb-ink)' }}
+                          >
+                            {item.is_pinned && <Pin className="h-3 w-3 shrink-0" />}
+                            <span className="truncate">{item.title || '未命名笔记'}</span>
+                          </span>
+                          <span className="shrink-0 text-[11px]" style={{ color: 'var(--wb-ink-muted)' }}>
+                            {formatRelativeTime(item.updated_at)}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 line-clamp-1 text-xs" style={{ color: 'var(--wb-ink-muted)' }}>
+                          {extractNoteMarkdown(item).slice(0, 80) || '空白笔记'}
+                        </p>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        </aside>
+      )}
 
-      {/* Editor Pane */}
-      <section className={`${showEditorOnMobile ? 'flex' : 'hidden md:flex'} min-w-0 flex-1 flex-col overflow-hidden`}>
+      {/* Main Reader / Editor Surface (becomes fixed fullscreen in Zen mode) */}
+      <section
+        className={
+          fullscreen
+            ? 'fixed inset-0 z-40 flex flex-col overflow-hidden'
+            : `${showEditorOnMobile ? 'flex' : 'hidden md:flex'} min-w-0 flex-1 flex-col overflow-hidden`
+        }
+        style={{ backgroundColor: 'var(--wb-surface)' }}
+      >
         {!effectiveId ? (
-          <div className="flex h-full flex-col items-center justify-center p-6 text-center">
-            <p className="text-sm font-medium" style={{ color: 'var(--wb-ink-secondary)' }}>选择一篇笔记开始阅读或编辑</p>
+          <div className="flex h-full flex-col items-center justify-center p-6 text-center" style={{ backgroundColor: 'var(--wb-canvas)' }}>
+            <p className="wb-serif text-base font-medium" style={{ color: 'var(--wb-ink-secondary)' }}>
+              选择一篇笔记静心阅读，或新建一页随笔
+            </p>
             <Link to="/notes/new" className="wb-btn wb-btn-primary mt-4">
               <Plus className="h-4 w-4" />
               新建 Markdown 笔记
             </Link>
           </div>
         ) : detailLoading ? (
-          <LoadingState label="加载笔记…" />
+          <LoadingState label="展开纸页…" />
         ) : (
           <>
-            {/* Top Toolbar */}
-            <div
-              className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2.5 md:px-4"
+            {/* Reading Progress Hairline */}
+            {mode === 'read' && (
+              <div className="h-[2px] w-full shrink-0" style={{ backgroundColor: 'var(--wb-border)' }}>
+                <div className="wb-progress-bar" style={{ width: `${Math.round(readProgress * 100)}%` }} />
+              </div>
+            )}
+
+            {/* Compact Studio Toolbar */}
+            <header
+              className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 py-2 md:px-5"
               style={{ backgroundColor: 'var(--wb-surface)', borderColor: 'var(--wb-border)' }}
             >
-              <div className="flex min-w-0 flex-1 items-center gap-2">
-                <Link to="/notes" className="wb-btn wb-btn-ghost p-1.5 md:hidden" aria-label="返回列表">
-                  <ArrowLeft className="h-4 w-4" />
-                </Link>
-                <input
-                  type="text"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="笔记标题…"
-                  className="min-w-0 flex-1 bg-transparent text-base font-semibold outline-none"
-                  style={{ color: 'var(--wb-ink)' }}
-                />
+              <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                {!fullscreen && (
+                  <>
+                    <Link to="/notes" className="wb-btn wb-btn-ghost p-1.5 md:hidden" aria-label="返回列表">
+                      <ArrowLeft className="h-4 w-4" />
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => setListOpen((v) => !v)}
+                      className="wb-btn wb-btn-ghost hidden p-1.5 md:inline-flex"
+                      title={listOpen ? '收起笔记列表' : '展开笔记列表'}
+                      aria-label={listOpen ? '收起笔记列表' : '展开笔记列表'}
+                    >
+                      <PanelLeft className="h-4 w-4" />
+                    </button>
+                  </>
+                )}
+                {mode === 'read' ? (
+                  <span className="wb-serif truncate text-sm font-semibold md:text-base">{title || '未命名笔记'}</span>
+                ) : (
+                  <input
+                    type="text"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="笔记标题…"
+                    className="wb-serif min-w-0 flex-1 bg-transparent text-sm font-semibold outline-none md:text-base"
+                    style={{ color: 'var(--wb-ink)' }}
+                  />
+                )}
                 {dirty && <Badge tone="warn">未保存</Badge>}
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
-                <div className="inline-flex rounded-lg border p-0.5" style={{ borderColor: 'var(--wb-border)' }}>
-                  {(['edit', 'split', 'read'] as EditorMode[]).map((m) => (
+                {mode === 'read' ? (
+                  <button
+                    type="button"
+                    onClick={() => setMode('edit')}
+                    className="wb-btn wb-btn-secondary wb-btn-sm"
+                  >
+                    <Edit3 className="h-3.5 w-3.5" />
+                    编辑
+                  </button>
+                ) : (
+                  <>
                     <button
-                      key={m}
                       type="button"
-                      onClick={() => setMode(m)}
-                      className="rounded-md px-2.5 py-1 text-xs font-medium"
-                      style={{
-                        backgroundColor: mode === m ? 'var(--wb-accent-soft)' : 'transparent',
-                        color: mode === m ? 'var(--wb-accent-ink)' : 'var(--wb-ink-muted)',
-                      }}
+                      onClick={() => setMode(mode === 'split' ? 'edit' : 'split')}
+                      className="wb-btn wb-btn-secondary wb-btn-sm hidden md:inline-flex"
                     >
-                      {m === 'edit' ? '编辑' : m === 'split' ? '分栏' : '阅读'}
+                      {mode === 'split' ? '单栏编辑' : '分栏预览'}
                     </button>
-                  ))}
-                </div>
+                    {activeNote && (
+                      <button
+                        type="button"
+                        onClick={() => setMode('read')}
+                        className="wb-btn wb-btn-secondary wb-btn-sm"
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                        阅读
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => void handleSave()}
+                      className="wb-btn wb-btn-primary wb-btn-sm"
+                      disabled={saving}
+                    >
+                      {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                      保存
+                    </button>
+                  </>
+                )}
 
-                {activeNote && (
+                {headings.length > 0 && mode !== 'edit' && (
+                  <button
+                    type="button"
+                    onClick={() => setTocOpen((v) => !v)}
+                    className="wb-btn wb-btn-secondary wb-btn-sm"
+                    title="文档目录大纲"
+                  >
+                    <ListTree className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">大纲</span>
+                  </button>
+                )}
+
+                <ReadingPopover compact />
+
+                <button
+                  type="button"
+                  onClick={toggleFullscreen}
+                  className="wb-btn wb-btn-secondary wb-btn-sm"
+                  title={fullscreen ? '退出全屏 (Esc)' : '全屏沉浸阅读 (F)'}
+                  aria-label={fullscreen ? '退出全屏' : '全屏沉浸阅读'}
+                >
+                  {fullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+                  <span className="hidden sm:inline">{fullscreen ? '退出' : '全屏'}</span>
+                </button>
+
+                {!fullscreen && activeNote && (
                   <>
                     <button
                       type="button"
                       onClick={() => setLinkDrawerOpen((v) => !v)}
-                      className="wb-btn wb-btn-secondary wb-btn-sm"
-                      title="知识库关联与同步"
+                      className="wb-btn wb-btn-ghost p-1.5"
+                      title="知识库关联"
+                      aria-label="知识库关联"
                     >
-                      <BookOpen className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline">关联</span>
-                      {linkedKbs.length > 0 && <span>({linkedKbs.length})</span>}
+                      <BookOpen className="h-4 w-4" />
                     </button>
                     <button
                       type="button"
@@ -505,113 +707,64 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
                     </button>
                   </>
                 )}
-
-                <button
-                  type="button"
-                  onClick={() => void handleSave()}
-                  className="wb-btn wb-btn-primary wb-btn-sm"
-                  disabled={saving}
-                >
-                  {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-                  保存
-                </button>
               </div>
-            </div>
+            </header>
 
             {/* Alerts & Draft Recovery */}
-            <div className="space-y-2 px-3 pt-2 md:px-4">
-              <ErrorBanner message={error} onDismiss={() => setError(null)} />
-              {notice && (
-                <div
-                  className="flex items-center justify-between rounded-lg px-3 py-1.5 text-xs"
-                  style={{ backgroundColor: 'var(--wb-ok-bg)', color: 'var(--wb-ok-ink)' }}
-                >
-                  <span>{notice}</span>
-                  <button type="button" onClick={() => setNotice(null)} aria-label="关闭">
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              )}
-              {pendingDraft && (
-                <div
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs"
-                  style={{ backgroundColor: 'var(--wb-warn-bg)', color: 'var(--wb-warn-ink)', borderColor: 'var(--wb-warn-ink)' }}
-                >
-                  <span className="flex items-center gap-1.5">
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    检测到未保存的本地草稿（{formatRelativeTime(pendingDraft.savedAt)}）
-                  </span>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      className="font-semibold underline"
-                      onClick={() => {
-                        setTitle(pendingDraft.title);
-                        setContent(pendingDraft.content);
-                        setPendingDraft(null);
-                      }}
-                    >
-                      恢复草稿
-                    </button>
-                    <button
-                      type="button"
-                      className="underline opacity-85"
-                      onClick={() => effectiveId && clearDraft(effectiveId)}
-                    >
-                      丢弃
+            {(error || notice || pendingDraft) && (
+              <div className="space-y-2 px-4 pt-2">
+                <ErrorBanner message={error} onDismiss={() => setError(null)} />
+                {notice && (
+                  <div
+                    className="flex items-center justify-between rounded-lg px-3 py-1.5 text-xs"
+                    style={{ backgroundColor: 'var(--wb-ok-bg)', color: 'var(--wb-ok-ink)' }}
+                  >
+                    <span>{notice}</span>
+                    <button type="button" onClick={() => setNotice(null)} aria-label="关闭">
+                      <X className="h-3.5 w-3.5" />
                     </button>
                   </div>
-                </div>
-              )}
-            </div>
-
-            {/* Tag bar */}
-            {activeNote && (
-              <div className="flex flex-wrap items-center gap-1.5 border-b px-3 py-2 md:px-4" style={{ borderColor: 'var(--wb-border)' }}>
-                <Tag className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--wb-ink-muted)' }} />
-                {tags.map((t) => (
-                  <span
-                    key={t.id || t.name}
-                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs"
-                    style={{ backgroundColor: 'var(--wb-surface-subtle)', color: 'var(--wb-ink-secondary)' }}
+                )}
+                {pendingDraft && (
+                  <div
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs"
+                    style={{ backgroundColor: 'var(--wb-warn-bg)', color: 'var(--wb-warn-ink)', borderColor: 'var(--wb-warn-ink)' }}
                   >
-                    {t.name}
-                    <button
-                      type="button"
-                      onClick={() => void handleRemoveTag(t.name)}
-                      className="hover:opacity-70"
-                      aria-label={`移除标签 ${t.name}`}
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </span>
-                ))}
-                <form onSubmit={(e) => void handleAddTag(e)} className="inline-flex items-center gap-1">
-                  <input
-                    type="text"
-                    value={tagInput}
-                    onChange={(e) => setTagInput(e.target.value)}
-                    placeholder="+ 标签"
-                    className="w-24 rounded border bg-transparent px-1.5 py-0.5 text-xs outline-none"
-                    style={{ borderColor: 'var(--wb-border)', color: 'var(--wb-ink)' }}
-                  />
-                </form>
+                    <span className="flex items-center gap-1.5">
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      检测到未保存草稿（{formatRelativeTime(pendingDraft.savedAt)}）
+                    </span>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        className="font-semibold underline"
+                        onClick={() => {
+                          setTitle(pendingDraft.title);
+                          setContent(pendingDraft.content);
+                          setPendingDraft(null);
+                          setMode('edit');
+                        }}
+                      >
+                        恢复并编辑
+                      </button>
+                      <button type="button" className="underline opacity-85" onClick={() => effectiveId && clearDraft(effectiveId)}>
+                        丢弃
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
             {/* Knowledge Link Drawer */}
-            {linkDrawerOpen && activeNote && (
+            {!fullscreen && linkDrawerOpen && activeNote && (
               <div
                 className="border-b px-4 py-3 text-xs"
                 style={{ backgroundColor: 'var(--wb-surface-subtle)', borderColor: 'var(--wb-border)' }}
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold">关联知识库：</span>
-                  <select
-                    className="wb-input w-auto py-1 text-xs"
-                    value={selectedKbId}
-                    onChange={(e) => setSelectedKbId(e.target.value)}
-                  >
+                  <select className="wb-input w-auto py-1 text-xs" value={selectedKbId} onChange={(e) => setSelectedKbId(e.target.value)}>
                     <option value="">选择知识库…</option>
                     {allKbs.map((kb) => (
                       <option key={kb.id} value={kb.id}>{kb.name}</option>
@@ -646,11 +799,11 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
               </div>
             )}
 
-            {/* Markdown Formatting Bar */}
+            {/* Markdown Formatting Bar (edit / split only) */}
             {mode !== 'read' && (
               <div
-                className="flex flex-wrap items-center gap-1 border-b px-3 py-1.5 md:px-4"
-                style={{ backgroundColor: 'var(--wb-surface)', borderColor: 'var(--wb-border)' }}
+                className="flex shrink-0 flex-wrap items-center gap-1 border-b px-3 py-1.5 md:px-5"
+                style={{ backgroundColor: 'var(--wb-surface-subtle)', borderColor: 'var(--wb-border)' }}
               >
                 <button type="button" className="wb-btn wb-btn-ghost p-1.5" onClick={() => insertSnippet('## ', '')} title="标题"><Heading2 className="h-3.5 w-3.5" /></button>
                 <button type="button" className="wb-btn wb-btn-ghost p-1.5" onClick={() => insertSnippet('**', '**')} title="加粗"><Bold className="h-3.5 w-3.5" /></button>
@@ -676,32 +829,106 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
               </div>
             )}
 
-            {/* Editor & Preview Body */}
-            <div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden" style={mode === 'split' ? { gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))' } : undefined}>
-              {mode !== 'read' && (
-                <textarea
-                  ref={textareaRef}
-                  value={content}
-                  onChange={(e) => setContent(e.target.value)}
-                  placeholder="使用 Markdown 开始写作…"
-                  className="h-full w-full resize-none border-r p-4 font-mono text-sm leading-6 outline-none"
-                  style={{
-                    backgroundColor: 'var(--wb-surface)',
-                    color: 'var(--wb-ink)',
-                    borderColor: mode === 'split' ? 'var(--wb-border)' : 'transparent',
-                  }}
-                />
-              )}
-              {mode !== 'edit' && (
-                <div className="h-full overflow-y-auto p-5" style={{ backgroundColor: 'var(--wb-canvas)' }}>
-                  <div className="mx-auto max-w-3xl">
+            {/* Main Body + Optional TOC Rail */}
+            <div className="relative flex min-h-0 flex-1 overflow-hidden">
+              {mode === 'read' ? (
+                <div
+                  ref={scrollRef}
+                  onScroll={handleReaderScroll}
+                  className="flex-1 overflow-y-auto px-5 py-8 md:px-10 md:py-12"
+                  style={{ backgroundColor: 'var(--wb-surface)' }}
+                >
+                  <article className="mx-auto w-full" style={{ maxWidth: 'var(--wb-read-measure)' }}>
+                    <h1 className="wb-serif mb-4 text-3xl font-bold leading-tight md:text-[2.1rem]">
+                      {title || '未命名笔记'}
+                    </h1>
+                    <div className="mb-8 flex flex-wrap items-center gap-x-3 gap-y-2 border-b pb-4 text-xs" style={{ borderColor: 'var(--wb-border)', color: 'var(--wb-ink-muted)' }}>
+                      {activeNote?.updated_at && <span>更新于 {formatRelativeTime(activeNote.updated_at)}</span>}
+                      <span>{content.length} 字</span>
+                      {tags.map((t) => (
+                        <span
+                          key={t.id || t.name}
+                          className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px]"
+                          style={{ backgroundColor: 'var(--wb-surface-subtle)', color: 'var(--wb-ink-secondary)' }}
+                        >
+                          <Tag className="h-2.5 w-2.5" />
+                          {t.name}
+                          <button type="button" onClick={() => void handleRemoveTag(t.name)} aria-label={`移除标签 ${t.name}`}>
+                            <X className="h-2.5 w-2.5" />
+                          </button>
+                        </span>
+                      ))}
+                      {activeNote && (
+                        <form onSubmit={(e) => void handleAddTag(e)} className="inline-flex">
+                          <input
+                            type="text"
+                            value={tagInput}
+                            onChange={(e) => setTagInput(e.target.value)}
+                            placeholder="+ 标签"
+                            className="w-20 rounded border bg-transparent px-1.5 py-0.5 text-[11px] outline-none"
+                            style={{ borderColor: 'var(--wb-border)', color: 'var(--wb-ink)' }}
+                          />
+                        </form>
+                      )}
+                    </div>
                     {content.trim() ? (
-                      <MarkdownView content={content} />
+                      <MarkdownView content={content} onHeadingsChange={setHeadings} />
                     ) : (
-                      <p className="text-sm" style={{ color: 'var(--wb-ink-muted)' }}>暂无预览内容</p>
+                      <p className="py-10 text-center text-sm" style={{ color: 'var(--wb-ink-muted)' }}>
+                        这一页还是空白，点击右上角「编辑」开始书写。
+                      </p>
                     )}
-                  </div>
+                  </article>
                 </div>
+              ) : (
+                <div
+                  className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden"
+                  style={mode === 'split' ? { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' } : undefined}
+                >
+                  <div className="flex min-h-0 justify-center overflow-y-auto border-r" style={{ borderColor: mode === 'split' ? 'var(--wb-border)' : 'transparent', backgroundColor: 'var(--wb-surface)' }}>
+                    <textarea
+                      ref={textareaRef}
+                      value={content}
+                      onChange={(e) => setContent(e.target.value)}
+                      placeholder="使用 Markdown 或 $LaTeX$ 开始写作…"
+                      className="h-full min-h-[420px] w-full resize-none bg-transparent px-5 py-6 outline-none md:px-10 md:py-8"
+                      style={{
+                        maxWidth: mode === 'edit' ? 'var(--wb-read-measure)' : 'none',
+                        color: 'var(--wb-ink)',
+                        fontFamily: mode === 'split' ? 'ui-monospace, SFMono-Regular, Menlo, monospace' : 'var(--wb-read-font)',
+                        fontSize: mode === 'split' ? '14px' : 'var(--wb-read-size)',
+                        lineHeight: 'var(--wb-read-lh)',
+                      }}
+                    />
+                  </div>
+                  {mode === 'split' && (
+                    <div ref={scrollRef} className="min-h-0 overflow-y-auto px-6 py-8" style={{ backgroundColor: 'var(--wb-surface)' }}>
+                      {content.trim() ? (
+                        <MarkdownView content={content} onHeadingsChange={setHeadings} />
+                      ) : (
+                        <p className="text-sm" style={{ color: 'var(--wb-ink-muted)' }}>暂无预览内容</p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Collapsible TOC Drawer */}
+              {tocOpen && mode !== 'edit' && (
+                <aside
+                  className="fixed inset-y-0 right-0 z-50 flex w-64 flex-col border-l p-4 shadow-xl lg:static lg:z-auto lg:shadow-none"
+                  style={{ backgroundColor: 'var(--wb-surface)', borderColor: 'var(--wb-border)' }}
+                >
+                  <div className="mb-3 flex items-center justify-between">
+                    <span className="text-xs font-semibold">本页大纲</span>
+                    <button type="button" onClick={() => setTocOpen(false)} className="wb-btn wb-btn-ghost p-1" aria-label="关闭大纲">
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                  <div className="flex-1 overflow-y-auto">
+                    <TableOfContents headings={headings} activeId={activeHeadingId} onSelect={jumpToHeading} />
+                  </div>
+                </aside>
               )}
             </div>
           </>

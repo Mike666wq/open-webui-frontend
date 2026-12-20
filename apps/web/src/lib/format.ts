@@ -1,17 +1,103 @@
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
+import katex from 'katex';
 
 marked.setOptions({
   breaks: true,
   gfm: true,
 });
 
-export function renderMarkdown(source: string): string {
-  const html = marked.parse(source || '', { async: false }) as string;
-  return DOMPurify.sanitize(html, {
-    USE_PROFILES: { html: true },
-    ADD_ATTR: ['target', 'rel'],
+export interface RichMarkdownHeading {
+  id: string;
+  level: number;
+  text: string;
+}
+
+function renderKatexOutsideCode(markdown: string): { text: string; tokens: Array<{ key: string; html: string }> } {
+  const tokens: Array<{ key: string; html: string }> = [];
+  const stash = (raw: string, displayMode: boolean) => {
+    const key = `@@WBKATEX_${tokens.length}@@`;
+    try {
+      const html = katex.renderToString(raw.trim(), { displayMode, throwOnError: false, strict: 'ignore' });
+      tokens.push({ key, html });
+    } catch {
+      tokens.push({ key, html: raw });
+    }
+    return key;
+  };
+
+  // Preserve fenced code blocks and inline code spans untouched.
+  const codeBlocks: Array<{ key: string; raw: string }> = [];
+  let text = markdown.replace(/(```[\s\S]*?```|~~~[\s\S]*?~~~|`[^`\n]+`)/g, (match) => {
+    const key = `@@WBCODE_${codeBlocks.length}@@`;
+    codeBlocks.push({ key, raw: match });
+    return key;
   });
+
+  // Display math $$...$$
+  text = text.replace(/\$\$([\s\S]+?)\$\$/g, (_m, expr: string) => `\n\n${stash(expr, true)}\n\n`);
+  // Inline math $...$ (avoid matching currency like $100 and $200 or empty $$)
+  text = text.replace(/(?<!\$)\$(?!\s)([^\n$]+?)(?<!\s)\$(?!\$)/g, (full, expr: string) => {
+    if (/^\d+(?:[.,]\d+)?$/.test(expr.trim())) return full;
+    return stash(expr, false);
+  });
+
+  for (const cb of codeBlocks) {
+    text = text.replace(cb.key, () => cb.raw);
+  }
+  return { text, tokens };
+}
+
+function postProcessHtml(html: string): { html: string; headings: RichMarkdownHeading[] } {
+  const headings: RichMarkdownHeading[] = [];
+  let headingCounter = 0;
+
+  let processed = html.replace(
+    /<h([1-3])([^>]*)>([\s\S]*?)<\/h\1>/gi,
+    (_full, levelStr: string, attrs: string, inner: string) => {
+      const level = Number(levelStr);
+      const id = `h-${headingCounter++}`;
+      const plainText = inner.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+      headings.push({ id, level, text: plainText || `章节 ${headingCounter}` });
+      const cleanAttrs = attrs.replace(/\s*id="[^"]*"/i, '');
+      return `<h${level}${cleanAttrs} id="${id}">${inner}</h${level}>`;
+    },
+  );
+
+  // Wrap tables for clean horizontal scrolling
+  processed = processed.replace(/<table([\s\S]*?)<\/table>/gi, '<div class="wb-table-wrap"><table$1</table></div>');
+
+  // Wrap fenced code blocks with dedicated header bar & copy button (never overlaps line 1)
+  processed = processed.replace(
+    /<pre><code(?:\s+class="language-([^"]*)")?>([\s\S]*?)<\/code><\/pre>/gi,
+    (_full, langRaw: string | undefined, codeInner: string) => {
+      const lang = (langRaw || 'text').replace(/[^a-zA-Z0-9_+#.-]/g, '') || 'text';
+      return `<div class="wb-code-block"><div class="wb-code-header"><span class="wb-code-lang">${lang}</span><button type="button" class="wb-code-copy">复制</button></div><pre><code class="language-${lang}">${codeInner}</code></pre></div>`;
+    },
+  );
+
+  return { html: processed, headings };
+}
+
+export function renderRichMarkdown(source: string): { html: string; headings: RichMarkdownHeading[] } {
+  const { text, tokens } = renderKatexOutsideCode(source || '');
+  let rawHtml = marked.parse(text, { async: false }) as string;
+
+  for (const tok of tokens) {
+    rawHtml = rawHtml.replace(tok.key, () => tok.html);
+  }
+
+  const sanitized = DOMPurify.sanitize(rawHtml, {
+    USE_PROFILES: { html: true, mathMl: true, svg: true },
+    ADD_ATTR: ['target', 'rel', 'aria-hidden', 'style', 'id', 'class'],
+    FORBID_TAGS: ['script', 'iframe', 'object', 'embed'],
+  });
+
+  return postProcessHtml(sanitized);
+}
+
+export function renderMarkdown(source: string): string {
+  return renderRichMarkdown(source).html;
 }
 
 export function formatBytes(bytes: number | null | undefined): string {
