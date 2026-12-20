@@ -17,6 +17,8 @@ import {
   AlertTriangle,
   Loader2,
   ShieldCheck,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -685,6 +687,72 @@ function RetrievalTab() {
           <h2 className="text-base font-semibold">Embedding 向量嵌入</h2>
           <Badge tone="accent">当前生效源：{data?.retrieval.effective_source || 'unconfigured'}</Badge>
         </div>
+        {data?.retrieval.effective_source === 'provider_assignment' ? (
+          <div className="space-y-3">
+            {(() => {
+              const rawModel = String(form.model ?? '');
+              const parts = rawModel.startsWith('provider:') ? rawModel.split(':') : [];
+              const displayModel = parts.length >= 3 ? parts.slice(2).join(':') : rawModel;
+              return (
+                <div className="rounded-lg border p-3 text-xs" style={{ borderColor: 'var(--wb-border)', backgroundColor: 'var(--wb-surface-subtle)' }}>
+                  <p style={{ color: 'var(--wb-ink-secondary)' }}>
+                    当前由「模型与服务调度 → 全局用途指派」统一管理，生效模型：
+                    <strong className="ml-1 font-mono" style={{ color: 'var(--wb-ink)' }}>{displayModel || '未指定'}</strong>
+                  </p>
+                  <button
+                    type="button"
+                    className="mt-2 font-medium underline"
+                    style={{ color: 'var(--wb-accent-ink)' }}
+                    onClick={() => {
+                      window.history.pushState({}, '', '/settings/models');
+                      window.dispatchEvent(new PopStateEvent('popstate'));
+                    }}
+                  >
+                    前往模型与服务调度修改 →
+                  </button>
+                </div>
+              );
+            })()}
+            <div className="grid gap-3 md:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-medium">批大小 (Batch Size)</label>
+                <input type="number" className="wb-input" value={Number(form.batch_size ?? 1)} onChange={(e) => setForm((f) => ({ ...f, batch_size: Number(e.target.value) }))} min={1} max={256} />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium">并发请求数</label>
+                <input type="number" className="wb-input" value={Number(form.concurrent_requests ?? 0)} onChange={(e) => setForm((f) => ({ ...f, concurrent_requests: Number(e.target.value) }))} min={0} max={64} />
+              </div>
+            </div>
+            <details className="rounded-lg border p-3 text-xs" style={{ borderColor: 'var(--wb-border)' }}>
+              <summary className="cursor-pointer font-medium" style={{ color: 'var(--wb-ink-secondary)' }}>
+                查看/修改旧版回退参数（当前未生效）
+              </summary>
+              <div className="mt-3 grid gap-3 md:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-medium">引擎</label>
+                  <select className="wb-input" value={String(form.engine ?? '')} onChange={(e) => setForm((f) => ({ ...f, engine: e.target.value }))}>
+                    <option value="openai">OpenAI 兼容</option>
+                    <option value="provider">服务商连接指派 (provider)</option>
+                    <option value="ollama">Ollama</option>
+                    <option value="">默认内置</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium">模型名</label>
+                  <input className="wb-input" value={String(form.model ?? '')} onChange={(e) => setForm((f) => ({ ...f, model: e.target.value }))} placeholder="text-embedding-qwen3-embedding-0.6b" />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium">API Base URL</label>
+                  <input className="wb-input" value={String(form.base_url ?? '')} onChange={(e) => setForm((f) => ({ ...f, base_url: e.target.value }))} placeholder="http://192.168.31.203:1234/v1" />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium">API Key（{data?.retrieval.embedding.api_key_configured ? '已配置，留空保持' : '未配置'}）</label>
+                  <input type="password" className="wb-input" value={String(form.api_key ?? '')} onChange={(e) => setForm((f) => ({ ...f, api_key: e.target.value }))} placeholder="留空不修改" />
+                </div>
+              </div>
+            </details>
+          </div>
+        ) : (
         <div className="grid gap-3 md:grid-cols-2">
           <div>
             <label className="mb-1 block text-xs font-medium">引擎</label>
@@ -716,6 +784,7 @@ function RetrievalTab() {
             <input type="number" className="wb-input" value={Number(form.concurrent_requests ?? 0)} onChange={(e) => setForm((f) => ({ ...f, concurrent_requests: Number(e.target.value) }))} min={0} max={64} />
           </div>
         </div>
+        )}
       </section>
 
       <section className="wb-card space-y-4 p-4 md:p-5">
@@ -800,9 +869,19 @@ function RetrievalTab() {
   );
 }
 
+const RECYCLE_TYPE_LABELS: Record<string, string> = {
+  knowledge_file: '知识库附件',
+  knowledge: '知识库',
+  note: '笔记',
+  recording: '录音',
+  file: '文件',
+};
+
 function ResourcesTab() {
   const [overview, setOverview] = useState<ResourcesOverview | null>(null);
   const [bin, setBin] = useState<RecycleBinEntry[]>([]);
+  const [binPage, setBinPage] = useState(1);
+  const BIN_PAGE_SIZE = 25;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -859,13 +938,16 @@ function ResourcesTab() {
           <p className="text-xs" style={{ color: 'var(--wb-ink-muted)' }}>回收站条目</p>
           <p className="mt-1 text-lg font-semibold tabular-nums">{overview?.recycled_count ?? bin.length}</p>
         </div>
-        <div className="wb-card p-4">
+        <div className="wb-card p-4" title="后台资源清理/物理删除失败记录数">
           <p className="text-xs" style={{ color: 'var(--wb-ink-muted)' }}>失败任务</p>
           <p className="mt-1 text-lg font-semibold tabular-nums">{overview?.failed_tasks ?? 0}</p>
+          {(overview?.failed_tasks ?? 0) > 0 && (
+            <p className="mt-0.5 text-[11px]" style={{ color: 'var(--wb-warn-ink)' }}>清理任务待重试</p>
+          )}
         </div>
       </div>
 
-      <section className="wb-card p-4 md:p-5">
+      <section className="wb-card min-w-0 p-4 md:p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-semibold">回收站 ({bin.length})</h2>
           <button type="button" className="wb-btn wb-btn-secondary wb-btn-sm" onClick={() => setPurgeOpen(true)} disabled={bin.length === 0}>
@@ -876,8 +958,9 @@ function ResourcesTab() {
         {bin.length === 0 ? (
           <p className="py-8 text-center text-xs" style={{ color: 'var(--wb-ink-muted)' }}>回收站为空</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+          <>
+          <div className="w-full overflow-x-auto">
+            <table className="w-full min-w-[560px] text-left text-xs">
               <thead style={{ color: 'var(--wb-ink-muted)' }}>
                 <tr className="border-b" style={{ borderColor: 'var(--wb-border)' }}>
                   <th className="py-2 pr-3 font-medium">类型</th>
@@ -888,13 +971,17 @@ function ResourcesTab() {
                 </tr>
               </thead>
               <tbody className="divide-y" style={{ borderColor: 'var(--wb-border)' }}>
-                {bin.map((entry) => (
+                {bin.slice((binPage - 1) * BIN_PAGE_SIZE, binPage * BIN_PAGE_SIZE).map((entry) => (
                   <tr key={`${entry.type}-${entry.resource_id || entry.id}`}>
-                    <td className="py-2.5 pr-3"><Badge tone="neutral">{entry.type}</Badge></td>
-                    <td className="py-2.5 pr-3 font-medium">{entry.title || entry.name || entry.resource_id}</td>
-                    <td className="py-2.5 pr-3 tabular-nums" style={{ color: 'var(--wb-ink-muted)' }}>{formatBytes(entry.size_bytes)}</td>
-                    <td className="py-2.5 pr-3" style={{ color: 'var(--wb-ink-muted)' }}>{formatDateTime(entry.deleted_at)}</td>
-                    <td className="py-2.5 text-right">
+                    <td className="py-2.5 pr-3 whitespace-nowrap">
+                      <Badge tone="neutral">{RECYCLE_TYPE_LABELS[entry.type] || entry.type}</Badge>
+                    </td>
+                    <td className="py-2.5 pr-3 font-medium break-all">{entry.title || entry.name || entry.resource_id}</td>
+                    <td className="py-2.5 pr-3 whitespace-nowrap tabular-nums" style={{ color: 'var(--wb-ink-muted)' }}>
+                      {entry.size_bytes && entry.size_bytes > 0 ? formatBytes(entry.size_bytes) : '—'}
+                    </td>
+                    <td className="py-2.5 pr-3 whitespace-nowrap" style={{ color: 'var(--wb-ink-muted)' }}>{formatDateTime(entry.deleted_at)}</td>
+                    <td className="py-2.5 text-right whitespace-nowrap">
                       <button type="button" className="wb-btn wb-btn-secondary wb-btn-sm" onClick={() => void handleRestore(entry)}>
                         恢复
                       </button>
@@ -904,6 +991,20 @@ function ResourcesTab() {
               </tbody>
             </table>
           </div>
+          {bin.length > BIN_PAGE_SIZE && (
+            <div className="mt-3 flex items-center justify-between text-xs" style={{ color: 'var(--wb-ink-muted)' }}>
+              <span>第 {binPage} / {Math.ceil(bin.length / BIN_PAGE_SIZE)} 页（共 {bin.length} 条）</span>
+              <div className="flex gap-1.5">
+                <button type="button" className="wb-btn wb-btn-secondary wb-btn-sm" disabled={binPage <= 1} onClick={() => setBinPage((p) => Math.max(1, p - 1))}>
+                  上一页
+                </button>
+                <button type="button" className="wb-btn wb-btn-secondary wb-btn-sm" disabled={binPage >= Math.ceil(bin.length / BIN_PAGE_SIZE)} onClick={() => setBinPage((p) => p + 1)}>
+                  下一页
+                </button>
+              </div>
+            </div>
+          )}
+          </>
         )}
       </section>
 
@@ -932,11 +1033,15 @@ function AccountTab() {
   const { user } = useAuth();
   const { preset, setPreset } = useTheme();
   const [apiKey, setApiKey] = useState<string | null>(null);
+  const [showApiKey, setShowApiKey] = useState(false);
   const [copied, setCopied] = useState(false);
   const [oldPwd, setOldPwd] = useState('');
   const [newPwd, setNewPwd] = useState('');
   const [usersData, setUsersData] = useState<UsersSummaryResponse | null>(null);
-  const [filterPending, setFilterPending] = useState(false);
+  const [roleFilter, setRoleFilter] = useState<'all' | 'pending' | 'user' | 'admin'>('all');
+  const [userQuery, setUserQuery] = useState('');
+  const [userPage, setUserPage] = useState(1);
+  const USER_PAGE_SIZE = 20;
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [deleteUserTarget, setDeleteUserTarget] = useState<UserInfo | null>(null);
@@ -978,7 +1083,15 @@ function AccountTab() {
     }
   };
 
-  const visibleUsers = (usersData?.users || []).filter((u) => !filterPending || u.role === 'pending');
+  const visibleUsers = (usersData?.users || []).filter((u) => {
+    if (roleFilter !== 'all' && u.role !== roleFilter) return false;
+    const q = userQuery.trim().toLowerCase();
+    if (!q) return true;
+    return (u.name || '').toLowerCase().includes(q) || (u.email || '').toLowerCase().includes(q);
+  });
+  const totalUserPages = Math.max(1, Math.ceil(visibleUsers.length / USER_PAGE_SIZE));
+  const safeUserPage = Math.min(userPage, totalUserPages);
+  const pagedUsers = visibleUsers.slice((safeUserPage - 1) * USER_PAGE_SIZE, safeUserPage * USER_PAGE_SIZE);
 
   return (
     <div className="space-y-5">
@@ -996,13 +1109,13 @@ function AccountTab() {
             <h2 className="text-base font-semibold">{user?.name || '用户'}</h2>
             <p className="text-xs" style={{ color: 'var(--wb-ink-muted)' }}>{user?.email} · {user?.role}</p>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5 rounded-lg border p-1" style={{ borderColor: 'var(--wb-border)' }}>
+          <div className="grid w-full grid-cols-3 gap-1.5 rounded-lg border p-1 sm:flex sm:w-auto sm:flex-wrap sm:items-center" style={{ borderColor: 'var(--wb-border)' }}>
             {THEME_PRESETS.map((t) => (
               <button
                 key={t.id}
                 type="button"
                 onClick={() => setPreset(t.id)}
-                className="rounded-md px-2.5 py-1 text-xs font-medium"
+                className="rounded-md px-2.5 py-1 text-center text-xs font-medium"
                 style={{
                   backgroundColor: preset === t.id ? 'var(--wb-accent-soft)' : 'transparent',
                   color: preset === t.id ? 'var(--wb-accent-ink)' : 'var(--wb-ink-secondary)',
@@ -1022,12 +1135,26 @@ function AccountTab() {
           <h2 className="text-base font-semibold">个人 API Key</h2>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="text"
-            readOnly
-            className="wb-input max-w-md font-mono text-xs"
-            value={apiKey || '未生成'}
-          />
+          <div className="relative w-full max-w-md min-w-[200px] flex-1">
+            <input
+              type={apiKey && !showApiKey ? 'password' : 'text'}
+              readOnly
+              className="wb-input pr-10 font-mono text-xs"
+              value={apiKey || '未生成'}
+              aria-label="个人 API Key"
+            />
+            {apiKey && (
+              <button
+                type="button"
+                onClick={() => setShowApiKey((v) => !v)}
+                className="wb-btn wb-btn-ghost absolute top-1/2 right-1 -translate-y-1/2 p-1"
+                aria-label={showApiKey ? '隐藏 API Key' : '显示 API Key'}
+                title={showApiKey ? '隐藏 API Key' : '显示 API Key'}
+              >
+                {showApiKey ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+              </button>
+            )}
+          </div>
           {apiKey && (
             <button type="button" className="wb-btn wb-btn-secondary wb-btn-sm" onClick={handleCopyKey}>
               {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
@@ -1038,7 +1165,7 @@ function AccountTab() {
             {apiKey ? '重新生成' : '生成 Key'}
           </button>
           {apiKey && (
-            <button type="button" className="wb-btn wb-btn-ghost wb-btn-sm" style={{ color: 'var(--wb-err-ink)' }} onClick={() => void deleteApiKey().then(() => setApiKey(null)).catch((e) => setError(e.message))}>
+            <button type="button" className="wb-btn wb-btn-secondary wb-btn-sm" style={{ color: 'var(--wb-err-ink)' }} onClick={() => void deleteApiKey().then(() => { setApiKey(null); setShowApiKey(false); }).catch((e) => setError(e.message))}>
               吊销
             </button>
           )}
@@ -1063,7 +1190,7 @@ function AccountTab() {
 
       {/* Admin Users */}
       {user?.role === 'admin' && usersData && (
-        <section className="wb-card space-y-3 p-4 md:p-5">
+        <section className="wb-card min-w-0 space-y-3 p-4 md:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="flex items-center gap-1.5 text-base font-semibold">
@@ -1074,13 +1201,50 @@ function AccountTab() {
                 管理员 {usersData.counts.admin || 0} · 成员 {usersData.counts.user || 0} · 待审核 {usersData.counts.pending || 0}
               </p>
             </div>
-            <label className="flex items-center gap-2 text-xs">
-              <input type="checkbox" checked={filterPending} onChange={(e) => setFilterPending(e.target.checked)} />
-              仅看 pending 账号
-            </label>
+            <div className="relative w-full sm:w-56">
+              <Search className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5" style={{ color: 'var(--wb-ink-muted)' }} />
+              <input
+                type="search"
+                className="wb-input py-1.5 pl-8 text-xs"
+                placeholder="搜索名称或邮箱…"
+                value={userQuery}
+                onChange={(e) => {
+                  setUserQuery(e.target.value);
+                  setUserPage(1);
+                }}
+              />
+            </div>
           </div>
-          <div className="max-h-80 overflow-auto">
-            <table className="w-full text-left text-xs">
+          <div className="flex flex-wrap gap-1.5">
+            {([
+              { id: 'all', label: `全部 (${usersData.total})` },
+              { id: 'pending', label: `待审核 (${usersData.counts.pending || 0})` },
+              { id: 'user', label: `成员 (${usersData.counts.user || 0})` },
+              { id: 'admin', label: `管理员 (${usersData.counts.admin || 0})` },
+            ] as const).map((tab) => {
+              const active = roleFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setRoleFilter(tab.id);
+                    setUserPage(1);
+                  }}
+                  className="rounded-md border px-2.5 py-1 text-xs font-medium"
+                  style={{
+                    borderColor: active ? 'var(--wb-accent)' : 'var(--wb-border)',
+                    backgroundColor: active ? 'var(--wb-accent-soft)' : 'transparent',
+                    color: active ? 'var(--wb-accent-ink)' : 'var(--wb-ink-secondary)',
+                  }}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+          <div className="w-full overflow-x-auto">
+            <table className="w-full min-w-[520px] text-left text-xs">
               <thead style={{ color: 'var(--wb-ink-muted)' }}>
                 <tr className="border-b" style={{ borderColor: 'var(--wb-border)' }}>
                   <th className="py-2 pr-3 font-medium">名称</th>
@@ -1090,41 +1254,62 @@ function AccountTab() {
                 </tr>
               </thead>
               <tbody className="divide-y" style={{ borderColor: 'var(--wb-border)' }}>
-                {visibleUsers.map((u) => (
-                  <tr key={u.id}>
-                    <td className="py-2 pr-3 font-medium">{u.name}</td>
-                    <td className="py-2 pr-3" style={{ color: 'var(--wb-ink-muted)' }}>{u.email}</td>
-                    <td className="py-2 pr-3">
-                      <Badge tone={u.role === 'admin' ? 'accent' : u.role === 'pending' ? 'warn' : 'neutral'}>{u.role}</Badge>
-                    </td>
-                    <td className="py-2 text-right">
-                      <div className="inline-flex gap-1">
-                        {u.role === 'pending' && (
-                          <button
-                            type="button"
-                            className="wb-btn wb-btn-secondary wb-btn-sm"
-                            onClick={() => void updateUserRole(u.id, 'user').then(loadUsers).catch((e) => setError(e.message))}
-                          >
-                            批准
-                          </button>
-                        )}
-                        {u.id !== user.id && (
-                          <button
-                            type="button"
-                            className="wb-btn wb-btn-ghost wb-btn-sm"
-                            style={{ color: 'var(--wb-err-ink)' }}
-                            onClick={() => setDeleteUserTarget(u)}
-                          >
-                            删除
-                          </button>
-                        )}
-                      </div>
+                {pagedUsers.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="py-6 text-center" style={{ color: 'var(--wb-ink-muted)' }}>
+                      没有匹配的账号
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  pagedUsers.map((u) => (
+                    <tr key={u.id}>
+                      <td className="py-2 pr-3 font-medium whitespace-nowrap">{u.name}</td>
+                      <td className="py-2 pr-3" style={{ color: 'var(--wb-ink-muted)' }}>{u.email}</td>
+                      <td className="py-2 pr-3 whitespace-nowrap">
+                        <Badge tone={u.role === 'admin' ? 'accent' : u.role === 'pending' ? 'warn' : 'neutral'}>{u.role}</Badge>
+                      </td>
+                      <td className="py-2 text-right whitespace-nowrap">
+                        <div className="inline-flex gap-1">
+                          {u.role === 'pending' && (
+                            <button
+                              type="button"
+                              className="wb-btn wb-btn-secondary wb-btn-sm"
+                              onClick={() => void updateUserRole(u.id, 'user').then(loadUsers).catch((e) => setError(e.message))}
+                            >
+                              批准
+                            </button>
+                          )}
+                          {u.id !== user.id && (
+                            <button
+                              type="button"
+                              className="wb-btn wb-btn-ghost wb-btn-sm"
+                              style={{ color: 'var(--wb-err-ink)' }}
+                              onClick={() => setDeleteUserTarget(u)}
+                            >
+                              删除
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
+          {visibleUsers.length > USER_PAGE_SIZE && (
+            <div className="flex items-center justify-between text-xs" style={{ color: 'var(--wb-ink-muted)' }}>
+              <span>第 {safeUserPage} / {totalUserPages} 页（共 {visibleUsers.length} 条）</span>
+              <div className="flex gap-1.5">
+                <button type="button" className="wb-btn wb-btn-secondary wb-btn-sm" disabled={safeUserPage <= 1} onClick={() => setUserPage((p) => Math.max(1, p - 1))}>
+                  上一页
+                </button>
+                <button type="button" className="wb-btn wb-btn-secondary wb-btn-sm" disabled={safeUserPage >= totalUserPages} onClick={() => setUserPage((p) => Math.min(totalUserPages, p + 1))}>
+                  下一页
+                </button>
+              </div>
+            </div>
+          )}
         </section>
       )}
 

@@ -21,6 +21,12 @@ import {
   X,
   Edit3,
   Eye,
+  Bold,
+  Italic,
+  Heading2,
+  List,
+  Quote,
+  Code,
 } from 'lucide-react';
 import {
   createDirectory,
@@ -49,7 +55,7 @@ import type {
   KnowledgeDocumentVersion,
   KnowledgeFileItem,
 } from '../api/types';
-import { formatBytes, formatDateTime, type RichMarkdownHeading } from '../lib/format';
+import { formatBytes, formatDateTime, formatDocVersionLabel, type RichMarkdownHeading } from '../lib/format';
 import {
   getLocalReadProgress,
   saveLastRead,
@@ -93,6 +99,7 @@ export function KnowledgeDetailPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const uploadInputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const docTextareaRef = useRef<HTMLTextAreaElement>(null);
   const syncTimerRef = useRef<number | null>(null);
 
   const [kb, setKb] = useState<KnowledgeBaseItem | null>(null);
@@ -110,10 +117,13 @@ export function KnowledgeDetailPage() {
   );
 
   // Reading-first layout: tree toggleable, inspector closed by default to maximize reading area
-  const [treeOpen, setTreeOpen] = useState(true);
+  const [treeOpen, setTreeOpen] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
+  );
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('toc');
   const [fullscreen, setFullscreen] = useState(false);
+  const [zenTocOpen, setZenTocOpen] = useState(false);
   const [headings, setHeadings] = useState<RichMarkdownHeading[]>([]);
   const [activeHeadingId, setActiveHeadingId] = useState<string | null>(null);
   const [readProgress, setReadProgress] = useState(0);
@@ -123,9 +133,10 @@ export function KnowledgeDetailPage() {
   const [docLoading, setDocLoading] = useState(false);
   const [docContent, setDocContent] = useState('');
   const [docSavedContent, setDocSavedContent] = useState('');
-  const [docVersion, setDocVersion] = useState<number | undefined>(undefined);
+  const [docVersion, setDocVersion] = useState<number | string | undefined>(undefined);
   const [docEditable, setDocEditable] = useState(false);
   const [docEditMode, setDocEditMode] = useState(false);
+  const [docSplitMode, setDocSplitMode] = useState(false);
   const [docSaving, setDocSaving] = useState(false);
 
   // Versions / Health / RAG state
@@ -161,6 +172,33 @@ export function KnowledgeDetailPage() {
       });
     });
   }, []);
+
+  useEffect(() => {
+    return () => {
+      if (syncTimerRef.current) window.clearTimeout(syncTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!fullscreen) setZenTocOpen(false);
+  }, [fullscreen]);
+
+  const insertDocSnippet = (before: string, after = '') => {
+    const el = docTextareaRef.current;
+    if (!el) {
+      setDocContent((prev) => `${prev}${before}${after}`);
+      return;
+    }
+    const start = el.selectionStart;
+    const end = el.selectionEnd;
+    const selected = docContent.slice(start, end);
+    const next = docContent.slice(0, start) + before + selected + after + docContent.slice(end);
+    setDocContent(next);
+    requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(start + before.length, start + before.length + selected.length);
+    });
+  };
 
   useEffect(() => {
     if (!activeFile) return;
@@ -352,7 +390,12 @@ export function KnowledgeDetailPage() {
     setError(null);
     setNotice(null);
     try {
-      const updated = await updateKnowledgeDocument(id, activeFileId, docContent, docVersion);
+      const updated = await updateKnowledgeDocument(
+        id,
+        activeFileId,
+        docContent,
+        typeof docVersion === 'number' ? docVersion : undefined,
+      );
       setDocSavedContent(docContent);
       setDocVersion(updated.version);
       setDocEditMode(false);
@@ -480,10 +523,10 @@ export function KnowledgeDetailPage() {
       {/* Knowledge Header (hidden in fullscreen) */}
       {!fullscreen && (
         <header
-          className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 py-2.5 md:px-4"
+          className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 py-1.5 md:px-4"
           style={{ backgroundColor: 'var(--wb-surface)', borderColor: 'var(--wb-border)' }}
         >
-          <div className="flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 items-center gap-1.5">
             {activeFile ? (
               <button
                 type="button"
@@ -513,7 +556,7 @@ export function KnowledgeDetailPage() {
             <div className="min-w-0">
               <h1 className="wb-serif truncate text-sm font-semibold md:text-base">{kb?.name || '知识库'}</h1>
               {kb?.description && (
-                <p className="hidden truncate text-xs sm:block" style={{ color: 'var(--wb-ink-muted)' }}>
+                <p className="hidden truncate text-xs lg:block" style={{ color: 'var(--wb-ink-muted)' }}>
                   {kb.description}
                 </p>
               )}
@@ -556,7 +599,13 @@ export function KnowledgeDetailPage() {
             <button
               type="button"
               className="wb-btn wb-btn-secondary wb-btn-sm"
-              onClick={() => setInspectorOpen((v) => !v)}
+              onClick={() => {
+                setInspectorOpen((v) => {
+                  const next = !v;
+                  if (next && window.innerWidth < 1440) setTreeOpen(false);
+                  return next;
+                });
+              }}
               title="切换右侧大纲与版本检查器"
             >
               <PanelRight className="h-3.5 w-3.5" />
@@ -603,7 +652,13 @@ export function KnowledgeDetailPage() {
                 >
                   <FolderPlus className="h-4 w-4" />
                 </button>
-                <button type="button" className="wb-btn wb-btn-ghost p-1 md:hidden" onClick={() => setMobileTreeOpen(false)}>
+                <button
+                  type="button"
+                  className="wb-btn wb-btn-ghost p-1 md:hidden"
+                  onClick={() => setMobileTreeOpen(false)}
+                  aria-label="关闭目录树"
+                  title="关闭目录树"
+                >
                   <X className="h-4 w-4" />
                 </button>
               </div>
@@ -706,7 +761,7 @@ export function KnowledgeDetailPage() {
         <section
           className={
             fullscreen
-              ? 'fixed inset-0 z-40 flex flex-col overflow-hidden'
+              ? 'fixed inset-0 z-50 flex flex-col overflow-hidden'
               : `${activeFile ? 'flex' : 'hidden md:flex'} min-w-0 flex-1 flex-col overflow-hidden`
           }
           style={{ backgroundColor: 'var(--wb-surface)' }}
@@ -732,16 +787,18 @@ export function KnowledgeDetailPage() {
 
               {/* Document Toolbar */}
               <div
-                className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-4 py-2"
+                className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 py-2 md:px-4"
                 style={{ backgroundColor: 'var(--wb-surface)', borderColor: 'var(--wb-border)' }}
               >
-                <div className="flex min-w-0 items-center gap-2">
-                  <span className="wb-serif truncate text-sm font-semibold md:text-[15px]" title={activeName}>
+                <div className="flex min-w-0 flex-1 items-center gap-2">
+                  <span className="wb-serif min-w-0 truncate text-sm font-semibold md:text-[15px]" title={activeName}>
                     {activeName}
                   </span>
-                  {docVersion !== undefined && <Badge tone="neutral">v{docVersion}</Badge>}
+                  {docVersion !== undefined && docVersion !== '' && (
+                    <Badge tone="neutral">{formatDocVersionLabel(docVersion)}</Badge>
+                  )}
                   {activeFile.meta?.size ? (
-                    <span className="hidden text-xs sm:inline" style={{ color: 'var(--wb-ink-muted)' }}>
+                    <span className="hidden shrink-0 whitespace-nowrap text-xs sm:inline" style={{ color: 'var(--wb-ink-muted)' }}>
                       {formatBytes(activeFile.meta.size)}
                     </span>
                   ) : null}
@@ -766,8 +823,14 @@ export function KnowledgeDetailPage() {
                       type="button"
                       className="wb-btn wb-btn-secondary wb-btn-sm"
                       onClick={() => {
-                        setInspectorTab('toc');
-                        setInspectorOpen((v) => !v);
+                        if (fullscreen) {
+                          setZenTocOpen((v) => !v);
+                        } else {
+                          const nextOpen = !(inspectorOpen && inspectorTab === 'toc');
+                          setInspectorTab('toc');
+                          setInspectorOpen(nextOpen);
+                          if (nextOpen && window.innerWidth < 1440) setTreeOpen(false);
+                        }
                       }}
                     >
                       <ListTree className="h-3.5 w-3.5" />
@@ -778,21 +841,41 @@ export function KnowledgeDetailPage() {
                     <button
                       type="button"
                       className="wb-btn wb-btn-secondary wb-btn-sm"
-                      onClick={() => setDocEditMode((v) => !v)}
+                      onClick={() => {
+                        setDocEditMode((v) => {
+                          if (v) setDocSplitMode(false);
+                          return !v;
+                        });
+                      }}
                     >
                       {docEditMode ? <><Eye className="h-3.5 w-3.5" />预览</> : <><Edit3 className="h-3.5 w-3.5" />编辑</>}
                     </button>
                   )}
                   {docEditMode && (
-                    <button
-                      type="button"
-                      className="wb-btn wb-btn-primary wb-btn-sm"
-                      onClick={() => void handleSaveDoc()}
-                      disabled={docSaving || !dirty}
-                    >
-                      {docSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-                      保存版本
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        className="wb-btn wb-btn-secondary wb-btn-sm hidden md:inline-flex"
+                        onClick={() => {
+                          setDocSplitMode((v) => {
+                            const next = !v;
+                            if (next && window.innerWidth < 1440) setTreeOpen(false);
+                            return next;
+                          });
+                        }}
+                      >
+                        {docSplitMode ? '单栏编辑' : '分栏预览'}
+                      </button>
+                      <button
+                        type="button"
+                        className="wb-btn wb-btn-primary wb-btn-sm"
+                        onClick={() => void handleSaveDoc()}
+                        disabled={docSaving || !dirty}
+                      >
+                        {docSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                        保存版本
+                      </button>
+                    </>
                   )}
                   {fullscreen && <ReadingPopover compact />}
                   <button
@@ -816,11 +899,27 @@ export function KnowledgeDetailPage() {
                 </div>
               </div>
 
-              {/* Scrollable Reading Body */}
+              {/* Edit Mode Markdown Formatting Toolbar */}
+              {docEditMode && (
+                <div
+                  className="flex shrink-0 flex-wrap items-center gap-1 border-b px-3 py-1.5 md:px-4"
+                  style={{ backgroundColor: 'var(--wb-surface-subtle)', borderColor: 'var(--wb-border)' }}
+                >
+                  <button type="button" className="wb-btn wb-btn-ghost p-1.5" onClick={() => insertDocSnippet('## ', '')} title="标题"><Heading2 className="h-3.5 w-3.5" /></button>
+                  <button type="button" className="wb-btn wb-btn-ghost p-1.5" onClick={() => insertDocSnippet('**', '**')} title="加粗"><Bold className="h-3.5 w-3.5" /></button>
+                  <button type="button" className="wb-btn wb-btn-ghost p-1.5" onClick={() => insertDocSnippet('*', '*')} title="斜体"><Italic className="h-3.5 w-3.5" /></button>
+                  <button type="button" className="wb-btn wb-btn-ghost p-1.5" onClick={() => insertDocSnippet('- ', '')} title="列表"><List className="h-3.5 w-3.5" /></button>
+                  <button type="button" className="wb-btn wb-btn-ghost p-1.5" onClick={() => insertDocSnippet('> ', '')} title="引用"><Quote className="h-3.5 w-3.5" /></button>
+                  <button type="button" className="wb-btn wb-btn-ghost p-1.5" onClick={() => insertDocSnippet('`', '`')} title="代码"><Code className="h-3.5 w-3.5" /></button>
+                </div>
+              )}
+
+              {/* Scrollable Reading Body (+ Zen TOC Drawer) */}
+              <div className="relative flex min-h-0 flex-1 overflow-hidden">
               <div
                 ref={scrollRef}
                 onScroll={handleReaderScroll}
-                className={`min-h-0 flex-1 overflow-auto ${isPdfFile(activeName) ? 'p-2 md:p-4' : 'px-5 py-8 md:px-10 md:py-12'}`}
+                className={`min-h-0 min-w-0 flex-1 overflow-auto ${isPdfFile(activeName) ? 'p-2 md:p-4' : docEditMode && docSplitMode ? 'p-0' : 'px-5 py-8 md:px-10 md:py-12'}`}
                 style={{ backgroundColor: 'var(--wb-surface)' }}
               >
                 {compareContent !== null ? (
@@ -858,23 +957,41 @@ export function KnowledgeDetailPage() {
                 ) : docLoading ? (
                   <LoadingState label="展开文档…" />
                 ) : docEditMode ? (
-                  <div className="mx-auto h-full w-full" style={{ maxWidth: 'var(--wb-read-measure)' }}>
-                    <textarea
-                      value={docContent}
-                      onChange={(e) => setDocContent(e.target.value)}
-                      className="h-full min-h-[520px] w-full resize-y rounded-xl border p-5 outline-none"
-                      style={{
-                        backgroundColor: 'var(--wb-surface)',
-                        color: 'var(--wb-ink)',
-                        borderColor: 'var(--wb-border-strong)',
-                        fontFamily: 'var(--wb-read-font)',
-                        fontSize: 'var(--wb-read-size)',
-                        lineHeight: 'var(--wb-read-lh)',
-                      }}
-                    />
-                  </div>
+                  docSplitMode ? (
+                    <div className="grid h-full min-h-[520px] grid-cols-2 overflow-hidden">
+                      <div className="flex min-h-0 overflow-y-auto border-r" style={{ borderColor: 'var(--wb-border)' }}>
+                        <textarea
+                          ref={docTextareaRef}
+                          value={docContent}
+                          onChange={(e) => setDocContent(e.target.value)}
+                          className="h-full min-h-[520px] w-full resize-none bg-transparent p-5 font-mono text-sm leading-7 outline-none"
+                          style={{ color: 'var(--wb-ink)' }}
+                        />
+                      </div>
+                      <div className="min-h-0 min-w-0 overflow-y-auto px-6 py-6">
+                        <MarkdownView content={docContent || '（空文档）'} onHeadingsChange={setHeadings} />
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="mx-auto h-full w-full" style={{ maxWidth: 'var(--wb-read-measure)' }}>
+                      <textarea
+                        ref={docTextareaRef}
+                        value={docContent}
+                        onChange={(e) => setDocContent(e.target.value)}
+                        className="h-full min-h-[520px] w-full resize-y rounded-xl border p-5 outline-none"
+                        style={{
+                          backgroundColor: 'var(--wb-surface)',
+                          color: 'var(--wb-ink)',
+                          borderColor: 'var(--wb-border-strong)',
+                          fontFamily: 'var(--wb-read-font)',
+                          fontSize: 'var(--wb-read-size)',
+                          lineHeight: 'var(--wb-read-lh)',
+                        }}
+                      />
+                    </div>
+                  )
                 ) : (
-                  <article className="mx-auto w-full space-y-5" style={{ maxWidth: 'var(--wb-read-measure)' }}>
+                  <article className="mx-auto w-full min-w-0 space-y-5" style={{ maxWidth: 'var(--wb-read-measure)' }}>
                     {isPptFile(activeName) && (
                       <div
                         className="flex items-center justify-between rounded-lg border px-3.5 py-2 text-xs"
@@ -899,14 +1016,52 @@ export function KnowledgeDetailPage() {
                   </article>
                 )}
               </div>
+
+              {/* Dedicated TOC Drawer inside Fullscreen Zen Mode */}
+              {fullscreen && zenTocOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-40 bg-black/25 lg:hidden"
+                    onClick={() => setZenTocOpen(false)}
+                    aria-hidden="true"
+                  />
+                  <aside
+                    className="fixed inset-y-0 right-0 z-50 flex w-64 flex-col border-l p-4 shadow-xl lg:static lg:z-auto lg:shadow-none"
+                    style={{ backgroundColor: 'var(--wb-surface)', borderColor: 'var(--wb-border)' }}
+                    aria-label="本页大纲"
+                  >
+                    <div className="mb-3 flex items-center justify-between">
+                      <span className="text-xs font-semibold">本页大纲</span>
+                      <button
+                        type="button"
+                        onClick={() => setZenTocOpen(false)}
+                        className="wb-btn wb-btn-ghost p-1"
+                        aria-label="关闭大纲"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    <div className="flex-1 overflow-y-auto">
+                      <TableOfContents headings={headings} activeId={activeHeadingId} onSelect={jumpToHeading} />
+                    </div>
+                  </aside>
+                </>
+              )}
+              </div>
             </>
           )}
         </section>
 
         {/* Right Collapsible Inspector Drawer (TOC / Versions / Health / RAG) */}
-        {inspectorOpen && (
+        {!fullscreen && inspectorOpen && (
+          <>
+          <div
+            className="fixed inset-0 z-30 bg-black/25 lg:hidden"
+            onClick={() => setInspectorOpen(false)}
+            aria-hidden="true"
+          />
           <aside
-            className="fixed inset-y-0 right-0 z-50 flex w-72 shrink-0 flex-col border-l shadow-xl lg:static lg:z-auto lg:shadow-none xl:w-80"
+            className="fixed inset-y-0 right-0 z-40 flex w-72 shrink-0 flex-col border-l shadow-xl lg:static lg:z-auto lg:shadow-none xl:w-80"
             style={{ backgroundColor: 'var(--wb-surface)', borderColor: 'var(--wb-border)' }}
           >
             <div className="flex items-center justify-between border-b px-2" style={{ borderColor: 'var(--wb-border)' }}>
@@ -936,7 +1091,7 @@ export function KnowledgeDetailPage() {
                   );
                 })}
               </div>
-              <button type="button" className="wb-btn wb-btn-ghost p-1 lg:hidden" onClick={() => setInspectorOpen(false)} aria-label="关闭侧栏">
+              <button type="button" className="wb-btn wb-btn-ghost p-1" onClick={() => setInspectorOpen(false)} aria-label="关闭侧栏" title="关闭侧栏">
                 <X className="h-3.5 w-3.5" />
               </button>
             </div>
@@ -1049,6 +1204,7 @@ export function KnowledgeDetailPage() {
               )}
             </div>
           </aside>
+          </>
         )}
       </div>
 

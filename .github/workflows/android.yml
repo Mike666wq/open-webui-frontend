@@ -238,6 +238,8 @@ jobs:
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/android-signing/release.p12" >> "$GITHUB_ENV"
       - name: Prepare Android manifest and release signing
         run: node scripts/prepare-android.mjs
+      - name: Clean stale cached Tauri Android build outputs
+        run: rm -rf ~/.cargo/registry/src/*/tauri-*/mobile/android/build ~/.cargo/registry/src/*/tauri-plugin-*/android/.tauri
       - name: Build signed ARM64 APK
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}

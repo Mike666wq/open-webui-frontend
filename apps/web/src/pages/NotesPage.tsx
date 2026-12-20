@@ -46,7 +46,13 @@ import { getAggregatedNote } from '../api/workbench';
 import { listKnowledgeBases } from '../api/knowledge';
 import { apiRequest } from '../api/client';
 import type { KnowledgeBaseItem, NoteItem, TagItem } from '../api/types';
-import { extractNoteMarkdown, formatRelativeTime, type RichMarkdownHeading } from '../lib/format';
+import {
+  countReadableWords,
+  extractNoteMarkdown,
+  formatRelativeTime,
+  stripMarkdownExcerpt,
+  type RichMarkdownHeading,
+} from '../lib/format';
 import {
   getLocalReadProgress,
   saveLastRead,
@@ -78,7 +84,9 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
   const [notes, setNotes] = useState<NoteItem[]>([]);
   const [listLoading, setListLoading] = useState(true);
   const [listQuery, setListQuery] = useState('');
-  const [listOpen, setListOpen] = useState(true);
+  const [listOpen, setListOpen] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
+  );
 
   const [activeNote, setActiveNote] = useState<NoteItem | null>(null);
   const [title, setTitle] = useState('');
@@ -123,6 +131,12 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
         }
       });
     });
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (syncTimerRef.current) window.clearTimeout(syncTimerRef.current);
+    };
   }, []);
 
   // Keyboard shortcuts: F enters/toggles fullscreen when not typing; Esc exits fullscreen
@@ -467,6 +481,7 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
     }
   };
 
+  const wordCount = useMemo(() => countReadableWords(content), [content]);
   const showEditorOnMobile = Boolean(effectiveId);
 
   return (
@@ -530,7 +545,7 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
                           </span>
                         </div>
                         <p className="mt-0.5 line-clamp-1 text-xs" style={{ color: 'var(--wb-ink-muted)' }}>
-                          {extractNoteMarkdown(item).slice(0, 80) || '空白笔记'}
+                          {stripMarkdownExcerpt(extractNoteMarkdown(item), 80) || '空白笔记'}
                         </p>
                       </Link>
                     </li>
@@ -546,7 +561,7 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
       <section
         className={
           fullscreen
-            ? 'fixed inset-0 z-40 flex flex-col overflow-hidden'
+            ? 'fixed inset-0 z-50 flex flex-col overflow-hidden'
             : `${showEditorOnMobile ? 'flex' : 'hidden md:flex'} min-w-0 flex-1 flex-col overflow-hidden`
         }
         style={{ backgroundColor: 'var(--wb-surface)' }}
@@ -623,7 +638,13 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
                   <>
                     <button
                       type="button"
-                      onClick={() => setMode(mode === 'split' ? 'edit' : 'split')}
+                      onClick={() => {
+                        const nextMode = mode === 'split' ? 'edit' : 'split';
+                        setMode(nextMode);
+                        if (nextMode === 'split' && window.innerWidth < 1440) {
+                          setListOpen(false);
+                        }
+                      }}
                       className="wb-btn wb-btn-secondary wb-btn-sm hidden md:inline-flex"
                     >
                       {mode === 'split' ? '单栏编辑' : '分栏预览'}
@@ -823,8 +844,8 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
                     e.target.value = '';
                   }}
                 />
-                <span className="ml-auto text-[11px]" style={{ color: 'var(--wb-ink-muted)' }}>
-                  {content.length} 字
+                <span className="ml-auto text-[11px] tabular-nums" style={{ color: 'var(--wb-ink-muted)' }}>
+                  {wordCount} 字
                 </span>
               </div>
             )}
@@ -838,13 +859,13 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
                   className="flex-1 overflow-y-auto px-5 py-8 md:px-10 md:py-12"
                   style={{ backgroundColor: 'var(--wb-surface)' }}
                 >
-                  <article className="mx-auto w-full" style={{ maxWidth: 'var(--wb-read-measure)' }}>
-                    <h1 className="wb-serif mb-4 text-3xl font-bold leading-tight md:text-[2.1rem]">
+                  <article className="mx-auto w-full min-w-0" style={{ maxWidth: 'var(--wb-read-measure)' }}>
+                    <h1 className="wb-serif mb-4 break-words text-2xl font-bold leading-tight [overflow-wrap:anywhere] sm:text-3xl md:text-[2.1rem]">
                       {title || '未命名笔记'}
                     </h1>
                     <div className="mb-8 flex flex-wrap items-center gap-x-3 gap-y-2 border-b pb-4 text-xs" style={{ borderColor: 'var(--wb-border)', color: 'var(--wb-ink-muted)' }}>
                       {activeNote?.updated_at && <span>更新于 {formatRelativeTime(activeNote.updated_at)}</span>}
-                      <span>{content.length} 字</span>
+                      <span className="tabular-nums">{wordCount} 字</span>
                       {tags.map((t) => (
                         <span
                           key={t.id || t.name}
@@ -915,20 +936,27 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
 
               {/* Collapsible TOC Drawer */}
               {tocOpen && mode !== 'edit' && (
-                <aside
-                  className="fixed inset-y-0 right-0 z-50 flex w-64 flex-col border-l p-4 shadow-xl lg:static lg:z-auto lg:shadow-none"
-                  style={{ backgroundColor: 'var(--wb-surface)', borderColor: 'var(--wb-border)' }}
-                >
-                  <div className="mb-3 flex items-center justify-between">
-                    <span className="text-xs font-semibold">本页大纲</span>
-                    <button type="button" onClick={() => setTocOpen(false)} className="wb-btn wb-btn-ghost p-1" aria-label="关闭大纲">
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                  <div className="flex-1 overflow-y-auto">
-                    <TableOfContents headings={headings} activeId={activeHeadingId} onSelect={jumpToHeading} />
-                  </div>
-                </aside>
+                <>
+                  <div
+                    className="fixed inset-0 z-40 bg-black/25 lg:hidden"
+                    onClick={() => setTocOpen(false)}
+                    aria-hidden="true"
+                  />
+                  <aside
+                    className="fixed inset-y-0 right-0 z-50 flex w-64 flex-col border-l p-4 shadow-xl lg:static lg:z-auto lg:shadow-none"
+                    style={{ backgroundColor: 'var(--wb-surface)', borderColor: 'var(--wb-border)' }}
+                  >
+                    <div className="mb-3 flex items-center justify-between">
+                      <span className="text-xs font-semibold">本页大纲</span>
+                      <button type="button" onClick={() => setTocOpen(false)} className="wb-btn wb-btn-ghost p-1" aria-label="关闭大纲">
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    <div className="flex-1 overflow-y-auto">
+                      <TableOfContents headings={headings} activeId={activeHeadingId} onSelect={jumpToHeading} />
+                    </div>
+                  </aside>
+                </>
               )}
             </div>
           </>

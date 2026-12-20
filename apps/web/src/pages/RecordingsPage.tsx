@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   Mic,
@@ -12,6 +12,7 @@ import {
   XCircle,
   Loader2,
   ArrowLeft,
+  Search,
 } from 'lucide-react';
 import {
   cancelRecording,
@@ -51,6 +52,8 @@ export function RecordingsPage() {
   const [speakerModalOpen, setSpeakerModalOpen] = useState(false);
   const [speakerDraft, setSpeakerDraft] = useState<Record<string, string>>({});
   const [deleteTarget, setDeleteTarget] = useState<RecordingItem | null>(null);
+  const [listQuery, setListQuery] = useState('');
+  const [audioError, setAudioError] = useState(false);
 
   const loadList = useCallback(async () => {
     try {
@@ -80,12 +83,32 @@ export function RecordingsPage() {
   }, [loadList]);
 
   useEffect(() => {
+    setAudioError(false);
     if (!activeId) {
       setDetail(null);
       return;
     }
     void loadDetail(activeId);
   }, [activeId, loadDetail]);
+
+  // Auto-select first recording on desktop so the detail pane is not empty on arrival
+  useEffect(() => {
+    if (!loading && !activeId && items.length > 0 && typeof window !== 'undefined' && window.innerWidth >= 1024) {
+      const next = new URLSearchParams(searchParams);
+      next.set('id', items[0].id);
+      setSearchParams(next, { replace: true });
+    }
+  }, [loading, activeId, items, searchParams, setSearchParams]);
+
+  const filteredItems = useMemo(() => {
+    const q = listQuery.trim().toLowerCase();
+    if (!q) return items;
+    return items.filter(
+      (item) =>
+        (item.title || '').toLowerCase().includes(q) ||
+        (item.filename || '').toLowerCase().includes(q),
+    );
+  }, [items, listQuery]);
 
   // Poll automatically when any item is active
   useEffect(() => {
@@ -191,7 +214,7 @@ export function RecordingsPage() {
 
   const openSpeakers = () => {
     if (!detail) return;
-    const map: Record<string, string> = { ...(detail.speakers || {}) };
+    const map: Record<string, string> = { ...(detail.speaker_names || detail.speakers || {}) };
     for (const seg of detail.segments || []) {
       if (seg.speaker && !(seg.speaker in map)) map[seg.speaker] = seg.speaker;
     }
@@ -265,21 +288,38 @@ export function RecordingsPage() {
       <div className="flex min-h-0 flex-1 overflow-hidden">
         {/* Recordings List */}
         <aside
-          className={`${activeId ? 'hidden md:flex' : 'flex'} w-full shrink-0 flex-col border-r md:w-80`}
+          className={`${activeId ? 'hidden lg:flex' : 'flex'} w-full shrink-0 flex-col border-r lg:w-80`}
           style={{ backgroundColor: 'var(--wb-surface)', borderColor: 'var(--wb-border)' }}
         >
+          <div className="border-b p-2.5" style={{ borderColor: 'var(--wb-border)' }}>
+            <div className="mb-2 flex items-center justify-between px-1">
+              <span className="text-xs font-semibold" style={{ color: 'var(--wb-ink-secondary)' }}>
+                录音 ({filteredItems.length}{listQuery.trim() ? `/${items.length}` : ''})
+              </span>
+            </div>
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5" style={{ color: 'var(--wb-ink-muted)' }} />
+              <input
+                type="search"
+                className="wb-input py-1.5 pl-8 text-xs"
+                placeholder="筛选录音标题…"
+                value={listQuery}
+                onChange={(e) => setListQuery(e.target.value)}
+              />
+            </div>
+          </div>
           <div className="flex-1 overflow-y-auto p-2.5">
             {loading ? (
               <LoadingState label="加载录音记录…" />
-            ) : items.length === 0 ? (
+            ) : filteredItems.length === 0 ? (
               <EmptyState
                 icon={<Mic className="h-5 w-5" />}
-                title="暂无录音"
-                description="点击上方「开始录音」或「上传音频」创建转写任务。"
+                title={listQuery.trim() ? '未找到匹配的录音' : '暂无录音'}
+                description={listQuery.trim() ? '换个关键词试试。' : '点击上方「开始录音」或「上传音频」创建转写任务。'}
               />
             ) : (
               <ul className="space-y-1.5">
-                {items.map((item) => {
+                {filteredItems.map((item) => {
                   const st = getRecordingStateMeta(item.state || item.status);
                   const active = item.id === activeId;
                   return (
@@ -315,7 +355,7 @@ export function RecordingsPage() {
         </aside>
 
         {/* Detail Pane */}
-        <section className={`${activeId ? 'flex' : 'hidden md:flex'} min-w-0 flex-1 flex-col overflow-y-auto p-4 md:p-6`}>
+        <section className={`${activeId ? 'flex' : 'hidden lg:flex'} min-w-0 flex-1 flex-col overflow-y-auto p-4 md:p-6`}>
           {!activeId ? (
             <div className="flex h-full items-center justify-center text-sm" style={{ color: 'var(--wb-ink-muted)' }}>
               选择一条录音查看音频、转写内容与摘要
@@ -328,7 +368,7 @@ export function RecordingsPage() {
                 <div className="flex min-w-0 items-start gap-2">
                   <button
                     type="button"
-                    className="wb-btn wb-btn-ghost p-1.5 md:hidden"
+                    className="wb-btn wb-btn-ghost p-1.5 lg:hidden"
                     onClick={() => setSearchParams({})}
                     aria-label="返回列表"
                   >
@@ -374,11 +414,13 @@ export function RecordingsPage() {
                     <Sparkles className="h-3.5 w-3.5" />
                     生成摘要
                   </button>
-                  <button type="button" className="wb-btn wb-btn-ghost wb-btn-sm" onClick={openSpeakers} title="说话人重命名">
+                  <button type="button" className="wb-btn wb-btn-secondary wb-btn-sm" onClick={openSpeakers} title="说话人重命名">
                     <Users className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">说话人</span>
                   </button>
-                  <button type="button" className="wb-btn wb-btn-ghost wb-btn-sm" style={{ color: 'var(--wb-err-ink)' }} onClick={() => setDeleteTarget(detail)} title="删除录音">
+                  <button type="button" className="wb-btn wb-btn-secondary wb-btn-sm" style={{ color: 'var(--wb-err-ink)' }} onClick={() => setDeleteTarget(detail)} title="删除录音">
                     <Trash2 className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">删除</span>
                   </button>
                 </div>
               </div>
@@ -386,9 +428,22 @@ export function RecordingsPage() {
               {detail.error && <ErrorBanner message={detail.error} />}
 
               {/* Audio Player */}
-              {detail.has_audio !== false && (
+              {(detail.source_present !== undefined ? Boolean(detail.source_present) : detail.has_audio !== false) ? (
                 <div className="wb-card flex flex-wrap items-center justify-between gap-3 p-4">
-                  <audio controls src={getRecordingAudioUrl(detail.id)} className="w-full" />
+                  {audioError ? (
+                    <p className="text-xs" style={{ color: 'var(--wb-ink-muted)' }}>
+                      当前音频暂时无法加载或原始文件已不可用。
+                    </p>
+                  ) : (
+                    <audio
+                      key={detail.id}
+                      controls
+                      preload="metadata"
+                      src={getRecordingAudioUrl(detail.id)}
+                      onError={() => setAudioError(true)}
+                      className="w-full min-w-[200px]"
+                    />
+                  )}
                   <div className="flex w-full justify-end">
                     <button
                       type="button"
@@ -399,6 +454,10 @@ export function RecordingsPage() {
                       仅删除音频文件以释放空间
                     </button>
                   </div>
+                </div>
+              ) : (
+                <div className="wb-card px-4 py-3 text-xs" style={{ color: 'var(--wb-ink-muted)' }}>
+                  原始音频已删除，当前保留转写文本与摘要。
                 </div>
               )}
 
@@ -418,7 +477,8 @@ export function RecordingsPage() {
                 {detail.segments && detail.segments.length > 0 ? (
                   <div className="space-y-2.5">
                     {detail.segments.map((seg, i) => {
-                      const speaker = seg.speaker ? (detail.speakers?.[seg.speaker] || seg.speaker) : '';
+                      const speakerMap = detail.speaker_names || detail.speakers || {};
+                      const speaker = seg.speaker ? (speakerMap[seg.speaker] || seg.speaker) : '';
                       return (
                         <div key={seg.id ?? i} className="rounded-lg p-2.5 text-sm" style={{ backgroundColor: 'var(--wb-surface-subtle)' }}>
                           <div className="mb-1 flex items-center gap-2 text-xs" style={{ color: 'var(--wb-ink-muted)' }}>
