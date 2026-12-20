@@ -7,19 +7,18 @@ import {
   Mic,
   Settings,
   Search,
-  Sun,
-  Moon,
-  Monitor,
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { SCENES, THEME_PRESETS } from '../lib/theme';
 import { CommandPalette } from './CommandPalette';
+import { ReadingPopover } from './ReadingPopover';
 
 const NAV_ITEMS = [
-  { to: '/', label: '首页', icon: Home, match: (p: string) => p === '/' },
+  { to: '/', label: '书房', icon: Home, match: (p: string) => p === '/' },
   {
     to: '/notes',
     label: '笔记',
@@ -48,7 +47,7 @@ const NAV_ITEMS = [
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuth();
-  const { mode, cycleMode } = useTheme();
+  const { preset, scene } = useTheme();
   const location = useLocation();
   const navigate = useNavigate();
   const [collapsed, setCollapsed] = useState(false);
@@ -65,8 +64,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  const themeIcon = mode === 'dark' ? <Moon className="h-4 w-4" /> : mode === 'light' ? <Sun className="h-4 w-4" /> : <Monitor className="h-4 w-4" />;
-  const themeLabel = mode === 'dark' ? '深色' : mode === 'light' ? '浅色' : '跟随系统';
+  const currentThemeName =
+    preset === 'auto-scene'
+      ? SCENES[scene].name
+      : THEME_PRESETS.find((t) => t.id === preset)?.name || '素笺';
 
   const handleLogout = async () => {
     await logout();
@@ -74,10 +75,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="flex h-full w-full overflow-hidden" style={{ backgroundColor: 'var(--wb-canvas)', color: 'var(--wb-ink)' }}>
+    <div className="flex h-full w-full overflow-hidden" style={{ color: 'var(--wb-ink)' }}>
       {/* Desktop Sidebar */}
       <aside
-        className={`hidden md:flex shrink-0 flex-col border-r transition-[width] duration-150 ${collapsed ? 'w-[68px]' : 'w-[236px]'}`}
+        className={`hidden md:flex shrink-0 flex-col border-r transition-[width] duration-150 ${collapsed ? 'w-[68px]' : 'w-[228px]'}`}
         style={{ backgroundColor: 'var(--wb-surface)', borderColor: 'var(--wb-border)' }}
         aria-label="主导航"
       >
@@ -85,12 +86,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {!collapsed && (
             <div className="flex min-w-0 items-center gap-2">
               <div
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-bold"
+                className="wb-serif flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-sm font-bold"
                 style={{ backgroundColor: 'var(--wb-accent)', color: 'var(--wb-accent-fg)' }}
               >
-                W
+                阅
               </div>
-              <span className="truncate text-sm font-semibold">知识工作台</span>
+              <span className="wb-serif truncate text-[15px] font-semibold tracking-wide">栖阅 · 工作台</span>
             </div>
           )}
           <button
@@ -108,7 +109,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={() => setSearchOpen(true)}
-            className="flex w-full items-center justify-between rounded-lg border px-2.5 py-2 text-xs transition"
+            className="flex w-full items-center justify-between rounded-lg border px-2.5 py-2 text-xs transition hover:opacity-90"
             style={{
               backgroundColor: 'var(--wb-surface-subtle)',
               borderColor: 'var(--wb-border)',
@@ -118,7 +119,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           >
             <span className="flex items-center gap-2 truncate">
               <Search className="h-3.5 w-3.5 shrink-0" />
-              {!collapsed && <span>搜索工作台…</span>}
+              {!collapsed && <span>搜索笔记与文档…</span>}
             </span>
             {!collapsed && (
               <kbd
@@ -153,17 +154,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           })}
         </nav>
 
-        <div className="space-y-1 border-t p-2.5" style={{ borderColor: 'var(--wb-border)' }}>
-          <button
-            type="button"
-            onClick={cycleMode}
-            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium transition hover:opacity-90"
-            style={{ color: 'var(--wb-ink-secondary)', backgroundColor: 'transparent' }}
-            title={`切换主题（当前：${themeLabel}）`}
-          >
-            {themeIcon}
-            {!collapsed && <span>主题：{themeLabel}</span>}
-          </button>
+        <div className="space-y-2 border-t p-2.5" style={{ borderColor: 'var(--wb-border)' }}>
+          <div className={collapsed ? 'flex justify-center' : ''}>
+            <ReadingPopover
+              label={currentThemeName}
+              compact={collapsed}
+              align="left"
+            />
+          </div>
           <div className="flex items-center justify-between gap-2 rounded-lg px-2.5 py-2" style={{ backgroundColor: 'var(--wb-surface-subtle)' }}>
             {!collapsed && (
               <div className="min-w-0">
@@ -197,14 +195,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         >
           <div className="flex items-center gap-2">
             <div
-              className="flex h-6 w-6 items-center justify-center rounded-md text-xs font-bold"
+              className="wb-serif flex h-6 w-6 items-center justify-center rounded-md text-xs font-bold"
               style={{ backgroundColor: 'var(--wb-accent)', color: 'var(--wb-accent-fg)' }}
             >
-              W
+              阅
             </div>
-            <span className="text-sm font-semibold">知识工作台</span>
+            <span className="wb-serif text-sm font-semibold">栖阅 · 工作台</span>
           </div>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
@@ -213,14 +211,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
               <Search className="h-4 w-4" />
             </button>
-            <button
-              type="button"
-              onClick={cycleMode}
-              className="wb-btn wb-btn-ghost p-2"
-              aria-label={`切换主题（当前：${themeLabel}）`}
-            >
-              {themeIcon}
-            </button>
+            <ReadingPopover label="外观" compact align="right" />
           </div>
         </header>
 

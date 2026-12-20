@@ -8,8 +8,16 @@ import {
   getServicePhaseMeta,
   normalizeServicePhase,
   renderMarkdown,
+  renderRichMarkdown,
 } from '../lib/format';
-import { applyTheme, getSavedTheme, resolveTheme, saveTheme } from '../lib/theme';
+import {
+  applyTheme,
+  getSavedTheme,
+  resolveSceneForHour,
+  resolveTheme,
+  saveTheme,
+} from '../lib/theme';
+import { getSavedReadingPrefs, saveReadingPrefs } from '../lib/reading';
 import { resolveSearchUrl } from '../components/CommandPalette';
 
 describe('extractErrorMessage', () => {
@@ -73,6 +81,53 @@ describe('theme helpers', () => {
     expect(resolveTheme('light')).toBe('light');
     expect(applyTheme('light')).toBe('light');
     expect(document.documentElement.classList.contains('dark')).toBe(false);
+  });
+
+  it('resolves time-of-day scenes accurately', () => {
+    expect(resolveSceneForHour(6)).toBe('dawn');
+    expect(resolveSceneForHour(14)).toBe('daylight');
+    expect(resolveSceneForHour(18)).toBe('dusk');
+    expect(resolveSceneForHour(23)).toBe('night');
+    expect(resolveSceneForHour(2)).toBe('night');
+  });
+
+  it('persists reading typography preferences', () => {
+    saveReadingPrefs({ fontFamily: 'sans', fontSize: 20, lineHeight: 2.05, measure: 'wide' });
+    const loaded = getSavedReadingPrefs();
+    expect(loaded.fontFamily).toBe('sans');
+    expect(loaded.fontSize).toBe(20);
+    expect(loaded.measure).toBe('wide');
+  });
+});
+
+describe('renderRichMarkdown', () => {
+  it('extracts headings, wraps tables/code headers, and renders KaTeX outside code', () => {
+    const src = [
+      '# 一级标题',
+      '',
+      '公式 $E=mc^2$ 与代码 `$not_math$`。',
+      '',
+      '## 二级标题',
+      '',
+      '```ts',
+      'const a = "$literal$";',
+      '```',
+      '',
+      '| A | B |',
+      '| - | - |',
+      '| 1 | 2 |',
+    ].join('\n');
+    const { html, headings } = renderRichMarkdown(src);
+    expect(headings.map((h) => [h.level, h.text])).toEqual([
+      [1, '一级标题'],
+      [2, '二级标题'],
+    ]);
+    expect(html).toContain('class="wb-code-header"');
+    expect(html).toContain('class="wb-code-copy"');
+    expect(html).toContain('class="wb-table-wrap"');
+    expect(html).toContain('katex');
+    expect(html).toContain('$not_math$');
+    expect(html).toContain('$literal$');
   });
 });
 
