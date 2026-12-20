@@ -17,7 +17,7 @@
           var scene = override !== 'auto'
             ? override
             : (h >= 5 && h < 10 ? 'dawn' : (h >= 10 && h < 17 ? 'daylight' : (h >= 17 && h < 21 ? 'dusk' : 'night')));
-          var dark = preset === 'ink' || preset === 'forest' || (preset === 'auto-scene' && scene === 'night');
+          var dark = preset === 'ink' || preset === 'forest' || preset === 'espresso' || preset === 'cyber' || (preset === 'auto-scene' && scene === 'night');
           var el = document.documentElement;
           el.classList.toggle('dark', dark);
           el.dataset.theme = dark ? 'dark' : 'light';

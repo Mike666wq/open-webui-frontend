@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { SCENES, THEME_PRESETS, compressCoverImage, type SceneId } from '../lib/theme';
+import { SCENES, compressCoverImage, getThemeMeta } from '../lib/theme';
 import { getLastRead, type LastReadRecord } from '../lib/reading';
 import { getWorkbenchOverview } from '../api/workbench';
 import { createNote } from '../api/notes';
@@ -24,37 +24,7 @@ import type { WorkbenchOverview } from '../api/types';
 import { extractNoteMarkdown, formatRelativeTime, getRecordingStateMeta, stripMarkdownExcerpt } from '../lib/format';
 import { Badge, ErrorBanner, LoadingState, ServicePhaseBadge } from '../components/ui';
 import { ReadingPopover } from '../components/ReadingPopover';
-
-function SceneArtwork({ scene }: { scene: SceneId }) {
-  if (scene === 'night') {
-    return (
-      <svg aria-hidden="true" viewBox="0 0 360 180" className="pointer-events-none absolute right-0 bottom-0 h-full w-auto opacity-70">
-        <circle cx="290" cy="48" r="24" fill="var(--wb-hero-accent)" />
-        <circle cx="298" cy="42" r="22" fill="var(--wb-hero-from)" />
-        <circle cx="220" cy="36" r="1.5" fill="var(--wb-hero-muted)" />
-        <circle cx="248" cy="68" r="1.2" fill="var(--wb-hero-muted)" />
-        <circle cx="330" cy="84" r="1.6" fill="var(--wb-hero-muted)" />
-        <path d="M120 180 Q210 112 360 148 L360 180 Z" fill="var(--wb-hero-accent)" />
-      </svg>
-    );
-  }
-  if (scene === 'dusk') {
-    return (
-      <svg aria-hidden="true" viewBox="0 0 360 180" className="pointer-events-none absolute right-0 bottom-0 h-full w-auto opacity-75">
-        <circle cx="275" cy="112" r="46" fill="var(--wb-hero-accent)" />
-        <path d="M90 180 Q210 108 360 138 L360 180 Z" fill="var(--wb-hero-accent)" />
-        <path d="M160 180 Q265 130 360 152 L360 180 Z" fill="var(--wb-hero-accent)" />
-      </svg>
-    );
-  }
-  return (
-    <svg aria-hidden="true" viewBox="0 0 360 180" className="pointer-events-none absolute right-0 bottom-0 h-full w-auto opacity-65">
-      <circle cx="288" cy="62" r="42" fill="var(--wb-hero-accent)" />
-      <path d="M110 180 Q215 118 360 146 L360 180 Z" fill="var(--wb-hero-accent)" />
-      <path d="M190 180 Q290 132 360 156 L360 180 Z" fill="var(--wb-hero-accent)" />
-    </svg>
-  );
-}
+import { HeroArtwork } from '../components/ThemeArtwork';
 
 export function HomePage() {
   const { user } = useAuth();
@@ -118,10 +88,12 @@ export function HomePage() {
   if (loading) return <LoadingState label="正在打开书房…" />;
 
   const sceneMeta = SCENES[scene];
+  const themeMeta = getThemeMeta(preset);
   const presetLabel =
     preset === 'auto-scene'
       ? sceneMeta.badge
-      : THEME_PRESETS.find((t) => t.id === preset)?.name || '素笺';
+      : `${themeMeta.ornamentGlyph} ${themeMeta.name} · ${themeMeta.subtitle}`;
+  const heroSubtitle = preset === 'auto-scene' ? sceneMeta.subtitle : `${themeMeta.category} — ${sceneMeta.subtitle}`;
   const counts = data?.counts || { notes: 0, knowledge: 0, recordings: 0, recycle_bin: 0, active_transcriptions: 0 };
   const hasCover = Boolean(homeCover);
 
@@ -147,7 +119,7 @@ export function HomePage() {
             />
           </>
         ) : (
-          <SceneArtwork scene={scene} />
+          <HeroArtwork preset={preset} scene={scene} />
         )}
 
         <div className="relative z-10 flex flex-wrap items-end justify-between gap-5">
@@ -172,7 +144,7 @@ export function HomePage() {
               className="mt-2 text-sm leading-6"
               style={{ color: hasCover ? 'rgba(255,255,255,0.88)' : 'var(--wb-hero-muted)' }}
             >
-              {sceneMeta.subtitle}
+              {heroSubtitle}
             </p>
           </div>
 
@@ -226,7 +198,7 @@ export function HomePage() {
       {lastRead && (
         <Link
           to={lastRead.url}
-          className="wb-card flex flex-wrap items-center justify-between gap-4 px-5 py-4 transition hover:opacity-95"
+          className="wb-card wb-card-interactive flex flex-wrap items-center justify-between gap-4 px-5 py-4"
         >
           <div className="flex min-w-0 items-center gap-3.5">
             <div
@@ -353,7 +325,7 @@ export function HomePage() {
                 <Link
                   key={note.id}
                   to={`/notes/${note.id}`}
-                  className="block min-w-0 rounded-xl border p-3 transition hover:opacity-95"
+                  className="wb-card-interactive block min-w-0 rounded-xl border p-3"
                   style={{ borderColor: 'var(--wb-border)', backgroundColor: 'var(--wb-surface-subtle)' }}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -390,7 +362,7 @@ export function HomePage() {
                 <Link
                   key={kb.id}
                   to={`/workspace/knowledge/${kb.id}`}
-                  className="block rounded-xl border p-3 transition hover:opacity-95"
+                  className="wb-card-interactive block rounded-xl border p-3"
                   style={{ borderColor: 'var(--wb-border)', backgroundColor: 'var(--wb-surface-subtle)' }}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -425,7 +397,7 @@ export function HomePage() {
                   <Link
                     key={rec.id}
                     to={`/notes/recordings?id=${encodeURIComponent(rec.id)}`}
-                    className="block rounded-xl border p-3 transition hover:opacity-95"
+                    className="wb-card-interactive block rounded-xl border p-3"
                     style={{ borderColor: 'var(--wb-border)', backgroundColor: 'var(--wb-surface-subtle)' }}
                   >
                     <div className="flex items-center justify-between gap-2">

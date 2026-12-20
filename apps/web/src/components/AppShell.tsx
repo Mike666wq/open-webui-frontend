@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { SCENES, THEME_PRESETS } from '../lib/theme';
+import { SCENES, getThemeMeta } from '../lib/theme';
 import { CommandPalette } from './CommandPalette';
 import { ReadingPopover } from './ReadingPopover';
 
@@ -74,10 +74,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  const themeMeta = getThemeMeta(preset);
   const currentThemeName =
     preset === 'auto-scene'
-      ? SCENES[scene].name
-      : THEME_PRESETS.find((t) => t.id === preset)?.name || '素笺';
+      ? `${themeMeta.ornamentGlyph} ${SCENES[scene].name}`
+      : `${themeMeta.ornamentGlyph} ${themeMeta.name}`;
 
   const handleLogout = async () => {
     await logout();
@@ -96,7 +97,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {!collapsed && (
             <div className="flex min-w-0 items-center gap-2">
               <div
-                className="wb-serif flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-sm font-bold"
+                className="wb-serif wb-seal-badge flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-sm font-bold"
                 style={{ backgroundColor: 'var(--wb-accent)', color: 'var(--wb-accent-fg)' }}
               >
                 阅
@@ -205,7 +206,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         >
           <div className="flex items-center gap-2">
             <div
-              className="wb-serif flex h-6 w-6 items-center justify-center rounded-md text-xs font-bold"
+              className="wb-serif wb-seal-badge flex h-6 w-6 items-center justify-center rounded-md text-xs font-bold"
               style={{ backgroundColor: 'var(--wb-accent)', color: 'var(--wb-accent-fg)' }}
             >
               阅

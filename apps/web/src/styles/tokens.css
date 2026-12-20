@@ -5,12 +5,12 @@
   --wb-read-lh: 1.85;
   --wb-read-measure: 760px;
 
-  /* Default: Paper / 素笺 (WCAG AA >= 4.5:1 verified across every token) */
-  --wb-canvas: #f1ebe0;
-  --wb-surface: #f8f3ea;
-  --wb-surface-subtle: #ebe4d6;
-  --wb-surface-hover: #e2d9c8;
-  --wb-code-bg: #efe8da;
+  /* Default: Paper / 素笺水墨 (WCAG AA >= 4.5:1 verified across every token) */
+  --wb-canvas: #f3ede2;
+  --wb-surface: #faf7f0;
+  --wb-surface-subtle: #ede6d8;
+  --wb-surface-hover: #e3daca;
+  --wb-code-bg: #f0e9db;
   --wb-code-header: #e6decb;
   --wb-border: #dcd3c1;
   --wb-border-strong: #b7aa92;
@@ -23,14 +23,16 @@
   --wb-accent-soft: #e2eaef;
   --wb-accent-ink: #1c394e;   /* 9.8:1 on #e2eaef */
   --wb-accent-fg: #ffffff;
+  --wb-ornament: #a93226;     /* vermilion seal ink */
 
   /* Hero atmospheric gradient */
   --wb-hero-from: #dce6ee;
-  --wb-hero-via: #e9e4da;
-  --wb-hero-to: #f4eee2;
+  --wb-hero-via: #ebe6dc;
+  --wb-hero-to: #f7f2e8;
   --wb-hero-ink: #1c242b;
   --wb-hero-muted: #424f59;
   --wb-hero-accent: rgba(36, 70, 94, 0.16);
+  --wb-card-glow: rgba(169, 50, 38, 0.14);
 
   /* Status tones */
   --wb-ok-bg: #dcefe2;
@@ -63,16 +65,17 @@ html[data-preset="auto-scene"][data-scene="dawn"] {
   --wb-ink-secondary: #34404b;
   --wb-ink-muted: #4c5966;
   --wb-placeholder: #5c6875;
-  --wb-accent: #2b5b84;       /* 7.1:1 with #ffffff */
+  --wb-accent: #2b5b84;
   --wb-accent-hover: #214869;
   --wb-accent-soft: #e2ecf4;
   --wb-accent-ink: #1f4668;
-  --wb-hero-from: #d8e5f2;
-  --wb-hero-via: #f3e6db;
-  --wb-hero-to: #f9f2e6;
+  --wb-ornament: #9c4b22;
+  --wb-hero-from: #d5e5f4;
+  --wb-hero-via: #f5e5da;
+  --wb-hero-to: #fbf3e8;
   --wb-hero-ink: #1a2633;
   --wb-hero-muted: #3e4d5c;
-  --wb-hero-accent: rgba(217, 134, 86, 0.22);
+  --wb-hero-accent: rgba(217, 134, 86, 0.24);
 }
 
 /* Auto-scene: Daylight / 清昼 (10:00–17:00) */
@@ -89,13 +92,14 @@ html[data-preset="auto-scene"][data-scene="daylight"] {
   --wb-ink-secondary: #34383c;
   --wb-ink-muted: #4e5358;
   --wb-placeholder: #5c6166;
-  --wb-accent: #24465e;       /* 9.6:1 with #ffffff */
+  --wb-accent: #24465e;
   --wb-accent-hover: #1b3649;
   --wb-accent-soft: #e1e9ee;
   --wb-accent-ink: #1b384d;
-  --wb-hero-from: #d8e6eb;
-  --wb-hero-via: #e9ece8;
-  --wb-hero-to: #f3efe6;
+  --wb-ornament: #2e6787;
+  --wb-hero-from: #d3e5ec;
+  --wb-hero-via: #e9eee9;
+  --wb-hero-to: #f5f0e5;
   --wb-hero-ink: #17232b;
   --wb-hero-muted: #3d4d57;
   --wb-hero-accent: rgba(36, 70, 94, 0.16);
@@ -115,22 +119,54 @@ html[data-preset="auto-scene"][data-scene="dusk"] {
   --wb-ink-secondary: #413325;
   --wb-ink-muted: #5a4734;
   --wb-placeholder: #65513c;
-  --wb-accent: #8c4316;       /* 6.6:1 with #ffffff */
+  --wb-accent: #8c4316;
   --wb-accent-hover: #703510;
   --wb-accent-soft: #efe0d4;
   --wb-accent-ink: #723410;
+  --wb-ornament: #984114;
   --wb-hero-from: #ebd0bc;
   --wb-hero-via: #f0dfd1;
   --wb-hero-to: #e6d4cb;
   --wb-hero-ink: #2c1e14;
   --wb-hero-muted: #593e2b;
-  --wb-hero-accent: rgba(173, 86, 36, 0.20);
+  --wb-hero-accent: rgba(173, 86, 36, 0.22);
 }
 
-/* Preset: Sepia / 羊皮 */
+/* Preset: Sakura / 樱落和纸 (Oriental blossom washi) */
+html[data-preset="sakura"] {
+  --wb-canvas: #f8eef1;
+  --wb-surface: #fffafc;
+  --wb-surface-subtle: #f2e2e7;
+  --wb-surface-hover: #e9d2da;
+  --wb-code-bg: #f6eaee;
+  --wb-code-header: #eedbe2;
+  --wb-border: #e6cdd6;
+  --wb-border-strong: #c89fae;
+  --wb-ink: #2b1820;
+  --wb-ink-secondary: #4a2d38;
+  --wb-ink-muted: #664350;
+  --wb-placeholder: #734f5c;
+  --wb-accent: #9a2d53;       /* 6.8:1 with #ffffff */
+  --wb-accent-hover: #7e2242;
+  --wb-accent-soft: #f5dce5;
+  --wb-accent-ink: #781f3f;   /* 7.9:1 on #f5dce5 */
+  --wb-ornament: #b8426b;
+  --wb-hero-from: #f6d8e3;
+  --wb-hero-via: #fae9ef;
+  --wb-hero-to: #fdf4f6;
+  --wb-hero-ink: #2b1820;
+  --wb-hero-muted: #5c3645;
+  --wb-hero-accent: rgba(184, 66, 107, 0.18);
+  --wb-card-glow: rgba(184, 66, 107, 0.18);
+  --wb-neutral-bg: #edd6df;
+  --wb-neutral-ink: #4a2d38;
+  --wb-focus-ring: rgba(154, 45, 83, 0.28);
+}
+
+/* Preset: Sepia / 羊皮古卷 */
 html[data-preset="sepia"] {
   --wb-canvas: #eadec4;
-  --wb-surface: #f4ecd8;
+  --wb-surface: #f5edd9;
   --wb-surface-subtle: #e3d4b4;
   --wb-surface-hover: #d8c7a3;
   --wb-code-bg: #ebe0c6;
@@ -141,23 +177,26 @@ html[data-preset="sepia"] {
   --wb-ink-secondary: #463729;
   --wb-ink-muted: #5c4936;
   --wb-placeholder: #66513c;
-  --wb-accent: #7c5222;       /* 6.2:1 with #ffffff */
-  --wb-accent-hover: #624018;
+  --wb-accent: #7a4c1d;       /* 6.7:1 with #ffffff */
+  --wb-accent-hover: #603b15;
   --wb-accent-soft: #eadcc4;
-  --wb-accent-ink: #5d3b14;
+  --wb-accent-ink: #5b3813;
+  --wb-ornament: #7f5019;
   --wb-hero-from: #e7d4b3;
   --wb-hero-via: #efe1c4;
   --wb-hero-to: #e4d1af;
   --wb-hero-ink: #2c2115;
   --wb-hero-muted: #56422c;
   --wb-hero-accent: rgba(124, 82, 34, 0.18);
+  --wb-card-glow: rgba(161, 111, 45, 0.22);
   --wb-neutral-bg: #e0d2b4;
   --wb-neutral-ink: #463729;
+  --wb-focus-ring: rgba(122, 76, 29, 0.28);
 }
 
-/* Preset: Editorial Crisp / 清瓷 */
+/* Preset: Editorial Crisp / 清瓷画报 */
 html[data-preset="editorial"] {
-  --wb-canvas: #f5f7fa;
+  --wb-canvas: #f3f5f9;
   --wb-surface: #ffffff;
   --wb-surface-subtle: #edf1f6;
   --wb-surface-hover: #e2e8f0;
@@ -169,48 +208,83 @@ html[data-preset="editorial"] {
   --wb-ink-secondary: #334155;
   --wb-ink-muted: #4b5563;
   --wb-placeholder: #5f6b7a;
-  --wb-accent: #2b4a78;       /* 8.9:1 with #ffffff */
-  --wb-accent-hover: #1f385d;
+  --wb-accent: #254880;       /* 8.9:1 with #ffffff */
+  --wb-accent-hover: #1b3662;
   --wb-accent-soft: #e6edf7;
-  --wb-accent-ink: #1f3a61;
+  --wb-accent-ink: #1d3966;
+  --wb-ornament: #254880;
   --wb-hero-from: #dde7f5;
   --wb-hero-via: #edf1f7;
   --wb-hero-to: #f7f9fc;
   --wb-hero-ink: #111827;
   --wb-hero-muted: #3e4c5e;
-  --wb-hero-accent: rgba(43, 74, 120, 0.14);
+  --wb-hero-accent: rgba(37, 72, 128, 0.14);
+  --wb-card-glow: rgba(37, 72, 128, 0.15);
   --wb-neutral-bg: #e5eaf1;
   --wb-neutral-ink: #334155;
 }
 
-/* Dark base: Ink / 墨夜 (also used by auto-scene at night) */
+/* Preset: Aurora / 轻雾流光 (Modern luminous soft glass) */
+html[data-preset="aurora"] {
+  --wb-canvas: #eef1fa;
+  --wb-surface: #ffffff;
+  --wb-surface-subtle: #e8ecfa;
+  --wb-surface-hover: #dce1f5;
+  --wb-code-bg: #f0f2fc;
+  --wb-code-header: #e4e8f7;
+  --wb-border: #d8ddee;
+  --wb-border-strong: #aeb7dc;
+  --wb-ink: #16182c;
+  --wb-ink-secondary: #353858;
+  --wb-ink-muted: #4e5273;
+  --wb-placeholder: #616587;
+  --wb-accent: #4b42a6;       /* 7.5:1 with #ffffff */
+  --wb-accent-hover: #3c348c;
+  --wb-accent-soft: #e5e4fb;
+  --wb-accent-ink: #383085;   /* 8.6:1 on #e5e4fb */
+  --wb-ornament: #6d5ce7;
+  --wb-hero-from: #dce4ff;
+  --wb-hero-via: #ece4fb;
+  --wb-hero-to: #f9e6f3;
+  --wb-hero-ink: #16182c;
+  --wb-hero-muted: #424566;
+  --wb-hero-accent: rgba(109, 92, 231, 0.18);
+  --wb-card-glow: rgba(109, 92, 231, 0.20);
+  --wb-neutral-bg: #e2e6f5;
+  --wb-neutral-ink: #353858;
+  --wb-focus-ring: rgba(75, 66, 166, 0.30);
+}
+
+/* Shared Dark Palette Base (inherited by all 4 dark presets) */
 html.dark,
 html[data-preset="ink"],
 html[data-preset="auto-scene"][data-scene="night"] {
-  --wb-canvas: #101215;
-  --wb-surface: #16181c;
-  --wb-surface-subtle: #1f2228;
-  --wb-surface-hover: #292d35;
-  --wb-code-bg: #111317;
-  --wb-code-header: #1d2026;
-  --wb-border: #282c34;
-  --wb-border-strong: #464d59;
+  --wb-canvas: #0f1218;
+  --wb-surface: #161a23;
+  --wb-surface-subtle: #1f2430;
+  --wb-surface-hover: #293040;
+  --wb-code-bg: #11141c;
+  --wb-code-header: #1d222e;
+  --wb-border: #282f3e;
+  --wb-border-strong: #465066;
   --wb-ink: #ece9e2;
   --wb-ink-secondary: #d5d2ca;
   --wb-ink-muted: #aba89f;
   --wb-placeholder: #939087;
-  --wb-accent: #2f6b94;       /* 5.8:1 with #ffffff */
-  --wb-accent-hover: #275a7d;
-  --wb-accent-soft: #1b2c38;
-  --wb-accent-ink: #96c2de;   /* 7.7:1 on #1b2c38 */
+  --wb-accent: #2d6a96;       /* 5.9:1 with #ffffff */
+  --wb-accent-hover: #24577b;
+  --wb-accent-soft: #1a2d3d;
+  --wb-accent-ink: #9ac7e6;   /* 8.1:1 on #1a2d3d */
   --wb-accent-fg: #ffffff;
+  --wb-ornament: #8cb8dc;
 
-  --wb-hero-from: #141c26;
-  --wb-hero-via: #1a212c;
-  --wb-hero-to: #14171d;
+  --wb-hero-from: #121b2c;
+  --wb-hero-via: #192236;
+  --wb-hero-to: #131722;
   --wb-hero-ink: #f1efe8;
   --wb-hero-muted: #b8c2cc;
   --wb-hero-accent: rgba(143, 182, 204, 0.22);
+  --wb-card-glow: rgba(140, 184, 220, 0.20);
 
   --wb-ok-bg: #12291c;
   --wb-ok-ink: #8fdca7;
@@ -218,49 +292,116 @@ html[data-preset="auto-scene"][data-scene="night"] {
   --wb-warn-ink: #f5cd79;
   --wb-err-bg: #381515;
   --wb-err-ink: #f7a6a6;
-  --wb-neutral-bg: #23272f;
+  --wb-neutral-bg: #232836;
   --wb-neutral-ink: #cfccc4;
 
   --wb-danger: #c93434;
   --wb-danger-hover: #a82828;
   --wb-focus-ring: rgba(143, 182, 204, 0.42);
-  --wb-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --wb-shadow-md: 0 14px 36px rgba(0, 0, 0, 0.6);
+  --wb-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.42);
+  --wb-shadow-md: 0 14px 36px rgba(0, 0, 0, 0.62);
 }
 
-/* Preset: Forest / 松烟 */
+/* Preset: Forest / 松烟竹影 */
 html[data-preset="forest"] {
-  --wb-canvas: #0e1411;
-  --wb-surface: #141c18;
-  --wb-surface-subtle: #1c2822;
-  --wb-surface-hover: #25342c;
-  --wb-code-bg: #101613;
-  --wb-code-header: #1a241f;
-  --wb-border: #25332b;
-  --wb-border-strong: #435a4d;
+  --wb-canvas: #0d1511;
+  --wb-surface: #131e18;
+  --wb-surface-subtle: #1b2a22;
+  --wb-surface-hover: #24372d;
+  --wb-code-bg: #0f1713;
+  --wb-code-header: #19261f;
+  --wb-border: #25352c;
+  --wb-border-strong: #435c4e;
   --wb-ink: #e7ede9;
   --wb-ink-secondary: #cdd8d1;
   --wb-ink-muted: #a1b2a7;
   --wb-placeholder: #8ea195;
-  --wb-accent: #2a6b52;       /* 6.3:1 with #ffffff */
-  --wb-accent-hover: #215742;
-  --wb-accent-soft: #183026;
-  --wb-accent-ink: #8cd3b7;   /* 8.6:1 on #183026 */
+  --wb-accent: #256d50;       /* 6.2:1 with #ffffff */
+  --wb-accent-hover: #1d5740;
+  --wb-accent-soft: #173026;
+  --wb-accent-ink: #8cd9b8;   /* 8.8:1 on #173026 */
   --wb-accent-fg: #ffffff;
+  --wb-ornament: #6ec49e;
 
-  --wb-hero-from: #13211a;
-  --wb-hero-via: #192920;
-  --wb-hero-to: #111a15;
+  --wb-hero-from: #12221a;
+  --wb-hero-via: #182b21;
+  --wb-hero-to: #101b15;
   --wb-hero-ink: #eef4f0;
   --wb-hero-muted: #b6c8bc;
-  --wb-hero-accent: rgba(123, 196, 168, 0.20);
+  --wb-hero-accent: rgba(110, 196, 158, 0.22);
+  --wb-card-glow: rgba(110, 196, 158, 0.22);
 
   --wb-ok-bg: #142f21;
   --wb-ok-ink: #93e3b0;
-  --wb-warn-bg: #36260b;
-  --wb-warn-ink: #f5cd79;
-  --wb-err-bg: #3a1717;
-  --wb-err-ink: #f8aaaa;
-  --wb-neutral-bg: #202d26;
+  --wb-neutral-bg: #202e26;
   --wb-neutral-ink: #cdd8d1;
+  --wb-focus-ring: rgba(110, 196, 158, 0.38);
+}
+
+/* Preset: Espresso / 暖灯书斋 (Warm walnut midnight café) */
+html[data-preset="espresso"] {
+  --wb-canvas: #15110e;
+  --wb-surface: #1e1814;
+  --wb-surface-subtle: #29211b;
+  --wb-surface-hover: #352a22;
+  --wb-code-bg: #18130f;
+  --wb-code-header: #251d17;
+  --wb-border: #382d24;
+  --wb-border-strong: #57473a;
+  --wb-ink: #f0e7dc;
+  --wb-ink-secondary: #d6c7b6;
+  --wb-ink-muted: #b09d89;
+  --wb-placeholder: #998672;
+  --wb-accent: #995013;       /* 5.6:1 with #ffffff */
+  --wb-accent-hover: #7d400e;
+  --wb-accent-soft: #302014;
+  --wb-accent-ink: #f0b97a;   /* 8.8:1 on #302014 */
+  --wb-accent-fg: #ffffff;
+  --wb-ornament: #d9974c;
+
+  --wb-hero-from: #2c1e14;
+  --wb-hero-via: #221811;
+  --wb-hero-to: #18120e;
+  --wb-hero-ink: #f5ece1;
+  --wb-hero-muted: #cbb9a4;
+  --wb-hero-accent: rgba(217, 151, 76, 0.24);
+  --wb-card-glow: rgba(217, 151, 76, 0.22);
+
+  --wb-neutral-bg: #2c231c;
+  --wb-neutral-ink: #d6c7b6;
+  --wb-focus-ring: rgba(217, 151, 76, 0.40);
+}
+
+/* Preset: Cyber / 霓虹终端 (Geek dark grid with cyan-indigo glow) */
+html[data-preset="cyber"] {
+  --wb-canvas: #0a0d16;
+  --wb-surface: #111626;
+  --wb-surface-subtle: #181f34;
+  --wb-surface-hover: #212a46;
+  --wb-code-bg: #0c101d;
+  --wb-code-header: #161d33;
+  --wb-border: #242f4d;
+  --wb-border-strong: #3b4d7a;
+  --wb-ink: #eaf2ff;
+  --wb-ink-secondary: #c7d7f0;
+  --wb-ink-muted: #98accb;
+  --wb-placeholder: #8397b8;
+  --wb-accent: #0c6e91;       /* 5.6:1 with #ffffff */
+  --wb-accent-hover: #095773;
+  --wb-accent-soft: #10283a;
+  --wb-accent-ink: #7ee0fa;   /* 11.2:1 on #10283a */
+  --wb-accent-fg: #ffffff;
+  --wb-ornament: #38bdf8;
+
+  --wb-hero-from: #0d1a33;
+  --wb-hero-via: #1a1538;
+  --wb-hero-to: #0d1629;
+  --wb-hero-ink: #f0f6ff;
+  --wb-hero-muted: #b3c8e6;
+  --wb-hero-accent: rgba(56, 189, 248, 0.24);
+  --wb-card-glow: rgba(56, 189, 248, 0.28);
+
+  --wb-neutral-bg: #1b243b;
+  --wb-neutral-ink: #c7d7f0;
+  --wb-focus-ring: rgba(56, 189, 248, 0.42);
 }

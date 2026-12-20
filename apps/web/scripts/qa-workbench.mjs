@@ -371,11 +371,15 @@ async function main() {
     const routes = ['/', '/notes/note-1', '/workspace/knowledge/kb-1?file=f-1', '/notes/recordings?id=rec-1', '/settings/models', '/settings/account'];
     const scenarios = [
       { name: 'paper-desktop', width: 1440, height: 900, preset: 'paper', scene: 'auto' },
+      { name: 'sakura-desktop', width: 1440, height: 900, preset: 'sakura', scene: 'auto' },
       { name: 'sepia-desktop', width: 1440, height: 900, preset: 'sepia', scene: 'auto' },
       { name: 'editorial-desktop', width: 1440, height: 900, preset: 'editorial', scene: 'auto' },
+      { name: 'aurora-desktop', width: 1440, height: 900, preset: 'aurora', scene: 'auto' },
       { name: 'ink-desktop', width: 1440, height: 900, preset: 'ink', scene: 'auto' },
       { name: 'forest-desktop', width: 1440, height: 900, preset: 'forest', scene: 'auto' },
-      { name: 'tablet-768', width: 768, height: 900, preset: 'paper', scene: 'auto' },
+      { name: 'espresso-desktop', width: 1440, height: 900, preset: 'espresso', scene: 'auto' },
+      { name: 'cyber-desktop', width: 1440, height: 900, preset: 'cyber', scene: 'auto' },
+      { name: 'auto-dawn-tablet', width: 768, height: 900, preset: 'auto-scene', scene: 'dawn' },
       { name: 'auto-dusk-mobile', width: 390, height: 844, preset: 'auto-scene', scene: 'dusk' },
       { name: 'auto-night-mobile', width: 390, height: 844, preset: 'auto-scene', scene: 'night' },
     ];

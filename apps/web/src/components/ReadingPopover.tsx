@@ -75,10 +75,10 @@ export function ReadingPopover({
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const margin = 12;
-    const width = Math.min(336, Math.max(260, vw - margin * 2));
-    const maxHeight = Math.max(240, vh - margin * 2);
+    const width = Math.min(360, Math.max(264, vw - margin * 2));
+    const maxHeight = Math.max(260, vh - margin * 2);
     const rect = trigger.getBoundingClientRect();
-    const measuredH = Math.min(panelRef.current?.offsetHeight || 470, maxHeight);
+    const measuredH = Math.min(panelRef.current?.offsetHeight || 560, maxHeight);
 
     let left = align === 'left' ? rect.left : rect.right - width;
     if (left + width > vw - margin) left = vw - margin - width;
@@ -177,23 +177,26 @@ export function ReadingPopover({
                   }}
                 >
                   <span
-                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border"
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-[11px] font-semibold"
                     style={{
                       background: `linear-gradient(135deg, ${item.swatchPaper} 50%, ${item.swatchCanvas} 50%)`,
-                      borderColor: 'var(--wb-border-strong)',
+                      borderColor: active ? item.swatchOrnament : 'var(--wb-border-strong)',
                     }}
                   >
                     <span
-                      className="h-2.5 w-2.5 rounded-full"
+                      className="flex h-3.5 w-3.5 items-center justify-center rounded-full text-[8px] text-white"
                       style={{ backgroundColor: item.swatchAccent }}
-                    />
+                    >
+                      {item.id === 'paper' ? '' : ''}
+                    </span>
                   </span>
                   <span className="min-w-0">
-                    <span className="block truncate text-xs font-semibold" style={{ color: 'var(--wb-ink)' }}>
-                      {item.name}
+                    <span className="flex items-center gap-1 truncate text-xs font-semibold" style={{ color: 'var(--wb-ink)' }}>
+                      <span style={{ color: item.swatchOrnament }} className="text-[10px] leading-none">{item.ornamentGlyph}</span>
+                      <span className="truncate">{item.name}</span>
                     </span>
                     <span className="block truncate text-[10px]" style={{ color: 'var(--wb-ink-muted)' }}>
-                      {item.id === 'auto-scene' ? SCENES[scene].name : item.dark ? '深色' : '浅色'}
+                      {item.id === 'auto-scene' ? `${SCENES[scene].name} · 自动` : item.category}
                     </span>
                   </span>
                 </button>
@@ -230,7 +233,7 @@ export function ReadingPopover({
           )}
 
           <label className="mt-3 flex items-center justify-between border-t pt-3 text-xs" style={{ borderColor: 'var(--wb-border)', color: 'var(--wb-ink-secondary)' }}>
-            <span>纸面微纹理背景</span>
+            <span>画布暗纹与书页装饰</span>
             <input
               type="checkbox"
               checked={paperTexture}

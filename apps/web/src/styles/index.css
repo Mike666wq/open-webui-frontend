@@ -21,19 +21,92 @@
     transition: background-color 220ms ease, color 180ms ease;
   }
 
-  /* Subtle tactile paper grain on outer canvas only; solid reading pages stay crisp */
+  /* Per-theme restrained ambient patterns on outer canvas only; solid reading pages stay crisp */
   html[data-texture="on"] body {
     background-image:
-      radial-gradient(rgba(128, 118, 100, 0.045) 1px, transparent 0),
-      radial-gradient(rgba(128, 118, 100, 0.03) 1px, transparent 0);
-    background-size: 24px 24px;
-    background-position: 0 0, 12px 12px;
+      radial-gradient(ellipse 680px 320px at 92% -4%, var(--wb-hero-accent), transparent 65%),
+      radial-gradient(rgba(128, 118, 100, 0.055) 1px, transparent 0),
+      radial-gradient(rgba(128, 118, 100, 0.032) 1px, transparent 0);
+    background-size: 100% 100%, 24px 24px, 24px 24px;
+    background-position: 0 0, 0 0, 12px 12px;
+    background-repeat: no-repeat, repeat, repeat;
+  }
+
+  html[data-texture="on"][data-preset="sakura"] body {
+    background-image:
+      radial-gradient(ellipse 760px 360px at 94% 0%, rgba(184, 66, 107, 0.14), transparent 68%),
+      radial-gradient(ellipse 480px 320px at 0% 100%, rgba(232, 160, 185, 0.16), transparent 65%),
+      radial-gradient(rgba(184, 66, 107, 0.075) 1px, transparent 0),
+      radial-gradient(rgba(184, 66, 107, 0.045) 1px, transparent 0);
+    background-size: 100% 100%, 100% 100%, 28px 28px, 28px 28px;
+    background-position: 0 0, 0 0, 0 0, 14px 14px;
+    background-repeat: no-repeat, no-repeat, repeat, repeat;
+  }
+
+  html[data-texture="on"][data-preset="sepia"] body {
+    background-image:
+      radial-gradient(ellipse 700px 360px at 92% 0%, rgba(161, 111, 45, 0.14), transparent 70%),
+      radial-gradient(rgba(122, 76, 29, 0.08) 1px, transparent 0);
+    background-size: 100% 100%, 20px 20px;
+    background-repeat: no-repeat, repeat;
+  }
+
+  html[data-texture="on"][data-preset="editorial"] body {
+    background-image:
+      linear-gradient(to right, rgba(37, 72, 128, 0.04) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(37, 72, 128, 0.04) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+
+  html[data-texture="on"][data-preset="aurora"] body {
+    background-image:
+      radial-gradient(ellipse 700px 420px at 8% -6%, rgba(109, 92, 231, 0.14), transparent 65%),
+      radial-gradient(ellipse 680px 380px at 96% 6%, rgba(56, 189, 248, 0.14), transparent 65%),
+      radial-gradient(ellipse 560px 360px at 85% 100%, rgba(236, 72, 153, 0.10), transparent 65%),
+      radial-gradient(rgba(75, 66, 166, 0.05) 1px, transparent 0);
+    background-size: 100% 100%, 100% 100%, 100% 100%, 26px 26px;
+    background-repeat: no-repeat, no-repeat, no-repeat, repeat;
   }
 
   html.dark[data-texture="on"] body {
     background-image:
-      radial-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 0);
-    background-size: 28px 28px;
+      radial-gradient(ellipse 740px 360px at 90% -8%, rgba(140, 184, 220, 0.14), transparent 68%),
+      radial-gradient(rgba(235, 242, 255, 0.05) 1px, transparent 0),
+      radial-gradient(rgba(235, 242, 255, 0.025) 1px, transparent 0);
+    background-size: 100% 100%, 34px 34px, 52px 52px;
+    background-position: 0 0, 0 0, 17px 19px;
+    background-repeat: no-repeat, repeat, repeat;
+  }
+
+  html.dark[data-texture="on"][data-preset="forest"] body {
+    background-image:
+      radial-gradient(ellipse 720px 380px at 90% -6%, rgba(110, 196, 158, 0.12), transparent 68%),
+      repeating-linear-gradient(
+        135deg,
+        rgba(110, 196, 158, 0.025) 0px,
+        rgba(110, 196, 158, 0.025) 1px,
+        transparent 1px,
+        transparent 22px
+      );
+    background-repeat: no-repeat, repeat;
+  }
+
+  html.dark[data-texture="on"][data-preset="espresso"] body {
+    background-image:
+      radial-gradient(ellipse 680px 340px at 50% -10%, rgba(217, 151, 76, 0.14), transparent 68%),
+      radial-gradient(rgba(217, 151, 76, 0.05) 1px, transparent 0);
+    background-size: 100% 100%, 24px 24px;
+    background-repeat: no-repeat, repeat;
+  }
+
+  html.dark[data-texture="on"][data-preset="cyber"] body {
+    background-image:
+      radial-gradient(ellipse 680px 360px at 92% -6%, rgba(56, 189, 248, 0.16), transparent 65%),
+      radial-gradient(ellipse 560px 320px at 6% 100%, rgba(139, 92, 246, 0.14), transparent 65%),
+      linear-gradient(to right, rgba(56, 189, 248, 0.055) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(56, 189, 248, 0.055) 1px, transparent 1px);
+    background-size: 100% 100%, 100% 100%, 28px 28px, 28px 28px;
+    background-repeat: no-repeat, no-repeat, repeat, repeat;
   }
 
   input::placeholder,
@@ -166,6 +239,80 @@
 
   .safe-area-bottom {
     padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  /* Restrained decorative touches (disabled cleanly when data-texture="off") */
+  .wb-card-interactive {
+    transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+  }
+
+  .wb-card-interactive:hover {
+    border-color: var(--wb-ornament);
+    box-shadow: 0 4px 16px var(--wb-card-glow, var(--wb-shadow-sm));
+    transform: translateY(-1px);
+  }
+
+  html[data-texture="on"][data-preset="cyber"] .wb-hero,
+  html[data-texture="on"][data-preset="aurora"] .wb-hero {
+    border-color: var(--wb-card-glow);
+    box-shadow: 0 0 0 1px var(--wb-card-glow), var(--wb-shadow-sm);
+  }
+
+  html[data-texture="on"] .wb-seal-badge {
+    box-shadow: 0 0 0 2px var(--wb-surface), 0 0 0 3px var(--wb-ornament);
+  }
+
+  html[data-texture="off"] .wb-reading-ribbon,
+  html[data-texture="off"] .wb-ornament-divider {
+    display: none;
+  }
+
+  .wb-reading-ribbon {
+    position: absolute;
+    top: 0;
+    right: 28px;
+    width: 18px;
+    height: 36px;
+    background-color: var(--wb-ornament);
+    opacity: 0.78;
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%);
+    pointer-events: none;
+  }
+
+  .wb-ornament-divider {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    color: var(--wb-ornament);
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    opacity: 0.75;
+    pointer-events: none;
+  }
+
+  .wb-ornament-divider::before,
+  .wb-ornament-divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(to right, transparent, var(--wb-border-strong), transparent);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes wb-soft-float {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-4px); }
+  }
+  @keyframes wb-twinkle {
+    0%, 100% { opacity: 0.35; }
+    50% { opacity: 0.95; }
+  }
+  .wb-art-float {
+    animation: wb-soft-float 6s ease-in-out infinite;
+  }
+  .wb-art-twinkle {
+    animation: wb-twinkle 4.2s ease-in-out infinite;
   }
 }
 

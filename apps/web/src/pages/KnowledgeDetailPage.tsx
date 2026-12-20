@@ -67,6 +67,8 @@ import { DiffViewer } from '../components/DiffViewer';
 import { TableOfContents } from '../components/TableOfContents';
 import { ReadingPopover } from '../components/ReadingPopover';
 import { ImageLightbox } from '../components/ImageLightbox';
+import { ReadingBookmarkRibbon, ThemeOrnamentDivider } from '../components/ThemeArtwork';
+import { useTheme } from '../context/ThemeContext';
 
 type InspectorTab = 'toc' | 'versions' | 'health' | 'search';
 
@@ -96,6 +98,7 @@ function isPptFile(name: string): boolean {
 
 export function KnowledgeDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const { preset } = useTheme();
   const [searchParams, setSearchParams] = useSearchParams();
   const uploadInputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -919,9 +922,10 @@ export function KnowledgeDetailPage() {
               <div
                 ref={scrollRef}
                 onScroll={handleReaderScroll}
-                className={`min-h-0 min-w-0 flex-1 overflow-auto ${isPdfFile(activeName) ? 'p-2 md:p-4' : docEditMode && docSplitMode ? 'p-0' : 'px-5 py-8 md:px-10 md:py-12'}`}
+                className={`relative min-h-0 min-w-0 flex-1 overflow-auto ${isPdfFile(activeName) ? 'p-2 md:p-4' : docEditMode && docSplitMode ? 'p-0' : 'px-5 py-8 md:px-10 md:py-12'}`}
                 style={{ backgroundColor: 'var(--wb-surface)' }}
               >
+                {!docEditMode && !isPdfFile(activeName) && !isImageFile(activeName) && <ReadingBookmarkRibbon />}
                 {compareContent !== null ? (
                   <div className="mx-auto w-full space-y-3" style={{ maxWidth: 'var(--wb-read-measure)' }}>
                     <div className="flex items-center justify-between">
@@ -1004,7 +1008,10 @@ export function KnowledgeDetailPage() {
                       </div>
                     )}
                     {isMarkdownFile(activeName) ? (
-                      <MarkdownView content={docContent || '（空文档）'} onHeadingsChange={setHeadings} />
+                      <>
+                        <MarkdownView content={docContent || '（空文档）'} onHeadingsChange={setHeadings} />
+                        <ThemeOrnamentDivider preset={preset} />
+                      </>
                     ) : (
                       <pre
                         className="whitespace-pre-wrap break-words rounded-xl border p-5 text-sm leading-7"

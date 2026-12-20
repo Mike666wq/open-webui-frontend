@@ -10,6 +10,7 @@ import {
   savePaperTexture,
   savePreset,
   saveSceneOverride,
+  THEME_PRESET_IDS,
   type SceneId,
   type SceneOverride,
   type ThemeMode,
@@ -114,9 +115,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   );
 
   const cycleMode = useCallback(() => {
-    const order: ThemePreset[] = ['auto-scene', 'paper', 'sepia', 'editorial', 'ink', 'forest'];
-    const idx = order.indexOf(preset);
-    setPreset(order[(idx + 1) % order.length]);
+    const idx = THEME_PRESET_IDS.indexOf(preset);
+    setPreset(THEME_PRESET_IDS[(idx + 1) % THEME_PRESET_IDS.length]);
   }, [preset, setPreset]);
 
   return (
