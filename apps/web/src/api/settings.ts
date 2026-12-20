@@ -2,6 +2,7 @@ import { apiRequest, ApiError } from './client';
 import { normalizeServicePhase } from '../lib/format';
 import type {
   MediaAssignmentItem,
+  MediaCandidateOption,
   ProviderConnectionItem,
   ServiceCardItem,
   WorkbenchSettingsSummary,
@@ -173,9 +174,55 @@ export async function testProviderModel(connectionId: string, upstreamId: string
   });
 }
 
+export function flattenMediaCandidates(raw: unknown): MediaCandidateOption[] {
+  if (!Array.isArray(raw)) return [];
+  const options: MediaCandidateOption[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const entry = item as Record<string, unknown>;
+    const connectionId = String(entry.connection_id ?? '').trim();
+    if (!connectionId) continue;
+    const connectionName = String(entry.connection_name ?? entry.name ?? connectionId).trim() || connectionId;
+
+    // Nested backend shape from assignment_candidates(): { connection_id, name, models: [{ id, upstream_id, display_name }] }
+    if (Array.isArray(entry.models)) {
+      for (const m of entry.models) {
+        if (!m || typeof m !== 'object') continue;
+        const model = m as Record<string, unknown>;
+        const modelId = String(model.upstream_id ?? model.id ?? '').trim();
+        if (!modelId) continue;
+        const label = String(model.display_name ?? model.name ?? model.upstream_id ?? model.id ?? modelId).trim() || modelId;
+        options.push({ connection_id: connectionId, connection_name: connectionName, model_id: modelId, label });
+      }
+      continue;
+    }
+
+    // Flat fallback shape: { connection_id, connection_name, model_id, label }
+    const modelId = String(entry.model_id ?? entry.upstream_id ?? '').trim();
+    if (!modelId) continue;
+    const label = String(entry.label ?? entry.display_name ?? entry.name ?? modelId).trim() || modelId;
+    options.push({ connection_id: connectionId, connection_name: connectionName, model_id: modelId, label });
+  }
+  return options;
+}
+
+export function normalizeAssignedModelId(item: MediaAssignmentItem): string {
+  const upstream = String(item.upstream_model ?? '').trim();
+  if (upstream) return upstream;
+  const direct = String(item.model_id ?? '').trim();
+  if (direct && !direct.startsWith('provider:')) return direct;
+  const raw = direct || String(item.model ?? '').trim();
+  if (!raw) return '';
+  if (raw.startsWith('provider:')) {
+    const parts = raw.split(':');
+    return parts.length >= 3 ? parts.slice(2).join(':') : raw;
+  }
+  return raw;
+}
+
 export async function getMediaAssignment(): Promise<{
   purposes: MediaAssignmentItem[];
-  candidates: Record<string, Array<{ connection_id: string; connection_name: string; model_id: string; label?: string }>>;
+  candidates: Record<string, unknown[]>;
 }> {
   return apiRequest('/api/v1/providers/media-assignment');
 }

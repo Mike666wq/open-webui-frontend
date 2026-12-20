@@ -22,6 +22,7 @@ import {
 } from '../lib/theme';
 import { getSavedReadingPrefs, saveReadingPrefs } from '../lib/reading';
 import { resolveSearchUrl } from '../components/CommandPalette';
+import { flattenMediaCandidates, normalizeAssignedModelId } from '../api/settings';
 
 describe('extractErrorMessage', () => {
   it('handles plain strings and FastAPI details cleanly without [object Object]', () => {
@@ -170,5 +171,42 @@ describe('resolveSearchUrl', () => {
     expect(resolveSearchUrl({ id: 'r1', kind: 'recording', title: 'D', url: '/x', recording_id: 'r1' })).toBe(
       '/notes/recordings?id=r1',
     );
+  });
+});
+
+describe('media assignment helpers', () => {
+  it('flattens nested backend candidate connections and flat fallback items', () => {
+    const nested = flattenMediaCandidates([
+      {
+        connection_id: 'conn-1',
+        name: 'LM Studio',
+        models: [
+          { id: 'provider:conn-1:qwen3-emb', upstream_id: 'qwen3-emb', display_name: 'Qwen3 Embedding' },
+          { id: 'm2', upstream_id: 'bge-m3' },
+        ],
+      },
+      { connection_id: 'conn-empty', name: 'Empty', models: [] },
+    ]);
+    expect(nested).toEqual([
+      { connection_id: 'conn-1', connection_name: 'LM Studio', model_id: 'qwen3-emb', label: 'Qwen3 Embedding' },
+      { connection_id: 'conn-1', connection_name: 'LM Studio', model_id: 'bge-m3', label: 'bge-m3' },
+    ]);
+
+    const flat = flattenMediaCandidates([
+      { connection_id: 'c1', connection_name: 'Local', model_id: 'asr-1', label: 'ASR 1' },
+      { connection_id: 'c2', name: 'Bad' },
+    ]);
+    expect(flat).toEqual([
+      { connection_id: 'c1', connection_name: 'Local', model_id: 'asr-1', label: 'ASR 1' },
+    ]);
+  });
+
+  it('normalizes assigned model IDs cleanly', () => {
+    expect(normalizeAssignedModelId({ purpose: 'embedding', upstream_model: 'qwen3-emb' })).toBe('qwen3-emb');
+    expect(normalizeAssignedModelId({ purpose: 'embedding', model: 'provider:uuid-123:text-embedding-qwen3' })).toBe(
+      'text-embedding-qwen3',
+    );
+    expect(normalizeAssignedModelId({ purpose: 'embedding', model_id: 'm1' })).toBe('m1');
+    expect(normalizeAssignedModelId({ purpose: 'embedding' })).toBe('');
   });
 });
