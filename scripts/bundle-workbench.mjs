@@ -28,7 +28,7 @@ export const WORKBENCH_PAGE_ROUTES = [
 	'^/workspace/knowledge/create/?$'
 ];
 
-const BACKEND_ROOTS = new Set([
+const PAGE_FORBIDDEN_ROOTS = new Set([
 	'api',
 	'ws',
 	'socket.io',
@@ -40,7 +40,25 @@ const BACKEND_ROOTS = new Set([
 	'health',
 	'metrics',
 	'docs',
-	'redoc'
+	'redoc',
+	'download',
+	'downloads'
+]);
+
+const ASSET_FORBIDDEN_ROOTS = new Set([
+	'api',
+	'ws',
+	'socket.io',
+	'oauth',
+	'ollama',
+	'openai',
+	'cache',
+	'health',
+	'metrics',
+	'docs',
+	'redoc',
+	'download',
+	'downloads'
 ]);
 
 const mimeTypes = {
@@ -102,7 +120,7 @@ export function validatePageRoutes(routes) {
 		}
 		const re = new RegExp(route);
 		if (re.test('/')) hasRoot = true;
-		for (const root of BACKEND_ROOTS) {
+		for (const root of PAGE_FORBIDDEN_ROOTS) {
 			if (
 				route.startsWith(`^/${root}/`) ||
 				route === `^/${root}$` ||
@@ -152,7 +170,7 @@ export async function createWorkbenchManifest(buildDirectory, provenance, routes
 			throw new Error('Build directory already contains frontend-manifest.json');
 		}
 		const top = file.split('/')[0];
-		if (BACKEND_ROOTS.has(top)) {
+		if (ASSET_FORBIDDEN_ROOTS.has(top)) {
 			throw new Error(`Asset would shadow backend root /${top}: ${file}`);
 		}
 		const bytes = await readFile(path.join(buildDirectory, file));

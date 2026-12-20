@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const appRoot = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const distDir = path.join(appRoot, 'dist');
-const chromePath = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const chromePath = process.env.CHROME_BIN || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const cdpPort = 9334;
 const serverPort = 4199;
 
@@ -323,6 +323,9 @@ async function main() {
     `--remote-debugging-port=${cdpPort}`,
     '--no-first-run',
     '--no-default-browser-check',
+    '--no-sandbox',
+    '--disable-setuid-sandbox',
+    '--disable-dev-shm-usage',
     '--disable-gpu',
     'about:blank',
   ]);
