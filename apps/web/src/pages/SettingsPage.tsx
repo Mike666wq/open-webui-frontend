@@ -1040,7 +1040,7 @@ function ResourcesTab() {
 
 function AccountTab() {
   const { user } = useAuth();
-  const { preset, setPreset } = useTheme();
+  const { preset, setPreset, paperTexture, setPaperTexture } = useTheme();
   const [apiKey, setApiKey] = useState<string | null>(null);
   const [showApiKey, setShowApiKey] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -1111,29 +1111,67 @@ function AccountTab() {
         </div>
       )}
 
-      {/* Profile & Theme */}
+      {/* Profile & Theme Gallery */}
       <section className="wb-card space-y-4 p-4 md:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold">{user?.name || '用户'}</h2>
             <p className="text-xs" style={{ color: 'var(--wb-ink-muted)' }}>{user?.email} · {user?.role}</p>
           </div>
-          <div className="grid w-full grid-cols-3 gap-1.5 rounded-lg border p-1 sm:flex sm:w-auto sm:flex-wrap sm:items-center" style={{ borderColor: 'var(--wb-border)' }}>
-            {THEME_PRESETS.map((t) => (
+          <label className="flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs" style={{ borderColor: 'var(--wb-border)', color: 'var(--wb-ink-secondary)' }}>
+            <input
+              type="checkbox"
+              checked={paperTexture}
+              onChange={(e) => setPaperTexture(e.target.checked)}
+            />
+            <span>画布暗纹与书页装饰</span>
+          </label>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-5">
+          {THEME_PRESETS.map((t) => {
+            const active = preset === t.id;
+            return (
               <button
                 key={t.id}
                 type="button"
                 onClick={() => setPreset(t.id)}
-                className="rounded-md px-2.5 py-1 text-center text-xs font-medium"
+                className="wb-card-interactive flex flex-col overflow-hidden rounded-xl border text-left"
                 style={{
-                  backgroundColor: preset === t.id ? 'var(--wb-accent-soft)' : 'transparent',
-                  color: preset === t.id ? 'var(--wb-accent-ink)' : 'var(--wb-ink-secondary)',
+                  borderColor: active ? 'var(--wb-accent)' : 'var(--wb-border)',
+                  boxShadow: active ? '0 0 0 1px var(--wb-accent)' : undefined,
+                  backgroundColor: active ? 'var(--wb-accent-soft)' : 'var(--wb-surface)',
                 }}
               >
-                {t.name}
+                <div
+                  className="relative flex h-11 items-end justify-between px-2.5 pb-1.5"
+                  style={{
+                    background: `linear-gradient(135deg, ${t.swatchCanvas} 0%, ${t.swatchPaper} 100%)`,
+                    borderBottom: `2px solid ${t.swatchAccent}`,
+                  }}
+                >
+                  <span
+                    className="inline-flex h-5 w-5 items-center justify-center rounded-md text-[10px] font-bold"
+                    style={{ backgroundColor: t.swatchAccent, color: '#ffffff' }}
+                  >
+                    {t.ornamentGlyph}
+                  </span>
+                  <span
+                    className="h-2.5 w-2.5 rounded-full border border-white/60"
+                    style={{ backgroundColor: t.swatchOrnament }}
+                  />
+                </div>
+                <div className="px-2.5 py-2">
+                  <p className="truncate text-xs font-semibold" style={{ color: 'var(--wb-ink)' }}>
+                    {t.name}
+                  </p>
+                  <p className="mt-0.5 truncate text-[10px]" style={{ color: 'var(--wb-ink-muted)' }}>
+                    {t.category}
+                  </p>
+                </div>
               </button>
-            ))}
-          </div>
+            );
+          })}
         </div>
       </section>
 

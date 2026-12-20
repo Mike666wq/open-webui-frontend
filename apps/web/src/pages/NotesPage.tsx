@@ -62,6 +62,8 @@ import { Badge, ConfirmDialog, ErrorBanner, LoadingState } from '../components/u
 import { MarkdownView } from '../components/MarkdownView';
 import { TableOfContents } from '../components/TableOfContents';
 import { ReadingPopover } from '../components/ReadingPopover';
+import { ReadingBookmarkRibbon, ThemeOrnamentDivider } from '../components/ThemeArtwork';
+import { useTheme } from '../context/ThemeContext';
 
 type EditorMode = 'read' | 'edit' | 'split';
 
@@ -75,6 +77,7 @@ const draftKey = (noteId: string) => `wb-note-draft:${noteId}`;
 
 export function NotesPage({ isNew = false }: { isNew?: boolean }) {
   const { id } = useParams<{ id: string }>();
+  const { preset } = useTheme();
   const navigate = useNavigate();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -856,9 +859,10 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
                 <div
                   ref={scrollRef}
                   onScroll={handleReaderScroll}
-                  className="flex-1 overflow-y-auto px-5 py-8 md:px-10 md:py-12"
+                  className="relative flex-1 overflow-y-auto px-5 py-8 md:px-10 md:py-12"
                   style={{ backgroundColor: 'var(--wb-surface)' }}
                 >
+                  <ReadingBookmarkRibbon />
                   <article className="mx-auto w-full min-w-0" style={{ maxWidth: 'var(--wb-read-measure)' }}>
                     <h1 className="wb-serif mb-4 break-words text-2xl font-bold leading-tight [overflow-wrap:anywhere] sm:text-3xl md:text-[2.1rem]">
                       {title || '未命名笔记'}
@@ -893,7 +897,10 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
                       )}
                     </div>
                     {content.trim() ? (
-                      <MarkdownView content={content} onHeadingsChange={setHeadings} />
+                      <>
+                        <MarkdownView content={content} onHeadingsChange={setHeadings} />
+                        <ThemeOrnamentDivider preset={preset} />
+                      </>
                     ) : (
                       <p className="py-10 text-center text-sm" style={{ color: 'var(--wb-ink-muted)' }}>
                         这一页还是空白，点击右上角「编辑」开始书写。

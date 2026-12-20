@@ -14,8 +14,11 @@ import {
   stripMarkdownExcerpt,
 } from '../lib/format';
 import {
+  THEME_PRESETS,
   applyTheme,
   getSavedTheme,
+  getThemeColorHex,
+  isPresetDark,
   resolveSceneForHour,
   resolveTheme,
   saveTheme,
@@ -127,6 +130,24 @@ describe('theme helpers', () => {
     expect(loaded.fontFamily).toBe('sans');
     expect(loaded.fontSize).toBe(20);
     expect(loaded.measure).toBe('wide');
+  });
+
+  it('defines 10 curated themes with valid dark flags and hex theme colors', () => {
+    expect(THEME_PRESETS).toHaveLength(10);
+    const ids = new Set(THEME_PRESETS.map((t) => t.id));
+    for (const id of ['auto-scene', 'paper', 'sakura', 'sepia', 'editorial', 'aurora', 'ink', 'forest', 'espresso', 'cyber'] as const) {
+      expect(ids.has(id)).toBe(true);
+      expect(getThemeColorHex(id, 'daylight')).toMatch(/^#[0-9a-f]{6}$/i);
+    }
+    expect(isPresetDark('ink', 'daylight')).toBe(true);
+    expect(isPresetDark('forest', 'daylight')).toBe(true);
+    expect(isPresetDark('espresso', 'daylight')).toBe(true);
+    expect(isPresetDark('cyber', 'daylight')).toBe(true);
+    expect(isPresetDark('paper', 'night')).toBe(false);
+    expect(isPresetDark('sakura', 'night')).toBe(false);
+    expect(isPresetDark('aurora', 'night')).toBe(false);
+    expect(isPresetDark('sepia', 'night')).toBe(false);
+    expect(isPresetDark('editorial', 'night')).toBe(false);
   });
 });
 

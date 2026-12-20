@@ -3,13 +3,16 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { signIn, signUp } from '../api/auth';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { ErrorBanner } from '../components/ui';
 import { ReadingPopover } from '../components/ReadingPopover';
+import { HeroArtwork } from '../components/ThemeArtwork';
 
 export function AuthPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const { setUser } = useAuth();
+  const { preset, scene } = useTheme();
   const [isSignup, setIsSignup] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -46,19 +49,30 @@ export function AuthPage() {
         <ReadingPopover label="外观" compact align="right" />
       </div>
 
-      <div className="wb-card w-full max-w-sm p-6 sm:p-8">
-        <div className="mb-6 flex flex-col items-center text-center">
-          <div
-            className="wb-serif mb-3 flex h-11 w-11 items-center justify-center rounded-xl text-lg font-bold"
-            style={{ backgroundColor: 'var(--wb-accent)', color: 'var(--wb-accent-fg)' }}
-          >
-            阅
+      <div className="wb-card w-full max-w-sm overflow-hidden">
+        <div
+          className="relative px-6 pt-8 pb-6 text-center"
+          style={{
+            background: 'linear-gradient(135deg, var(--wb-hero-from) 0%, var(--wb-hero-via) 60%, var(--wb-hero-to) 100%)',
+            borderBottom: '1px solid var(--wb-border)',
+          }}
+        >
+          <HeroArtwork preset={preset} scene={scene} />
+          <div className="relative z-10 flex flex-col items-center">
+            <div
+              className="wb-serif wb-seal-badge mb-3 flex h-11 w-11 items-center justify-center rounded-xl text-lg font-bold"
+              style={{ backgroundColor: 'var(--wb-accent)', color: 'var(--wb-accent-fg)' }}
+            >
+              阅
+            </div>
+            <h1 className="wb-serif text-xl font-semibold" style={{ color: 'var(--wb-hero-ink)' }}>栖阅 · 工作台</h1>
+            <p className="mt-1 text-xs" style={{ color: 'var(--wb-hero-muted)' }}>
+              {isSignup ? '创建账号以开始使用' : '登录以管理笔记、知识库、录音与服务'}
+            </p>
           </div>
-          <h1 className="wb-serif text-xl font-semibold">栖阅 · 工作台</h1>
-          <p className="mt-1 text-xs" style={{ color: 'var(--wb-ink-muted)' }}>
-            {isSignup ? '创建账号以开始使用' : '登录以管理笔记、知识库、录音与服务'}
-          </p>
         </div>
+
+        <div className="p-6 sm:p-7">
 
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
           <ErrorBanner message={error} onDismiss={() => setError(null)} />
@@ -142,6 +156,7 @@ export function AuthPage() {
           >
             {isSignup ? '返回登录' : '注册新账号'}
           </button>
+        </div>
         </div>
       </div>
     </div>

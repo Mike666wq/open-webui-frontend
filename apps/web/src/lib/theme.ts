@@ -1,16 +1,32 @@
-export type ThemePreset = 'auto-scene' | 'paper' | 'sepia' | 'editorial' | 'ink' | 'forest';
+export type ThemePreset =
+  | 'auto-scene'
+  | 'paper'
+  | 'sakura'
+  | 'sepia'
+  | 'editorial'
+  | 'aurora'
+  | 'ink'
+  | 'forest'
+  | 'espresso'
+  | 'cyber';
+
 export type SceneId = 'dawn' | 'daylight' | 'dusk' | 'night';
 export type ResolvedThemePreset = Exclude<ThemePreset, 'auto-scene'>;
 export type SceneOverride = 'auto' | SceneId;
+
+export type ThemeCategory = '自然昼夜' | '东方雅韵' | '复古书斋' | '现代质感' | '极客暗夜';
 
 export interface ThemeMeta {
   id: ThemePreset;
   name: string;
   subtitle: string;
+  category: ThemeCategory;
+  ornamentGlyph: string;
   dark: boolean;
   swatchCanvas: string;
   swatchPaper: string;
   swatchAccent: string;
+  swatchOrnament: string;
 }
 
 export interface SceneMeta {
@@ -28,55 +44,121 @@ export const THEME_PRESETS: ThemeMeta[] = [
     id: 'auto-scene',
     name: '随光流转',
     subtitle: '随晨昏自动切换场景',
+    category: '自然昼夜',
+    ornamentGlyph: '✦',
     dark: false,
     swatchCanvas: '#efeae0',
     swatchPaper: '#f8f5ef',
     swatchAccent: '#24465e',
+    swatchOrnament: '#c27b4b',
   },
   {
     id: 'paper',
-    name: '素笺',
-    subtitle: '暖白宣纸与黛青',
+    name: '素笺水墨',
+    subtitle: '宣纸黛青与朱砂印',
+    category: '东方雅韵',
+    ornamentGlyph: '印',
     dark: false,
-    swatchCanvas: '#f1ebe0',
-    swatchPaper: '#f8f3ea',
+    swatchCanvas: '#f3ede2',
+    swatchPaper: '#faf7f0',
     swatchAccent: '#24465e',
+    swatchOrnament: '#a93226',
+  },
+  {
+    id: 'sakura',
+    name: '樱落和纸',
+    subtitle: '春樱淡粉与青海波',
+    category: '东方雅韵',
+    ornamentGlyph: '❀',
+    dark: false,
+    swatchCanvas: '#f8eef1',
+    swatchPaper: '#fffafc',
+    swatchAccent: '#9a2d53',
+    swatchOrnament: '#b8426b',
   },
   {
     id: 'sepia',
-    name: '羊皮',
-    subtitle: '米黄纸面护眼长读',
+    name: '羊皮古卷',
+    subtitle: '复古手账与暖金纹',
+    category: '复古书斋',
+    ornamentGlyph: '❖',
     dark: false,
     swatchCanvas: '#eadec4',
-    swatchPaper: '#f4ecd8',
-    swatchAccent: '#7c5222',
+    swatchPaper: '#f5edd9',
+    swatchAccent: '#7a4c1d',
+    swatchOrnament: '#7f5019',
   },
   {
     id: 'editorial',
-    name: '清瓷',
-    subtitle: '清爽杂志冷白',
+    name: '清瓷画报',
+    subtitle: '瑞士杂志冷白格线',
+    category: '现代质感',
+    ornamentGlyph: '▪',
     dark: false,
-    swatchCanvas: '#f5f7fa',
+    swatchCanvas: '#f3f5f9',
     swatchPaper: '#ffffff',
-    swatchAccent: '#2b4a78',
+    swatchAccent: '#254880',
+    swatchOrnament: '#254880',
+  },
+  {
+    id: 'aurora',
+    name: '轻雾流光',
+    subtitle: '柔和极光轻拟态',
+    category: '现代质感',
+    ornamentGlyph: '✧',
+    dark: false,
+    swatchCanvas: '#eef1fa',
+    swatchPaper: '#ffffff',
+    swatchAccent: '#4b42a6',
+    swatchOrnament: '#6d5ce7',
   },
   {
     id: 'ink',
-    name: '墨夜',
-    subtitle: '低眩光炭黑书房',
+    name: '星夜墨韵',
+    subtitle: '静谧星轨炭墨夜读',
+    category: '东方雅韵',
+    ornamentGlyph: '☾',
     dark: true,
-    swatchCanvas: '#101215',
-    swatchPaper: '#16181c',
-    swatchAccent: '#2f6b94',
+    swatchCanvas: '#0f1218',
+    swatchPaper: '#161a23',
+    swatchAccent: '#2d6a96',
+    swatchOrnament: '#8cb8dc',
   },
   {
     id: 'forest',
-    name: '松烟',
-    subtitle: '深邃松林夜读',
+    name: '松烟竹影',
+    subtitle: '深邃翠竹萤火夜读',
+    category: '自然昼夜',
+    ornamentGlyph: '❖',
     dark: true,
-    swatchCanvas: '#0e1411',
-    swatchPaper: '#141c18',
-    swatchAccent: '#2a6b52',
+    swatchCanvas: '#0d1511',
+    swatchPaper: '#131e18',
+    swatchAccent: '#256d50',
+    swatchOrnament: '#6ec49e',
+  },
+  {
+    id: 'espresso',
+    name: '暖灯书斋',
+    subtitle: '深夜咖啡馆胡桃木',
+    category: '复古书斋',
+    ornamentGlyph: '◆',
+    dark: true,
+    swatchCanvas: '#15110e',
+    swatchPaper: '#1e1814',
+    swatchAccent: '#995013',
+    swatchOrnament: '#d9974c',
+  },
+  {
+    id: 'cyber',
+    name: '霓虹终端',
+    subtitle: '暗夜网格与青磷微光',
+    category: '极客暗夜',
+    ornamentGlyph: '⌘',
+    dark: true,
+    swatchCanvas: '#0a0d16',
+    swatchPaper: '#111626',
+    swatchAccent: '#0c6e91',
+    swatchOrnament: '#38bdf8',
   },
 ];
 
@@ -119,10 +201,16 @@ export const SCENES: Record<SceneId, SceneMeta> = {
   },
 };
 
+export const THEME_PRESET_IDS: ThemePreset[] = THEME_PRESETS.map((t) => t.id);
+
 export const THEME_PRESET_KEY = 'workbench-preset';
 export const SCENE_OVERRIDE_KEY = 'wb-scene-override';
 export const PAPER_TEXTURE_KEY = 'wb-paper-texture';
 export const HOME_COVER_KEY = 'wb-home-cover';
+
+export function getThemeMeta(preset: ThemePreset): ThemeMeta {
+  return THEME_PRESETS.find((t) => t.id === preset) || THEME_PRESETS[0];
+}
 
 export function resolveSceneForHour(hour: number): SceneId {
   const h = ((Math.floor(hour) % 24) + 24) % 24;
@@ -134,18 +222,10 @@ export function resolveSceneForHour(hour: number): SceneId {
 
 export function getSavedPreset(): ThemePreset {
   try {
-    const raw = localStorage.getItem(THEME_PRESET_KEY);
-    if (
-      raw === 'auto-scene' ||
-      raw === 'paper' ||
-      raw === 'sepia' ||
-      raw === 'editorial' ||
-      raw === 'ink' ||
-      raw === 'forest'
-    ) {
+    const raw = localStorage.getItem(THEME_PRESET_KEY) as ThemePreset | null;
+    if (raw && THEME_PRESET_IDS.includes(raw)) {
       return raw;
     }
-    // Migrate legacy theme key seamlessly
     const legacy = localStorage.getItem('workbench-theme');
     if (legacy === 'dark') return 'ink';
     if (legacy === 'light') return 'paper';
@@ -191,27 +271,44 @@ export function getEffectiveScene(override: SceneOverride, date = new Date()): S
 }
 
 export function isPresetDark(preset: ThemePreset, scene: SceneId): boolean {
-  if (preset === 'ink' || preset === 'forest') return true;
+  if (preset === 'ink' || preset === 'forest' || preset === 'espresso' || preset === 'cyber') return true;
   if (preset === 'auto-scene') return SCENES[scene].dark;
   return false;
 }
 
 export function getThemeColorHex(preset: ThemePreset, scene: SceneId): string {
-  if (preset === 'ink') return '#101215';
-  if (preset === 'forest') return '#0e1411';
-  if (preset === 'sepia') return '#eadec4';
-  if (preset === 'editorial') return '#f5f7fa';
-  if (preset === 'paper') return '#f1ebe0';
-  switch (scene) {
-    case 'dawn':
-      return '#f2ede4';
-    case 'daylight':
-      return '#efeae0';
-    case 'dusk':
-      return '#ebe0cf';
-    case 'night':
+  switch (preset) {
+    case 'ink':
+      return '#0f1218';
+    case 'forest':
+      return '#0d1511';
+    case 'espresso':
+      return '#15110e';
+    case 'cyber':
+      return '#0a0d16';
+    case 'sepia':
+      return '#eadec4';
+    case 'sakura':
+      return '#f8eef1';
+    case 'editorial':
+      return '#f3f5f9';
+    case 'aurora':
+      return '#eef1fa';
+    case 'paper':
+      return '#f3ede2';
+    case 'auto-scene':
     default:
-      return '#101215';
+      switch (scene) {
+        case 'dawn':
+          return '#f2ede4';
+        case 'daylight':
+          return '#efeae0';
+        case 'dusk':
+          return '#ebe0cf';
+        case 'night':
+        default:
+          return '#0f1218';
+      }
   }
 }
 
@@ -309,8 +406,8 @@ export async function compressCoverImage(file: File): Promise<string> {
 export type ThemeMode = 'system' | 'light' | 'dark';
 export function getSavedTheme(): ThemeMode {
   const p = getSavedPreset();
-  if (p === 'ink' || p === 'forest') return 'dark';
-  if (p === 'paper' || p === 'sepia' || p === 'editorial') return 'light';
+  if (p === 'ink' || p === 'forest' || p === 'espresso' || p === 'cyber') return 'dark';
+  if (p === 'paper' || p === 'sakura' || p === 'sepia' || p === 'editorial' || p === 'aurora') return 'light';
   return 'system';
 }
 export function resolveTheme(mode: ThemeMode): 'light' | 'dark' {
