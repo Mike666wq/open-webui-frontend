@@ -28,8 +28,10 @@ import {
   controlService,
   createProvider,
   deleteProvider,
+  flattenMediaCandidates,
   getMediaAssignment,
   getWorkbenchSettings,
+  normalizeAssignedModelId,
   refreshProviderModels,
   setMediaAssignment,
   testProviderModel,
@@ -145,7 +147,7 @@ function AdminOnlyHint() {
 
 function ModelsAndServicesTab() {
   const [summary, setSummary] = useState<WorkbenchSettingsSummary | null>(null);
-  const [candidates, setCandidates] = useState<Record<string, Array<{ connection_id: string; connection_name: string; model_id: string; label?: string }>>>({});
+  const [candidates, setCandidates] = useState<Record<string, unknown[]>>({});
   const [assignments, setAssignments] = useState<MediaAssignmentItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -391,23 +393,30 @@ function ModelsAndServicesTab() {
           </div>
           <div className="grid gap-3 md:grid-cols-2">
             {assignments.map((a) => {
-              const list = candidates[a.purpose] || [];
-              const currentVal = a.connection_id && a.model_id ? `${a.connection_id}::${a.model_id}` : '';
+              const list = flattenMediaCandidates(candidates[a.purpose]);
+              const assignedModel = normalizeAssignedModelId(a);
+              const currentVal = a.connection_id && assignedModel ? `${a.connection_id}::${assignedModel}` : '';
               return (
                 <div key={a.purpose} className="rounded-lg border p-3" style={{ borderColor: 'var(--wb-border)' }}>
-                  <label className="mb-1.5 block text-xs font-semibold capitalize">{a.purpose}</label>
-                  <select
-                    className="wb-input text-xs"
-                    value={currentVal}
-                    onChange={(e) => void handleAssignMedia(a.purpose, e.target.value)}
-                  >
-                    <option value="">未指派（回退旧配置）</option>
-                    {list.map((c) => (
-                      <option key={`${c.connection_id}::${c.model_id}`} value={`${c.connection_id}::${c.model_id}`}>
-                        {c.connection_name} / {c.label || c.model_id}
-                      </option>
-                    ))}
-                  </select>
+                  <label className="mb-1.5 block text-xs font-semibold">{a.label || a.purpose}</label>
+                  {list.length === 0 && a.reasons && a.reasons.length > 0 ? (
+                    <p className="text-xs leading-5" style={{ color: 'var(--wb-ink-muted)' }}>
+                      {a.reasons[0].message || '当前用途暂无可指派模型'}
+                    </p>
+                  ) : (
+                    <select
+                      className="wb-input text-xs"
+                      value={currentVal}
+                      onChange={(e) => void handleAssignMedia(a.purpose, e.target.value)}
+                    >
+                      <option value="">未指派（回退旧配置）</option>
+                      {list.map((c) => (
+                        <option key={`${c.connection_id}::${c.model_id}`} value={`${c.connection_id}::${c.model_id}`}>
+                          {c.connection_name} / {c.label}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </div>
               );
             })}

@@ -188,12 +188,25 @@ export interface ProviderConnectionItem {
 
 export interface MediaAssignmentItem {
   purpose: string;
+  label?: string;
+  mode?: string;
   connection_id?: string;
-  model_id?: string;
   connection_name?: string;
+  model_id?: string;
+  model?: string;
+  upstream_model?: string;
   configured?: boolean;
+  ready?: boolean;
   engine?: string;
   error?: string | null;
+  reasons?: Array<{ code?: string; message?: string }>;
+}
+
+export interface MediaCandidateOption {
+  connection_id: string;
+  connection_name: string;
+  model_id: string;
+  label: string;
 }
 
 export interface ServiceCardItem {
