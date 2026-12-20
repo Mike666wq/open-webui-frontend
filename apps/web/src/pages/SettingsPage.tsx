@@ -1,0 +1,1154 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import {
+  Cpu,
+  Search,
+  HardDrive,
+  User,
+  Plus,
+  Trash2,
+  RefreshCw,
+  Play,
+  Square,
+  RotateCcw,
+  KeyRound,
+  Copy,
+  Check,
+  AlertTriangle,
+  Loader2,
+  ShieldCheck,
+} from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
+import {
+  clearMediaAssignment,
+  controlService,
+  createProvider,
+  deleteProvider,
+  getMediaAssignment,
+  getWorkbenchSettings,
+  refreshProviderModels,
+  setMediaAssignment,
+  testProviderModel,
+  toggleProviderEnabled,
+  toggleProviderModelEnabled,
+  updateMcpConfig,
+  updateRetrievalSettings,
+  updateServiceConfig,
+  updateTranscriptionSettings,
+} from '../api/settings';
+import {
+  getResourcesOverview,
+  listRecycleBin,
+  purgeExpiredRecycleBin,
+  restoreFromRecycleBin,
+  type ResourcesOverview,
+} from '../api/resources';
+import {
+  createApiKey,
+  deleteApiKey,
+  deleteUser,
+  getApiKey,
+  getUsersSummary,
+  updatePassword,
+  updateUserRole,
+  type UsersSummaryResponse,
+} from '../api/auth';
+import type {
+  MediaAssignmentItem,
+  ProviderConnectionItem,
+  RecycleBinEntry,
+  ServiceCardItem,
+  UserInfo,
+  WorkbenchSettingsSummary,
+} from '../api/types';
+import { formatBytes, formatDateTime } from '../lib/format';
+import type { ThemeMode } from '../lib/theme';
+import { Badge, ConfirmDialog, ErrorBanner, LoadingState, Modal, ServicePhaseBadge } from '../components/ui';
+
+type SettingsTab = 'models' | 'retrieval' | 'resources' | 'account';
+
+const TABS: Array<{ id: SettingsTab; label: string; icon: typeof Cpu }> = [
+  { id: 'models', label: '模型与服务调度', icon: Cpu },
+  { id: 'retrieval', label: '检索与嵌入', icon: Search },
+  { id: 'resources', label: '资源与回收站', icon: HardDrive },
+  { id: 'account', label: '账号与安全', icon: User },
+];
+
+export function SettingsPage() {
+  const { tab } = useParams<{ tab: string }>();
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const activeTab: SettingsTab = (TABS.some((t) => t.id === tab) ? tab : 'models') as SettingsTab;
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-5 p-4 md:p-6">
+      <div>
+        <h1 className="text-xl font-semibold">设置</h1>
+        <p className="mt-0.5 text-sm" style={{ color: 'var(--wb-ink-muted)' }}>
+          将模型连接、本地服务调度、检索嵌入、回收站与账号收敛为 4 个清晰入口。
+        </p>
+      </div>
+
+      {/* 4-Tab Bar */}
+      <div
+        role="tablist"
+        aria-label="设置分类"
+        className="flex flex-wrap gap-1.5 rounded-xl border p-1"
+        style={{ backgroundColor: 'var(--wb-surface)', borderColor: 'var(--wb-border)' }}
+      >
+        {TABS.map((t) => {
+          const Icon = t.icon;
+          const active = activeTab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => navigate(`/settings/${t.id}`)}
+              className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition"
+              style={{
+                backgroundColor: active ? 'var(--wb-accent-soft)' : 'transparent',
+                color: active ? 'var(--wb-accent-ink)' : 'var(--wb-ink-secondary)',
+              }}
+            >
+              <Icon className="h-4 w-4" />
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {activeTab === 'models' && (
+        user?.role === 'admin' ? <ModelsAndServicesTab /> : <AdminOnlyHint />
+      )}
+      {activeTab === 'retrieval' && (
+        user?.role === 'admin' ? <RetrievalTab /> : <AdminOnlyHint />
+      )}
+      {activeTab === 'resources' && <ResourcesTab />}
+      {activeTab === 'account' && <AccountTab />}
+    </div>
+  );
+}
+
+function AdminOnlyHint() {
+  return (
+    <div className="wb-card p-8 text-center">
+      <p className="text-sm font-medium">需要管理员权限</p>
+      <p className="mt-1 text-xs" style={{ color: 'var(--wb-ink-muted)' }}>请联系管理员配置模型连接、服务调度或检索参数。</p>
+    </div>
+  );
+}
+
+function ModelsAndServicesTab() {
+  const [summary, setSummary] = useState<WorkbenchSettingsSummary | null>(null);
+  const [candidates, setCandidates] = useState<Record<string, Array<{ connection_id: string; connection_name: string; model_id: string; label?: string }>>>({});
+  const [assignments, setAssignments] = useState<MediaAssignmentItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const [mcpUrl, setMcpUrl] = useState('');
+  const [mcpToken, setMcpToken] = useState('');
+  const [addOpen, setAddOpen] = useState(false);
+  const [newProvider, setNewProvider] = useState({ name: '', family: 'openai_compatible', base_url: '', api_key: '' });
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [deleteConn, setDeleteConn] = useState<ProviderConnectionItem | null>(null);
+
+  const load = useCallback(async () => {
+    setError(null);
+    try {
+      const [s, ma] = await Promise.all([
+        getWorkbenchSettings(),
+        getMediaAssignment().catch(() => ({ purposes: [], candidates: {} })),
+      ]);
+      setSummary(s);
+      setMcpUrl(s.services.mcp.url || '');
+      setAssignments(ma.purposes?.length ? ma.purposes : s.models.media_assignments);
+      setCandidates(ma.candidates || {});
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '加载模型与服务配置失败');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const handleSaveMcp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy('mcp');
+    setError(null);
+    setNotice(null);
+    try {
+      await updateMcpConfig(mcpUrl.trim(), mcpToken.trim() || undefined);
+      setMcpToken('');
+      await load();
+      setNotice('MCP 控制面配置已保存');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '保存 MCP 配置失败');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleCreateProvider = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy('add-provider');
+    setError(null);
+    try {
+      await createProvider({
+        name: newProvider.name.trim(),
+        family: newProvider.family,
+        base_url: newProvider.base_url.trim(),
+        api_key: newProvider.api_key.trim(),
+        visibility: 'private',
+      });
+      setAddOpen(false);
+      setNewProvider({ name: '', family: 'openai_compatible', base_url: '', api_key: '' });
+      await load();
+      setNotice('服务商连接已添加');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '添加服务商失败');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleServiceAction = async (svc: ServiceCardItem, action: 'start' | 'stop' | 'restart') => {
+    setBusy(`${svc.id}:${action}`);
+    setError(null);
+    setNotice(null);
+    try {
+      await controlService(svc.id, action);
+      await load();
+      setNotice(`${svc.name} 已发送 ${action} 指令`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : `${svc.name} 操作失败`);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleServiceSave = async (svc: ServiceCardItem, patch: { mcp_model: string; idle_seconds: number; auto_start: boolean }) => {
+    setBusy(`${svc.id}:save`);
+    setError(null);
+    try {
+      await updateServiceConfig(svc.id, patch);
+      await load();
+      setNotice(`${svc.name} 配置已保存`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '保存服务配置失败');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleAssignMedia = async (purpose: string, value: string) => {
+    setError(null);
+    try {
+      if (!value) {
+        await clearMediaAssignment(purpose);
+      } else {
+        const [connectionId, ...rest] = value.split('::');
+        await setMediaAssignment(purpose, connectionId, rest.join('::'));
+      }
+      await load();
+      setNotice('模型用途指派已更新');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '更新指派失败');
+    }
+  };
+
+  if (loading) return <LoadingState label="加载模型与服务调度…" />;
+
+  return (
+    <div className="space-y-6">
+      <ErrorBanner message={error} onDismiss={() => setError(null)} />
+      {notice && (
+        <div className="rounded-lg px-3 py-2 text-xs" style={{ backgroundColor: 'var(--wb-ok-bg)', color: 'var(--wb-ok-ink)' }}>
+          {notice}
+        </div>
+      )}
+
+      {/* Provider Connections */}
+      <section className="wb-card space-y-4 p-4 md:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-semibold">模型服务商连接</h2>
+            <p className="text-xs" style={{ color: 'var(--wb-ink-muted)' }}>
+              共 {summary?.models.total_connections || 0} 个连接 · {summary?.models.enabled_models || 0}/{summary?.models.total_models || 0} 个模型启用
+            </p>
+          </div>
+          <button type="button" className="wb-btn wb-btn-primary wb-btn-sm" onClick={() => setAddOpen(true)}>
+            <Plus className="h-3.5 w-3.5" />
+            添加连接
+          </button>
+        </div>
+
+        {(summary?.models.connections || []).length === 0 ? (
+          <p className="py-6 text-center text-xs" style={{ color: 'var(--wb-ink-muted)' }}>尚未配置模型服务商连接</p>
+        ) : (
+          <div className="space-y-2.5">
+            {summary!.models.connections.map((conn) => {
+              const expanded = expandedId === conn.id;
+              return (
+                <div key={conn.id} className="rounded-lg border p-3" style={{ borderColor: 'var(--wb-border)', backgroundColor: 'var(--wb-surface-subtle)' }}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate text-sm font-semibold">{conn.name}</span>
+                        <Badge tone={conn.enabled !== false ? 'ok' : 'neutral'}>{conn.enabled !== false ? '已启用' : '已禁用'}</Badge>
+                      </div>
+                      <p className="truncate text-xs" style={{ color: 'var(--wb-ink-muted)' }}>
+                        {conn.base_url || conn.family || '—'} · {conn.enabled_model_count ?? conn.models?.length ?? 0} 模型
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        className="wb-btn wb-btn-secondary wb-btn-sm"
+                        onClick={() => setExpandedId(expanded ? null : conn.id)}
+                      >
+                        {expanded ? '收起模型' : '查看模型'}
+                      </button>
+                      <button
+                        type="button"
+                        className="wb-btn wb-btn-secondary wb-btn-sm"
+                        onClick={() => void refreshProviderModels(conn.id).then(load).catch((e) => setError(e.message))}
+                        title="刷新模型列表"
+                      >
+                        <RefreshCw className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        className="wb-btn wb-btn-secondary wb-btn-sm"
+                        onClick={() => void toggleProviderEnabled(conn.id, conn.enabled === false).then(load).catch((e) => setError(e.message))}
+                      >
+                        {conn.enabled !== false ? '禁用' : '启用'}
+                      </button>
+                      <button
+                        type="button"
+                        className="wb-btn wb-btn-ghost wb-btn-sm"
+                        style={{ color: 'var(--wb-err-ink)' }}
+                        onClick={() => setDeleteConn(conn)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                  {expanded && conn.models && conn.models.length > 0 && (
+                    <div className="mt-3 divide-y rounded-lg border" style={{ borderColor: 'var(--wb-border)', backgroundColor: 'var(--wb-surface)' }}>
+                      {conn.models.map((m) => (
+                        <div key={m.upstream_id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs">
+                          <span className="truncate font-mono">{m.name || m.upstream_id}</span>
+                          <div className="flex items-center gap-2">
+                            {typeof m.latency_ms === 'number' && (
+                              <span style={{ color: 'var(--wb-ink-muted)' }}>{m.latency_ms}ms</span>
+                            )}
+                            <button
+                              type="button"
+                              className="wb-btn wb-btn-ghost wb-btn-sm"
+                              onClick={() =>
+                                void testProviderModel(conn.id, m.upstream_id)
+                                  .then(() => setNotice(`模型 ${m.upstream_id} 测试成功`))
+                                  .catch((e) => setError(e.message))
+                              }
+                            >
+                              测试
+                            </button>
+                            <button
+                              type="button"
+                              className="wb-btn wb-btn-secondary wb-btn-sm"
+                              onClick={() => void toggleProviderModelEnabled(conn.id, m.upstream_id, m.enabled === false).then(load).catch((e) => setError(e.message))}
+                            >
+                              {m.enabled !== false ? '已开' : '已关'}
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Media Purpose Assignment */}
+      {assignments.length > 0 && (
+        <section className="wb-card space-y-3 p-4 md:p-5">
+          <div>
+            <h2 className="text-base font-semibold">全局用途指派</h2>
+            <p className="text-xs" style={{ color: 'var(--wb-ink-muted)' }}>Embedding / 语音转写等用途的单一权威出口。</p>
+          </div>
+          <div className="grid gap-3 md:grid-cols-2">
+            {assignments.map((a) => {
+              const list = candidates[a.purpose] || [];
+              const currentVal = a.connection_id && a.model_id ? `${a.connection_id}::${a.model_id}` : '';
+              return (
+                <div key={a.purpose} className="rounded-lg border p-3" style={{ borderColor: 'var(--wb-border)' }}>
+                  <label className="mb-1.5 block text-xs font-semibold capitalize">{a.purpose}</label>
+                  <select
+                    className="wb-input text-xs"
+                    value={currentVal}
+                    onChange={(e) => void handleAssignMedia(a.purpose, e.target.value)}
+                  >
+                    <option value="">未指派（回退旧配置）</option>
+                    {list.map((c) => (
+                      <option key={`${c.connection_id}::${c.model_id}`} value={`${c.connection_id}::${c.model_id}`}>
+                        {c.connection_name} / {c.label || c.model_id}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* MCP Control Plane & Service Dispatch */}
+      <section className="wb-card space-y-4 p-4 md:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-semibold">按需服务调度 (MCP)</h2>
+            <p className="text-xs" style={{ color: 'var(--wb-ink-muted)' }}>管理本地 Embedding / ASR 服务的按需启停与空闲回收。</p>
+          </div>
+          <Badge tone={summary?.services.mcp.reachable ? 'ok' : 'neutral'}>
+            {summary?.services.mcp.reachable ? 'MCP 已连通' : 'MCP 状态未知'}
+          </Badge>
+        </div>
+
+        <form onSubmit={(e) => void handleSaveMcp(e)} className="grid gap-3 md:grid-cols-[1fr_1fr_auto] md:items-end">
+          <div>
+            <label htmlFor="mcp-url" className="mb-1 block text-xs font-medium" style={{ color: 'var(--wb-ink-secondary)' }}>MCP 端点 URL</label>
+            <input id="mcp-url" type="url" className="wb-input text-xs" value={mcpUrl} onChange={(e) => setMcpUrl(e.target.value)} placeholder="http://magpie:3425/mcp/magpie/hub" />
+          </div>
+          <div>
+            <label htmlFor="mcp-token" className="mb-1 block text-xs font-medium" style={{ color: 'var(--wb-ink-secondary)' }}>
+              Bearer Token（{summary?.services.mcp.token_configured ? '已配置，留空保持不变' : '未配置'}）
+            </label>
+            <input id="mcp-token" type="password" className="wb-input text-xs" value={mcpToken} onChange={(e) => setMcpToken(e.target.value)} placeholder="留空不修改" />
+          </div>
+          <button type="submit" className="wb-btn wb-btn-secondary wb-btn-sm" disabled={busy === 'mcp'}>
+            保存端点
+          </button>
+        </form>
+
+        <div className="grid gap-3 md:grid-cols-2">
+          {(summary?.services.items || []).map((svc) => (
+            <ServiceDispatchCard
+              key={svc.id}
+              service={svc}
+              busy={busy}
+              onAction={(action) => void handleServiceAction(svc, action)}
+              onSave={(patch) => void handleServiceSave(svc, patch)}
+            />
+          ))}
+        </div>
+      </section>
+
+      <Modal open={addOpen} title="添加模型服务商连接" onClose={() => setAddOpen(false)}>
+        <form onSubmit={(e) => void handleCreateProvider(e)} className="space-y-3">
+          <div>
+            <label className="mb-1 block text-xs font-medium">名称</label>
+            <input className="wb-input" value={newProvider.name} onChange={(e) => setNewProvider((p) => ({ ...p, name: e.target.value }))} placeholder="例如：LM Studio / DeepSeek" required />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium">协议类型</label>
+            <select className="wb-input" value={newProvider.family} onChange={(e) => setNewProvider((p) => ({ ...p, family: e.target.value }))}>
+              <option value="openai_compatible">OpenAI 兼容</option>
+              <option value="ollama">Ollama</option>
+              <option value="anthropic">Anthropic</option>
+            </select>
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium">Base URL</label>
+            <input type="url" className="wb-input" value={newProvider.base_url} onChange={(e) => setNewProvider((p) => ({ ...p, base_url: e.target.value }))} placeholder="http://192.168.31.203:1234/v1" required />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium">API Key（可选）</label>
+            <input type="password" className="wb-input" value={newProvider.api_key} onChange={(e) => setNewProvider((p) => ({ ...p, api_key: e.target.value }))} placeholder="sk-..." />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" className="wb-btn wb-btn-secondary" onClick={() => setAddOpen(false)}>取消</button>
+            <button type="submit" className="wb-btn wb-btn-primary" disabled={busy === 'add-provider'}>添加</button>
+          </div>
+        </form>
+      </Modal>
+
+      <ConfirmDialog
+        open={Boolean(deleteConn)}
+        title="删除服务商连接"
+        description={`确定要删除连接「${deleteConn?.name || ''}」吗？`}
+        confirmLabel="删除"
+        danger
+        onConfirm={() => {
+          if (!deleteConn) return;
+          void deleteProvider(deleteConn.id)
+            .then(() => {
+              setDeleteConn(null);
+              return load();
+            })
+            .catch((e) => setError(e.message));
+        }}
+        onCancel={() => setDeleteConn(null)}
+      />
+    </div>
+  );
+}
+
+function ServiceDispatchCard({
+  service,
+  busy,
+  onAction,
+  onSave,
+}: {
+  service: ServiceCardItem;
+  busy: string | null;
+  onAction: (action: 'start' | 'stop' | 'restart') => void;
+  onSave: (patch: { mcp_model: string; idle_seconds: number; auto_start: boolean }) => void;
+}) {
+  const [mcpModel, setMcpModel] = useState(service.mcp_model || '');
+  const [idleSeconds, setIdleSeconds] = useState(String(service.idle_seconds ?? 0));
+  const [autoStart, setAutoStart] = useState(Boolean(service.auto_start));
+
+  useEffect(() => {
+    setMcpModel(service.mcp_model || '');
+    setIdleSeconds(String(service.idle_seconds ?? 0));
+    setAutoStart(Boolean(service.auto_start));
+  }, [service.mcp_model, service.idle_seconds, service.auto_start]);
+
+  return (
+    <div className="flex flex-col gap-3 rounded-xl border p-4" style={{ borderColor: 'var(--wb-border-strong)', backgroundColor: 'var(--wb-surface)' }}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-sm font-semibold">{service.name}</h3>
+            <Badge tone="accent">{service.kind}</Badge>
+          </div>
+          <p className="mt-1 truncate text-xs" style={{ color: 'var(--wb-ink-muted)' }}>
+            {service.model || '未解析模型'} {service.endpoint_status ? `· HTTP ${service.endpoint_status}` : ''}
+          </p>
+        </div>
+        <ServicePhaseBadge phase={service.phase} />
+      </div>
+
+      {/* Primary Operational Actions */}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="wb-btn wb-btn-primary wb-btn-sm" onClick={() => onAction('start')} disabled={Boolean(busy)}>
+          <Play className="h-3.5 w-3.5" />
+          启动
+        </button>
+        <button type="button" className="wb-btn wb-btn-secondary wb-btn-sm" onClick={() => onAction('restart')} disabled={Boolean(busy)}>
+          <RotateCcw className="h-3.5 w-3.5" />
+          重启
+        </button>
+        <button type="button" className="wb-btn wb-btn-secondary wb-btn-sm" onClick={() => onAction('stop')} disabled={Boolean(busy)}>
+          <Square className="h-3.5 w-3.5" />
+          停止
+        </button>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2 border-t pt-3 text-xs" style={{ borderColor: 'var(--wb-border)' }}>
+        <div>
+          <label className="mb-1 block" style={{ color: 'var(--wb-ink-muted)' }}>MCP 模型名</label>
+          <input className="wb-input py-1.5 text-xs" value={mcpModel} onChange={(e) => setMcpModel(e.target.value)} placeholder="如 embedding / asr" />
+        </div>
+        <div>
+          <label className="mb-1 block" style={{ color: 'var(--wb-ink-muted)' }}>空闲回收（秒）</label>
+          <input type="number" className="wb-input py-1.5 text-xs" value={idleSeconds} onChange={(e) => setIdleSeconds(e.target.value)} min={0} max={86400} />
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between gap-2">
+        <label className="flex items-center gap-2 text-xs" style={{ color: 'var(--wb-ink-secondary)' }}>
+          <input type="checkbox" checked={autoStart} onChange={(e) => setAutoStart(e.target.checked)} />
+          按需自动启动
+        </label>
+        <button
+          type="button"
+          className="wb-btn wb-btn-secondary wb-btn-sm"
+          disabled={busy === `${service.id}:save`}
+          onClick={() => onSave({ mcp_model: mcpModel.trim(), idle_seconds: Number(idleSeconds) || 0, auto_start: autoStart })}
+        >
+          保存配置
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function RetrievalTab() {
+  const [data, setData] = useState<WorkbenchSettingsSummary | null>(null);
+  const [form, setForm] = useState<Record<string, unknown>>({});
+  const [tForm, setTForm] = useState<Record<string, unknown>>({});
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const s = await getWorkbenchSettings();
+      setData(s);
+      setForm({
+        engine: s.retrieval.embedding.engine,
+        model: s.retrieval.embedding.model,
+        base_url: s.retrieval.embedding.base_url,
+        api_key: '',
+        batch_size: s.retrieval.embedding.batch_size,
+        concurrent_requests: s.retrieval.embedding.concurrent_requests,
+        async_embedding: s.retrieval.embedding.async_embedding,
+        top_k: s.retrieval.search.top_k,
+        top_k_reranker: s.retrieval.search.top_k_reranker,
+        hybrid_search: s.retrieval.search.hybrid_search,
+        relevance_threshold: s.retrieval.search.relevance_threshold,
+        hybrid_bm25_weight: s.retrieval.search.hybrid_bm25_weight,
+        reranking_engine: s.retrieval.search.reranking_engine,
+        reranking_model: s.retrieval.search.reranking_model,
+        external_reranker_url: s.retrieval.search.external_reranker_url,
+        chunk_size: s.retrieval.search.chunk_size,
+        chunk_overlap: s.retrieval.search.chunk_overlap,
+        markdown_header_splitter: s.retrieval.search.markdown_header_splitter,
+      });
+      setTForm({
+        engine: s.transcription.stt.engine,
+        model: s.transcription.stt.model,
+        base_url: s.transcription.stt.base_url,
+        api_key: '',
+        max_size_mb: s.transcription.recordings.max_size_mb,
+        max_duration_seconds: s.transcription.recordings.max_duration_seconds,
+        response_format: s.transcription.recordings.response_format,
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '加载检索配置失败');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await updateRetrievalSettings(form);
+      await updateTranscriptionSettings(tForm);
+      await load();
+      setNotice('检索、嵌入与转写参数已保存并即时生效');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '保存失败');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) return <LoadingState label="加载检索与嵌入配置…" />;
+
+  const warnings = [...(data?.retrieval.warnings || []), ...(data?.transcription.warnings || [])];
+
+  return (
+    <form onSubmit={(e) => void handleSave(e)} className="space-y-5">
+      <ErrorBanner message={error} onDismiss={() => setError(null)} />
+      {notice && (
+        <div className="rounded-lg px-3 py-2 text-xs" style={{ backgroundColor: 'var(--wb-ok-bg)', color: 'var(--wb-ok-ink)' }}>
+          {notice}
+        </div>
+      )}
+
+      {warnings.length > 0 && (
+        <div className="rounded-xl border p-4 text-xs" style={{ backgroundColor: 'var(--wb-warn-bg)', color: 'var(--wb-warn-ink)', borderColor: 'var(--wb-warn-ink)' }}>
+          <div className="mb-1 flex items-center gap-1.5 font-semibold">
+            <AlertTriangle className="h-4 w-4" />
+            检测到配置源不一致提示
+          </div>
+          <ul className="list-disc space-y-1 pl-5">
+            {warnings.map((w, i) => <li key={i}>{w}</li>)}
+          </ul>
+        </div>
+      )}
+
+      <section className="wb-card space-y-4 p-4 md:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-semibold">Embedding 向量嵌入</h2>
+          <Badge tone="accent">当前生效源：{data?.retrieval.effective_source || 'unconfigured'}</Badge>
+        </div>
+        <div className="grid gap-3 md:grid-cols-2">
+          <div>
+            <label className="mb-1 block text-xs font-medium">引擎</label>
+            <select className="wb-input" value={String(form.engine ?? '')} onChange={(e) => setForm((f) => ({ ...f, engine: e.target.value }))}>
+              <option value="openai">OpenAI 兼容</option>
+              <option value="provider">服务商连接指派 (provider)</option>
+              <option value="ollama">Ollama</option>
+              <option value="">默认内置</option>
+            </select>
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium">模型名</label>
+            <input className="wb-input" value={String(form.model ?? '')} onChange={(e) => setForm((f) => ({ ...f, model: e.target.value }))} placeholder="text-embedding-qwen3-embedding-0.6b" />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium">API Base URL</label>
+            <input className="wb-input" value={String(form.base_url ?? '')} onChange={(e) => setForm((f) => ({ ...f, base_url: e.target.value }))} placeholder="http://192.168.31.203:1234/v1" />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium">API Key（{data?.retrieval.embedding.api_key_configured ? '已配置，留空保持' : '未配置'}）</label>
+            <input type="password" className="wb-input" value={String(form.api_key ?? '')} onChange={(e) => setForm((f) => ({ ...f, api_key: e.target.value }))} placeholder="留空不修改" />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium">批大小 (Batch Size)</label>
+            <input type="number" className="wb-input" value={Number(form.batch_size ?? 1)} onChange={(e) => setForm((f) => ({ ...f, batch_size: Number(e.target.value) }))} min={1} max={256} />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium">并发请求数</label>
+            <input type="number" className="wb-input" value={Number(form.concurrent_requests ?? 0)} onChange={(e) => setForm((f) => ({ ...f, concurrent_requests: Number(e.target.value) }))} min={0} max={64} />
+          </div>
+        </div>
+      </section>
+
+      <section className="wb-card space-y-4 p-4 md:p-5">
+        <h2 className="text-base font-semibold">检索、分块与重排</h2>
+        <div className="grid gap-3 md:grid-cols-3">
+          <div>
+            <label className="mb-1 block text-xs font-medium">Top K</label>
+            <input type="number" className="wb-input" value={Number(form.top_k ?? 5)} onChange={(e) => setForm((f) => ({ ...f, top_k: Number(e.target.value) }))} min={1} max={100} />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium">分块大小 (Chunk Size)</label>
+            <input type="number" className="wb-input" value={Number(form.chunk_size ?? 1000)} onChange={(e) => setForm((f) => ({ ...f, chunk_size: Number(e.target.value) }))} min={100} max={16000} />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium">分块重叠 (Overlap)</label>
+            <input type="number" className="wb-input" value={Number(form.chunk_overlap ?? 100)} onChange={(e) => setForm((f) => ({ ...f, chunk_overlap: Number(e.target.value) }))} min={0} max={4000} />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium">重排引擎</label>
+            <select className="wb-input" value={String(form.reranking_engine ?? '')} onChange={(e) => setForm((f) => ({ ...f, reranking_engine: e.target.value }))}>
+              <option value="">关闭</option>
+              <option value="external">外部 Reranker</option>
+            </select>
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium">重排模型</label>
+            <input className="wb-input" value={String(form.reranking_model ?? '')} onChange={(e) => setForm((f) => ({ ...f, reranking_model: e.target.value }))} />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium">BM25 权重</label>
+            <input type="number" step="0.05" className="wb-input" value={Number(form.hybrid_bm25_weight ?? 0.5)} onChange={(e) => setForm((f) => ({ ...f, hybrid_bm25_weight: Number(e.target.value) }))} min={0} max={1} />
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-5 pt-1 text-xs">
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={Boolean(form.hybrid_search)} onChange={(e) => setForm((f) => ({ ...f, hybrid_search: e.target.checked }))} />
+            启用混合检索 (Vector + BM25)
+          </label>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={Boolean(form.markdown_header_splitter)} onChange={(e) => setForm((f) => ({ ...f, markdown_header_splitter: e.target.checked }))} />
+            按 Markdown 标题分块
+          </label>
+        </div>
+      </section>
+
+      <section className="wb-card space-y-4 p-4 md:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-semibold">录音与语音转写 (ASR)</h2>
+          <Badge tone="neutral">生效源：{data?.transcription.effective_source || 'unconfigured'}</Badge>
+        </div>
+        <div className="grid gap-3 md:grid-cols-3">
+          <div>
+            <label className="mb-1 block text-xs font-medium">转写引擎</label>
+            <select className="wb-input" value={String(tForm.engine ?? '')} onChange={(e) => setTForm((f) => ({ ...f, engine: e.target.value }))}>
+              <option value="provider">服务商连接指派</option>
+              <option value="openai">OpenAI 兼容</option>
+              <option value="">未启用</option>
+            </select>
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium">单文件上限 (MB)</label>
+            <input type="number" className="wb-input" value={Number(tForm.max_size_mb ?? 500)} onChange={(e) => setTForm((f) => ({ ...f, max_size_mb: Number(e.target.value) }))} min={1} max={2048} />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium">返回格式</label>
+            <select className="wb-input" value={String(tForm.response_format ?? 'json')} onChange={(e) => setTForm((f) => ({ ...f, response_format: e.target.value }))}>
+              <option value="json">json</option>
+              <option value="verbose_json">verbose_json</option>
+              <option value="diarized_json">diarized_json</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <div className="flex justify-end">
+        <button type="submit" className="wb-btn wb-btn-primary" disabled={saving}>
+          {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+          保存全部检索与转写设置
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function ResourcesTab() {
+  const [overview, setOverview] = useState<ResourcesOverview | null>(null);
+  const [bin, setBin] = useState<RecycleBinEntry[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [purgeOpen, setPurgeOpen] = useState(false);
+
+  const load = useCallback(async () => {
+    setError(null);
+    try {
+      const [ov, items] = await Promise.all([getResourcesOverview(), listRecycleBin()]);
+      setOverview(ov);
+      setBin(items);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '加载资源信息失败');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const handleRestore = async (entry: RecycleBinEntry) => {
+    try {
+      await restoreFromRecycleBin([{ type: entry.type, id: entry.resource_id || entry.id }]);
+      await load();
+      setNotice(`已恢复 ${entry.title || entry.name || entry.resource_id}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '恢复失败');
+    }
+  };
+
+  if (loading) return <LoadingState label="加载资源与回收站…" />;
+
+  return (
+    <div className="space-y-5">
+      <ErrorBanner message={error} onDismiss={() => setError(null)} />
+      {notice && (
+        <div className="rounded-lg px-3 py-2 text-xs" style={{ backgroundColor: 'var(--wb-ok-bg)', color: 'var(--wb-ok-ink)' }}>
+          {notice}
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div className="wb-card p-4">
+          <p className="text-xs" style={{ color: 'var(--wb-ink-muted)' }}>已用上传空间</p>
+          <p className="mt-1 text-lg font-semibold tabular-nums">{formatBytes(overview?.total_bytes)}</p>
+        </div>
+        <div className="wb-card p-4">
+          <p className="text-xs" style={{ color: 'var(--wb-ink-muted)' }}>文件数</p>
+          <p className="mt-1 text-lg font-semibold tabular-nums">{overview?.files ?? 0}</p>
+        </div>
+        <div className="wb-card p-4">
+          <p className="text-xs" style={{ color: 'var(--wb-ink-muted)' }}>回收站条目</p>
+          <p className="mt-1 text-lg font-semibold tabular-nums">{overview?.recycled_count ?? bin.length}</p>
+        </div>
+        <div className="wb-card p-4">
+          <p className="text-xs" style={{ color: 'var(--wb-ink-muted)' }}>失败任务</p>
+          <p className="mt-1 text-lg font-semibold tabular-nums">{overview?.failed_tasks ?? 0}</p>
+        </div>
+      </div>
+
+      <section className="wb-card p-4 md:p-5">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-semibold">回收站 ({bin.length})</h2>
+          <button type="button" className="wb-btn wb-btn-secondary wb-btn-sm" onClick={() => setPurgeOpen(true)} disabled={bin.length === 0}>
+            <Trash2 className="h-3.5 w-3.5" />
+            清理过期条目
+          </button>
+        </div>
+        {bin.length === 0 ? (
+          <p className="py-8 text-center text-xs" style={{ color: 'var(--wb-ink-muted)' }}>回收站为空</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead style={{ color: 'var(--wb-ink-muted)' }}>
+                <tr className="border-b" style={{ borderColor: 'var(--wb-border)' }}>
+                  <th className="py-2 pr-3 font-medium">类型</th>
+                  <th className="py-2 pr-3 font-medium">名称</th>
+                  <th className="py-2 pr-3 font-medium">大小</th>
+                  <th className="py-2 pr-3 font-medium">删除时间</th>
+                  <th className="py-2 text-right font-medium">操作</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y" style={{ borderColor: 'var(--wb-border)' }}>
+                {bin.map((entry) => (
+                  <tr key={`${entry.type}-${entry.resource_id || entry.id}`}>
+                    <td className="py-2.5 pr-3"><Badge tone="neutral">{entry.type}</Badge></td>
+                    <td className="py-2.5 pr-3 font-medium">{entry.title || entry.name || entry.resource_id}</td>
+                    <td className="py-2.5 pr-3 tabular-nums" style={{ color: 'var(--wb-ink-muted)' }}>{formatBytes(entry.size_bytes)}</td>
+                    <td className="py-2.5 pr-3" style={{ color: 'var(--wb-ink-muted)' }}>{formatDateTime(entry.deleted_at)}</td>
+                    <td className="py-2.5 text-right">
+                      <button type="button" className="wb-btn wb-btn-secondary wb-btn-sm" onClick={() => void handleRestore(entry)}>
+                        恢复
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <ConfirmDialog
+        open={purgeOpen}
+        title="清理过期条目"
+        description="确定永久清理回收站中已过期的条目吗？此操作无法撤销。"
+        confirmLabel="确认清理"
+        danger
+        onConfirm={() => {
+          void purgeExpiredRecycleBin()
+            .then(() => {
+              setPurgeOpen(false);
+              return load();
+            })
+            .then(() => setNotice('已清理过期条目'))
+            .catch((e) => setError(e.message));
+        }}
+        onCancel={() => setPurgeOpen(false)}
+      />
+    </div>
+  );
+}
+
+function AccountTab() {
+  const { user } = useAuth();
+  const { mode, setMode } = useTheme();
+  const [apiKey, setApiKey] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [oldPwd, setOldPwd] = useState('');
+  const [newPwd, setNewPwd] = useState('');
+  const [usersData, setUsersData] = useState<UsersSummaryResponse | null>(null);
+  const [filterPending, setFilterPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [deleteUserTarget, setDeleteUserTarget] = useState<UserInfo | null>(null);
+
+  const loadUsers = useCallback(async () => {
+    if (user?.role !== 'admin') return;
+    try {
+      const res = await getUsersSummary();
+      setUsersData(res);
+    } catch {
+      // ignore if forbidden
+    }
+  }, [user?.role]);
+
+  useEffect(() => {
+    getApiKey().then(setApiKey).catch(() => {});
+    void loadUsers();
+  }, [loadUsers]);
+
+  const handleCopyKey = () => {
+    if (!apiKey) return;
+    navigator.clipboard?.writeText(apiKey).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    }).catch(() => {});
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setNotice(null);
+    try {
+      await updatePassword(oldPwd, newPwd);
+      setOldPwd('');
+      setNewPwd('');
+      setNotice('密码已更新');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '修改密码失败');
+    }
+  };
+
+  const visibleUsers = (usersData?.users || []).filter((u) => !filterPending || u.role === 'pending');
+
+  return (
+    <div className="space-y-5">
+      <ErrorBanner message={error} onDismiss={() => setError(null)} />
+      {notice && (
+        <div className="rounded-lg px-3 py-2 text-xs" style={{ backgroundColor: 'var(--wb-ok-bg)', color: 'var(--wb-ok-ink)' }}>
+          {notice}
+        </div>
+      )}
+
+      {/* Profile & Theme */}
+      <section className="wb-card space-y-4 p-4 md:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold">{user?.name || '用户'}</h2>
+            <p className="text-xs" style={{ color: 'var(--wb-ink-muted)' }}>{user?.email} · {user?.role}</p>
+          </div>
+          <div className="flex items-center gap-1.5 rounded-lg border p-1" style={{ borderColor: 'var(--wb-border)' }}>
+            {([
+              { id: 'system', label: '跟随系统' },
+              { id: 'light', label: '浅色' },
+              { id: 'dark', label: '深色' },
+            ] as Array<{ id: ThemeMode; label: string }>).map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setMode(t.id)}
+                className="rounded-md px-2.5 py-1 text-xs font-medium"
+                style={{
+                  backgroundColor: mode === t.id ? 'var(--wb-accent-soft)' : 'transparent',
+                  color: mode === t.id ? 'var(--wb-accent-ink)' : 'var(--wb-ink-secondary)',
+                }}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* API Key */}
+      <section className="wb-card space-y-3 p-4 md:p-5">
+        <div className="flex items-center gap-2">
+          <KeyRound className="h-4 w-4" style={{ color: 'var(--wb-accent-ink)' }} />
+          <h2 className="text-base font-semibold">个人 API Key</h2>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="text"
+            readOnly
+            className="wb-input max-w-md font-mono text-xs"
+            value={apiKey || '未生成'}
+          />
+          {apiKey && (
+            <button type="button" className="wb-btn wb-btn-secondary wb-btn-sm" onClick={handleCopyKey}>
+              {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+              {copied ? '已复制' : '复制'}
+            </button>
+          )}
+          <button type="button" className="wb-btn wb-btn-secondary wb-btn-sm" onClick={() => void createApiKey().then(setApiKey).catch((e) => setError(e.message))}>
+            {apiKey ? '重新生成' : '生成 Key'}
+          </button>
+          {apiKey && (
+            <button type="button" className="wb-btn wb-btn-ghost wb-btn-sm" style={{ color: 'var(--wb-err-ink)' }} onClick={() => void deleteApiKey().then(() => setApiKey(null)).catch((e) => setError(e.message))}>
+              吊销
+            </button>
+          )}
+        </div>
+      </section>
+
+      {/* Password */}
+      <section className="wb-card space-y-3 p-4 md:p-5">
+        <h2 className="text-base font-semibold">修改密码</h2>
+        <form onSubmit={(e) => void handleChangePassword(e)} className="grid gap-3 md:grid-cols-[1fr_1fr_auto] md:items-end">
+          <div>
+            <label className="mb-1 block text-xs font-medium">当前密码</label>
+            <input type="password" className="wb-input" value={oldPwd} onChange={(e) => setOldPwd(e.target.value)} required />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium">新密码</label>
+            <input type="password" className="wb-input" value={newPwd} onChange={(e) => setNewPwd(e.target.value)} required />
+          </div>
+          <button type="submit" className="wb-btn wb-btn-secondary">更新密码</button>
+        </form>
+      </section>
+
+      {/* Admin Users */}
+      {user?.role === 'admin' && usersData && (
+        <section className="wb-card space-y-3 p-4 md:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="flex items-center gap-1.5 text-base font-semibold">
+                <ShieldCheck className="h-4 w-4" style={{ color: 'var(--wb-accent-ink)' }} />
+                账号管理（共 {usersData.total}）
+              </h2>
+              <p className="text-xs" style={{ color: 'var(--wb-ink-muted)' }}>
+                管理员 {usersData.counts.admin || 0} · 成员 {usersData.counts.user || 0} · 待审核 {usersData.counts.pending || 0}
+              </p>
+            </div>
+            <label className="flex items-center gap-2 text-xs">
+              <input type="checkbox" checked={filterPending} onChange={(e) => setFilterPending(e.target.checked)} />
+              仅看 pending 账号
+            </label>
+          </div>
+          <div className="max-h-80 overflow-auto">
+            <table className="w-full text-left text-xs">
+              <thead style={{ color: 'var(--wb-ink-muted)' }}>
+                <tr className="border-b" style={{ borderColor: 'var(--wb-border)' }}>
+                  <th className="py-2 pr-3 font-medium">名称</th>
+                  <th className="py-2 pr-3 font-medium">邮箱</th>
+                  <th className="py-2 pr-3 font-medium">角色</th>
+                  <th className="py-2 text-right font-medium">操作</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y" style={{ borderColor: 'var(--wb-border)' }}>
+                {visibleUsers.map((u) => (
+                  <tr key={u.id}>
+                    <td className="py-2 pr-3 font-medium">{u.name}</td>
+                    <td className="py-2 pr-3" style={{ color: 'var(--wb-ink-muted)' }}>{u.email}</td>
+                    <td className="py-2 pr-3">
+                      <Badge tone={u.role === 'admin' ? 'accent' : u.role === 'pending' ? 'warn' : 'neutral'}>{u.role}</Badge>
+                    </td>
+                    <td className="py-2 text-right">
+                      <div className="inline-flex gap-1">
+                        {u.role === 'pending' && (
+                          <button
+                            type="button"
+                            className="wb-btn wb-btn-secondary wb-btn-sm"
+                            onClick={() => void updateUserRole(u.id, 'user').then(loadUsers).catch((e) => setError(e.message))}
+                          >
+                            批准
+                          </button>
+                        )}
+                        {u.id !== user.id && (
+                          <button
+                            type="button"
+                            className="wb-btn wb-btn-ghost wb-btn-sm"
+                            style={{ color: 'var(--wb-err-ink)' }}
+                            onClick={() => setDeleteUserTarget(u)}
+                          >
+                            删除
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      <ConfirmDialog
+        open={Boolean(deleteUserTarget)}
+        title="删除用户账号"
+        description={`确定删除账号「${deleteUserTarget?.email || ''}」吗？`}
+        confirmLabel="删除"
+        danger
+        onConfirm={() => {
+          if (!deleteUserTarget) return;
+          void deleteUser(deleteUserTarget.id)
+            .then(() => {
+              setDeleteUserTarget(null);
+              return loadUsers();
+            })
+            .catch((e) => setError(e.message));
+        }}
+        onCancel={() => setDeleteUserTarget(null)}
+      />
+    </div>
+  );
+}

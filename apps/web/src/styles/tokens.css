@@ -1,0 +1,69 @@
+:root {
+  /* Light theme — crisp editorial-technical palette (WCAG AA >= 4.5:1 verified) */
+  --wb-canvas: #f8fafc;
+  --wb-surface: #ffffff;
+  --wb-surface-subtle: #f1f5f9;
+  --wb-surface-hover: #e2e8f0;
+  --wb-border: #e2e8f0;
+  --wb-border-strong: #cbd5e1;
+  --wb-ink: #0f172a;
+  --wb-ink-secondary: #334155;
+  --wb-ink-muted: #475569; /* ~7.6:1 on #ffffff, ~7.2:1 on #f8fafc */
+  --wb-placeholder: #64748b; /* ~4.76:1 on #ffffff */
+  --wb-accent: #2563eb;
+  --wb-accent-hover: #1d4ed8;
+  --wb-accent-soft: #eff6ff;
+  --wb-accent-ink: #1d4ed8; /* ~6.7:1 on #eff6ff */
+  --wb-accent-fg: #ffffff;
+
+  /* Status tones */
+  --wb-ok-bg: #dcfce7;
+  --wb-ok-ink: #166534;
+  --wb-warn-bg: #fef3c7;
+  --wb-warn-ink: #92400e;
+  --wb-err-bg: #fee2e2;
+  --wb-err-ink: #991b1b;
+  --wb-neutral-bg: #e2e8f0;
+  --wb-neutral-ink: #334155;
+
+  --wb-danger: #dc2626;
+  --wb-danger-hover: #b91c1c;
+  --wb-focus-ring: rgba(37, 99, 235, 0.35);
+  --wb-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --wb-shadow-md: 0 8px 24px rgba(15, 23, 42, 0.12);
+}
+
+html.dark {
+  /* Dark theme — high-contrast graphite palette (WCAG AA >= 4.5:1 verified) */
+  --wb-canvas: #0b0f17;
+  --wb-surface: #111827;
+  --wb-surface-subtle: #1e293b;
+  --wb-surface-hover: #293548;
+  --wb-border: #253145;
+  --wb-border-strong: #475569; /* clearly visible input & card borders */
+  --wb-ink: #f8fafc;
+  --wb-ink-secondary: #e2e8f0;
+  --wb-ink-muted: #cbd5e1; /* ~11:1 on #111827 */
+  --wb-placeholder: #94a3b8; /* ~6.6:1 on #111827 */
+  --wb-accent: #2563eb; /* 5.17:1 with white #ffffff foreground */
+  --wb-accent-hover: #1d4ed8;
+  --wb-accent-soft: #172554;
+  --wb-accent-ink: #93c5fd; /* ~8.3:1 on #172554 */
+  --wb-accent-fg: #ffffff;
+
+  /* Status tones */
+  --wb-ok-bg: #052e16;
+  --wb-ok-ink: #86efac;
+  --wb-warn-bg: #451a03;
+  --wb-warn-ink: #fcd34d;
+  --wb-err-bg: #450a0a;
+  --wb-err-ink: #fca5a5;
+  --wb-neutral-bg: #1e293b;
+  --wb-neutral-ink: #cbd5e1;
+
+  --wb-danger: #ef4444;
+  --wb-danger-hover: #dc2626;
+  --wb-focus-ring: rgba(96, 165, 250, 0.4);
+  --wb-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --wb-shadow-md: 0 12px 32px rgba(0, 0, 0, 0.55);
+}
