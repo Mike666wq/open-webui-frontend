@@ -21,7 +21,7 @@ import {
   generateRecordingSummary,
   getRecording,
   getRecordingAudioUrl,
-  listRecordings,
+  listAllRecordings,
   retryRecording,
   updateRecordingSpeakers,
   uploadRecording,
@@ -57,7 +57,7 @@ export function RecordingsPage() {
 
   const loadList = useCallback(async () => {
     try {
-      const rows = await listRecordings();
+      const rows = await listAllRecordings();
       setItems(Array.isArray(rows) ? rows : []);
     } catch (err) {
       setError(err instanceof Error ? err.message : '加载录音列表失败');

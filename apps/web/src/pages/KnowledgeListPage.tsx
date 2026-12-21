@@ -5,7 +5,7 @@ import {
   createKnowledgeBase,
   deleteKnowledgeBase,
   getKnowledgeExportUrl,
-  listKnowledgeBases,
+  listAllKnowledgeBases,
 } from '../api/knowledge';
 import type { KnowledgeBaseItem } from '../api/types';
 import { formatRelativeTime } from '../lib/format';
@@ -28,7 +28,7 @@ export function KnowledgeListPage({ openCreateOnMount = false }: { openCreateOnM
   const load = useCallback(async () => {
     setError(null);
     try {
-      const res = await listKnowledgeBases(1);
+      const res = await listAllKnowledgeBases();
       setItems(res.items || []);
     } catch (err) {
       setError(err instanceof Error ? err.message : '加载知识库列表失败');
@@ -131,7 +131,7 @@ export function KnowledgeListPage({ openCreateOnMount = false }: { openCreateOnM
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((kb) => {
-            const fileCount = kb.data?.file_ids?.length;
+            const fileCount = typeof kb.file_count === 'number' ? kb.file_count : kb.data?.file_ids?.length;
             return (
               <div key={kb.id} className="wb-card flex flex-col justify-between p-4">
                 <Link to={`/workspace/knowledge/${kb.id}`} className="group block min-w-0">

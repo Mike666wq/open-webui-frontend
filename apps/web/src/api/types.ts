@@ -40,6 +40,7 @@ export interface KnowledgeBaseItem {
   description?: string;
   meta?: Record<string, unknown> | null;
   data?: { file_ids?: string[] } | null;
+  file_count?: number | null;
   write_access?: boolean;
   updated_at?: number;
   created_at?: number;
@@ -57,6 +58,7 @@ export interface KnowledgeFileItem {
   filename?: string;
   name?: string;
   directory_id?: string | null;
+  directory_path?: string;
   meta?: {
     name?: string;
     content_type?: string;

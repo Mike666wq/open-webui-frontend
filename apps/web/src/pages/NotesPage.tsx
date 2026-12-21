@@ -43,7 +43,7 @@ import {
   updateNote,
 } from '../api/notes';
 import { getAggregatedNote } from '../api/workbench';
-import { listKnowledgeBases } from '../api/knowledge';
+import { listAllKnowledgeBases } from '../api/knowledge';
 import { apiRequest } from '../api/client';
 import type { KnowledgeBaseItem, NoteItem, TagItem } from '../api/types';
 import {
@@ -178,7 +178,7 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
 
   useEffect(() => {
     void loadList();
-    listKnowledgeBases(1)
+    listAllKnowledgeBases()
       .then((res) => setAllKbs(res.items || []))
       .catch(() => {});
   }, [loadList]);
