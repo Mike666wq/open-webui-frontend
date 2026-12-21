@@ -1,5 +1,7 @@
-import { describe, expect, it, beforeEach } from 'vitest';
+import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
 import { extractErrorMessage } from '../api/client';
+import { listAllKnowledgeBases, listAllKnowledgeFiles } from '../api/knowledge';
+import { listAllRecordings } from '../api/recordings';
 import {
   countReadableWords,
   extractNoteMarkdown,
@@ -250,5 +252,110 @@ describe('media assignment helpers', () => {
     );
     expect(normalizeAssignedModelId({ purpose: 'embedding', model_id: 'm1' })).toBe('m1');
     expect(normalizeAssignedModelId({ purpose: 'embedding' })).toBe('');
+  });
+});
+
+describe('paginated list helpers', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('fetches all 76 knowledge files across 3 pages and deduplicates by id', async () => {
+    const codeFiles = [
+      'key (1).c',
+      'beep1s - 副本.c',
+      'key.c',
+      'serial.c',
+      'prior.c',
+      'exter0.c',
+      'beep1s.c',
+    ];
+    const allFiles = Array.from({ length: 76 }, (_, idx) => {
+      const rank = idx + 1;
+      const codeMap: Record<number, string> = {
+        11: codeFiles[0],
+        12: codeFiles[1],
+        15: codeFiles[2],
+        36: codeFiles[3],
+        37: codeFiles[4],
+        38: codeFiles[5],
+        39: codeFiles[6],
+      };
+      const isCode = Boolean(codeMap[rank]);
+      return {
+        id: `file-${rank}`,
+        filename: isCode ? codeMap[rank] : `doc-${rank}.md`,
+        directory_id: isCode ? 'dir-code' : null,
+        directory_path: isCode ? '示例代码' : '',
+      };
+    });
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = new URL(String(input), 'http://localhost');
+      const page = Number(url.searchParams.get('page') || 1);
+      const start = (page - 1) * 30;
+      const slice = allFiles.slice(start, start + 30);
+      // Simulate an overlapping item between page 1 and page 2 to verify deduplication.
+      const items = page === 2 && slice.length > 0 ? [allFiles[29], ...slice] : slice;
+      return new Response(
+        JSON.stringify({
+          items,
+          total: 76,
+          directories: [{ id: 'dir-code', name: '示例代码', parent_id: null }],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    });
+
+    const res = await listAllKnowledgeFiles('kb-76');
+    expect(res.total).toBe(76);
+    expect(res.items).toHaveLength(76);
+    expect(new Set(res.items.map((f) => f.id)).size).toBe(76);
+    const dirCodeNames = res.items.filter((f) => f.directory_id === 'dir-code').map((f) => f.filename);
+    expect(dirCodeNames).toEqual(codeFiles);
+    expect(res.directories).toEqual([{ id: 'dir-code', name: '示例代码', parent_id: null }]);
+  });
+
+  it('fetches all 35 knowledge bases across 2 pages', async () => {
+    const allKbs = Array.from({ length: 35 }, (_, idx) => ({
+      id: `kb-${idx + 1}`,
+      name: `KB ${idx + 1}`,
+      file_count: idx + 1,
+    }));
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = new URL(String(input), 'http://localhost');
+      const page = Number(url.searchParams.get('page') || 1);
+      const start = (page - 1) * 30;
+      return new Response(
+        JSON.stringify({ items: allKbs.slice(start, start + 30), total: 35 }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    });
+
+    const res = await listAllKnowledgeBases();
+    expect(res.total).toBe(35);
+    expect(res.items).toHaveLength(35);
+    expect(new Set(res.items.map((k) => k.id)).size).toBe(35);
+  });
+
+  it('fetches all 52 recordings across offset=0 and offset=50', async () => {
+    const allRecs = Array.from({ length: 52 }, (_, idx) => ({
+      id: `rec-${idx + 1}`,
+      title: `Recording ${idx + 1}`,
+    }));
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = new URL(String(input), 'http://localhost');
+      const offset = Number(url.searchParams.get('offset') || 0);
+      return new Response(
+        JSON.stringify(allRecs.slice(offset, offset + 50)),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    });
+
+    const items = await listAllRecordings();
+    expect(items).toHaveLength(52);
+    expect(new Set(items.map((r) => r.id)).size).toBe(52);
   });
 });

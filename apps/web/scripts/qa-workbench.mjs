@@ -59,6 +59,7 @@ const mockData = {
       description: '收录架构规范、接口契约与部署手册',
       updated_at: nowSec - 1200,
       created_at: nowSec - 86400,
+      file_count: 35,
       data: { file_ids: ['f-1', 'f-2'] },
     },
     {
@@ -71,8 +72,15 @@ const mockData = {
     },
   ],
   files: [
-    { id: 'f-1', filename: 'architecture.md', directory_id: 'dir-1', meta: { size: 4096, content_type: 'text/markdown' } },
-    { id: 'f-2', filename: 'runbook.md', directory_id: null, meta: { size: 2048, content_type: 'text/markdown' } },
+    { id: 'f-1', filename: 'architecture.md', directory_id: 'dir-1', directory_path: '设计文档', meta: { size: 4096, content_type: 'text/markdown' } },
+    ...Array.from({ length: 33 }, (_, i) => ({
+      id: `f-${i + 2}`,
+      filename: `doc-${i + 2}.md`,
+      directory_id: null,
+      directory_path: '',
+      meta: { size: 1024, content_type: 'text/markdown' },
+    })),
+    { id: 'f-35', filename: 'serial.c', directory_id: 'dir-1', directory_path: '设计文档', meta: { size: 2048, content_type: 'text/x-c' } },
   ],
   dirs: [{ id: 'dir-1', name: '设计文档', parent_id: null }],
   recordings: [
@@ -198,10 +206,26 @@ function handleApi(req, res, url) {
   if (p === '/api/v1/notes/') return json(res, mockData.notes);
   if (p === '/api/v1/knowledge/') return json(res, { items: mockData.knowledge, total: 2 });
   if (p === '/api/v1/knowledge/kb-1') return json(res, { ...mockData.knowledge[0], files: mockData.files, directories: mockData.dirs });
-  if (p === '/api/v1/knowledge/kb-1/files') return json(res, { items: mockData.files, total: 2, directories: mockData.dirs });
+  if (p === '/api/v1/knowledge/kb-1/files') {
+    const page = Math.max(1, Number(url.searchParams.get('page') || 1));
+    const dirId = url.searchParams.get('directory_id');
+    const source = dirId
+      ? mockData.files.filter((f) => f.directory_id === dirId)
+      : mockData.files;
+    const start = (page - 1) * 30;
+    return json(res, {
+      items: source.slice(start, start + 30),
+      total: source.length,
+      directories: dirId ? [] : mockData.dirs,
+    });
+  }
   if (p === '/api/v1/knowledge/kb-1/documents/f-1') return json(res, { file_id: 'f-1', filename: 'architecture.md', content: '# 架构设计\n\n干净的三栏知识库工作区。', version: 2, editable: true });
+  if (p === '/api/v1/knowledge/kb-1/documents/f-35') return json(res, { file_id: 'f-35', filename: 'serial.c', content: '#include <reg51.h>\nvoid main() {}\n', version: 1, editable: false });
   if (p === '/api/v1/knowledge/kb-1/documents/f-1/versions') return json(res, { versions: [{ version: 2, created_at: nowSec - 600, summary: '更新布局说明' }, { version: 1, created_at: nowSec - 7200, summary: '初始版本' }] });
-  if (p === '/api/v1/recordings/') return json(res, mockData.recordings);
+  if (p === '/api/v1/recordings/') {
+    const offset = Math.max(0, Number(url.searchParams.get('offset') || 0));
+    return json(res, offset > 0 ? [] : mockData.recordings);
+  }
   if (p === '/api/v1/recordings/rec-1') return json(res, mockData.recordings[0]);
   if (p === '/api/v1/resources/overview') return json(res, { total_bytes: 12582912, files: 488, recycled_count: 1, failed_tasks: 0 });
   if (p === '/api/v1/resources/recycle-bin') return json(res, { items: [{ id: 'rb1', resource_id: 'doc-old', type: 'note', title: '过期草稿', size_bytes: 1024, deleted_at: nowSec - 86400 }] });
@@ -336,7 +360,7 @@ async function main() {
   let ws;
   try {
     let targetUrl;
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 100; i++) {
       try {
         const res = await fetch(`http://127.0.0.1:${cdpPort}/json/list`);
         const list = await res.json();
@@ -491,6 +515,38 @@ async function main() {
       if ((padRes.result?.value || 0) < sr.minPad) {
         errors.push(`Search input paddingLeft too small on ${sr.route}: ${padRes.result?.value} < ${sr.minPad}`);
       }
+    }
+
+    // Verify full pagination loads all 35 knowledge files and reveals page-2 serial.c inside 设计文档
+    await cdpCall(ws, 'Page.navigate', { url: `http://127.0.0.1:${serverPort}/workspace/knowledge/kb-1?file=f-1` }, seq);
+    await new Promise((r) => setTimeout(r, 550));
+    const pageCountRes = await cdpCall(ws, 'Runtime.evaluate', {
+      expression: `(() => {
+        const allBtn = Array.from(document.querySelectorAll('aside button')).find(b => b.textContent?.includes('全部文件'));
+        const dirBtn = Array.from(document.querySelectorAll('aside button')).find(b => b.textContent?.includes('设计文档'));
+        dirBtn?.click();
+        return { allText: allBtn?.textContent?.trim() || '', foundDir: Boolean(dirBtn) };
+      })()`,
+      returnByValue: true,
+    }, seq);
+    await new Promise((r) => setTimeout(r, 250));
+    const serialRes = await cdpCall(ws, 'Runtime.evaluate', {
+      expression: `(() => {
+        const hasSerial = Array.from(document.querySelectorAll('aside li button')).some(b => b.textContent?.includes('serial.c'));
+        const searchInp = document.querySelector('aside input[type="search"]');
+        const padLeft = searchInp ? parseFloat(getComputedStyle(searchInp).paddingLeft) : 0;
+        return { hasSerial, padLeft };
+      })()`,
+      returnByValue: true,
+    }, seq);
+    if (!pageCountRes.result?.value?.allText?.includes('35')) {
+      errors.push(`Knowledge sidebar total mismatch: ${JSON.stringify(pageCountRes.result?.value)}`);
+    }
+    if (!serialRes.result?.value?.hasSerial) {
+      errors.push(`Page-2 file serial.c missing in directory 设计文档: ${JSON.stringify(serialRes.result?.value)}`);
+    }
+    if ((serialRes.result?.value?.padLeft || 0) < 28) {
+      errors.push(`Knowledge sidebar search input paddingLeft too small: ${serialRes.result?.value?.padLeft} < 28`);
     }
 
     const totalIssues = report.reduce((s, r) => s + r.issues.length, 0);

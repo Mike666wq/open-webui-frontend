@@ -41,6 +41,7 @@ import {
   getKnowledgeDocument,
   getKnowledgeExportUrl,
   getLinkedNotes,
+  listAllKnowledgeFiles,
   listKnowledgeFiles,
   moveKnowledgeFile,
   queryKnowledgeCollection,
@@ -104,11 +105,14 @@ export function KnowledgeDetailPage() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const docTextareaRef = useRef<HTMLTextAreaElement>(null);
   const syncTimerRef = useRef<number | null>(null);
+  const loadedSubdirParentsRef = useRef<Set<string>>(new Set());
 
   const [kb, setKb] = useState<KnowledgeBaseItem | null>(null);
   const [files, setFiles] = useState<KnowledgeFileItem[]>([]);
+  const [totalFiles, setTotalFiles] = useState(0);
   const [directories, setDirectories] = useState<KnowledgeDirectory[]>([]);
   const [activeDirId, setActiveDirId] = useState<string | null>(null);
+  const [fileQuery, setFileQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -225,27 +229,82 @@ export function KnowledgeDetailPage() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [activeFile, fullscreen, toggleFullscreen]);
 
+  const mergeDirectories = useCallback((existing: KnowledgeDirectory[], incoming: KnowledgeDirectory[]) => {
+    if (incoming.length === 0) return existing;
+    const map = new Map<string, KnowledgeDirectory>();
+    for (const d of existing) map.set(d.id, d);
+    for (const d of incoming) {
+      if (!map.has(d.id)) map.set(d.id, d);
+    }
+    return Array.from(map.values());
+  }, []);
+
   const loadBase = useCallback(async () => {
     if (!id) return;
     setError(null);
+    loadedSubdirParentsRef.current.clear();
     try {
       const [kbRes, filesRes] = await Promise.all([
         getKnowledgeBase(id),
-        listKnowledgeFiles(id, 1),
+        listAllKnowledgeFiles(id),
       ]);
+      const loadedFiles = filesRes.items || kbRes.files || [];
       setKb(kbRes);
-      setFiles(filesRes.items || kbRes.files || []);
-      setDirectories(filesRes.directories || kbRes.directories || []);
+      setFiles(loadedFiles);
+      setTotalFiles(
+        typeof filesRes.total === 'number'
+          ? Math.max(filesRes.total, loadedFiles.length)
+          : loadedFiles.length,
+      );
+
+      let dirs = mergeDirectories([], filesRes.directories || kbRes.directories || []);
+      const dirIds = new Set(dirs.map((d) => d.id));
+      const missingDirs: KnowledgeDirectory[] = [];
+      for (const f of loadedFiles) {
+        const fid = getFileDirId(f);
+        if (fid && !dirIds.has(fid)) {
+          dirIds.add(fid);
+          const segments = (f.directory_path || '').split('/').filter(Boolean);
+          missingDirs.push({
+            id: fid,
+            name: segments[segments.length - 1] || fid,
+            parent_id: null,
+          });
+        }
+      }
+      if (missingDirs.length > 0) {
+        dirs = mergeDirectories(dirs, missingDirs);
+      }
+      setDirectories(dirs);
     } catch (err) {
       setError(err instanceof Error ? err.message : '加载知识库失败');
     } finally {
       setLoading(false);
     }
-  }, [id]);
+  }, [id, mergeDirectories]);
 
   useEffect(() => {
     void loadBase();
   }, [loadBase]);
+
+  const handleSelectDir = useCallback(
+    (dirId: string | null) => {
+      setActiveDirId(dirId);
+      if (!id || !dirId || loadedSubdirParentsRef.current.has(dirId)) return;
+      loadedSubdirParentsRef.current.add(dirId);
+      listKnowledgeFiles(id, 1, dirId)
+        .then((res) => {
+          const children = Array.isArray(res.directories) ? res.directories : [];
+          if (children.length > 0) {
+            setDirectories((prev) => mergeDirectories(prev, children));
+          }
+        })
+        .catch(() => {
+          // Ignore background subdirectory discovery errors; loaded files remain visible.
+        });
+    },
+    [id, mergeDirectories],
+  );
 
   useEffect(() => {
     if (!id || !activeFileId || !activeFile) {
@@ -369,10 +428,97 @@ export function KnowledgeDetailPage() {
     setActiveHeadingId(headingId);
   };
 
+  const dirChildrenMap = useMemo(() => {
+    const map = new Map<string, string[]>();
+    for (const d of directories) {
+      if (!d.parent_id) continue;
+      const list = map.get(d.parent_id) || [];
+      list.push(d.id);
+      map.set(d.parent_id, list);
+    }
+    return map;
+  }, [directories]);
+
+  const getDescendantDirIds = useCallback(
+    (rootId: string): Set<string> => {
+      const result = new Set<string>([rootId]);
+      const stack = [rootId];
+      while (stack.length > 0) {
+        const cur = stack.pop()!;
+        const kids = dirChildrenMap.get(cur);
+        if (!kids) continue;
+        for (const kid of kids) {
+          if (!result.has(kid)) {
+            result.add(kid);
+            stack.push(kid);
+          }
+        }
+      }
+      return result;
+    },
+    [dirChildrenMap],
+  );
+
+  const dirFileCounts = useMemo(() => {
+    const directCounts = new Map<string, number>();
+    for (const f of files) {
+      const fid = getFileDirId(f);
+      if (fid) directCounts.set(fid, (directCounts.get(fid) || 0) + 1);
+    }
+    const counts = new Map<string, number>();
+    for (const d of directories) {
+      let sum = 0;
+      for (const did of getDescendantDirIds(d.id)) {
+        sum += directCounts.get(did) || 0;
+      }
+      counts.set(d.id, sum);
+    }
+    return counts;
+  }, [files, directories, getDescendantDirIds]);
+
+  const orderedDirectories = useMemo(() => {
+    const dirIdSet = new Set(directories.map((d) => d.id));
+    const byParent = new Map<string | null, KnowledgeDirectory[]>();
+    for (const d of directories) {
+      const parentKey = d.parent_id && dirIdSet.has(d.parent_id) ? d.parent_id : null;
+      const list = byParent.get(parentKey) || [];
+      list.push(d);
+      byParent.set(parentKey, list);
+    }
+    const out: Array<{ dir: KnowledgeDirectory; depth: number }> = [];
+    const visited = new Set<string>();
+    const walk = (parentId: string | null, depth: number) => {
+      const nodes = byParent.get(parentId) || [];
+      for (const node of nodes) {
+        if (visited.has(node.id)) continue;
+        visited.add(node.id);
+        out.push({ dir: node, depth });
+        walk(node.id, depth + 1);
+      }
+    };
+    walk(null, 0);
+    return out;
+  }, [directories]);
+
   const visibleFiles = useMemo(() => {
-    if (activeDirId === null) return files;
-    return files.filter((f) => getFileDirId(f) === activeDirId);
-  }, [files, activeDirId]);
+    let list = files;
+    if (activeDirId !== null) {
+      const allowedDirs = getDescendantDirIds(activeDirId);
+      list = list.filter((f) => {
+        const fid = getFileDirId(f);
+        return fid !== null && allowedDirs.has(fid);
+      });
+    }
+    const q = fileQuery.trim().toLowerCase();
+    if (q) {
+      list = list.filter(
+        (f) =>
+          getFileName(f).toLowerCase().includes(q) ||
+          (f.directory_path || '').toLowerCase().includes(q),
+      );
+    }
+    return list;
+  }, [files, activeDirId, fileQuery, getDescendantDirIds]);
 
   const selectFile = (fileId: string) => {
     const next = new URLSearchParams(searchParams);
@@ -572,7 +718,7 @@ export function KnowledgeDetailPage() {
               onClick={() => setMobileTreeOpen((v) => !v)}
             >
               <Folder className="h-3.5 w-3.5" />
-              文件 ({files.length})
+              文件 ({totalFiles})
             </button>
             <button
               type="button"
@@ -668,9 +814,20 @@ export function KnowledgeDetailPage() {
             </div>
 
             <div className="flex-1 overflow-y-auto p-2 text-xs">
+              <div className="relative mb-2">
+                <Search className="pointer-events-none absolute top-2 left-2.5 h-3.5 w-3.5" style={{ color: 'var(--wb-ink-muted)' }} />
+                <input
+                  type="search"
+                  className="wb-input py-1.5 pl-8 text-xs"
+                  placeholder="筛选文件…"
+                  value={fileQuery}
+                  onChange={(e) => setFileQuery(e.target.value)}
+                />
+              </div>
+
               <button
                 type="button"
-                onClick={() => setActiveDirId(null)}
+                onClick={() => handleSelectDir(null)}
                 className="mb-1 flex w-full items-center justify-between rounded-md px-2 py-1.5 font-medium"
                 style={{
                   backgroundColor: activeDirId === null ? 'var(--wb-accent-soft)' : 'transparent',
@@ -678,27 +835,34 @@ export function KnowledgeDetailPage() {
                 }}
               >
                 <span>全部文件</span>
-                <span>{files.length}</span>
+                <span>{totalFiles}</span>
               </button>
 
-              {directories.map((dir) => (
+              {orderedDirectories.map(({ dir, depth }) => (
                 <div
                   key={dir.id}
-                  className="group mb-0.5 flex items-center justify-between rounded-md px-2 py-1.5"
+                  className="group mb-0.5 flex items-center justify-between gap-1 rounded-md py-1.5 pr-2"
                   style={{
+                    paddingLeft: `${8 + Math.min(depth, 4) * 12}px`,
                     backgroundColor: activeDirId === dir.id ? 'var(--wb-accent-soft)' : 'transparent',
                     color: activeDirId === dir.id ? 'var(--wb-accent-ink)' : 'var(--wb-ink-secondary)',
                   }}
                 >
                   <button
                     type="button"
-                    onClick={() => setActiveDirId(dir.id)}
+                    onClick={() => handleSelectDir(dir.id)}
                     className="flex min-w-0 flex-1 items-center gap-1.5 text-left font-medium"
                   >
                     <Folder className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">{dir.name}</span>
                   </button>
-                  <div className="hidden gap-1 group-hover:flex">
+                  <span
+                    className="shrink-0 text-[11px] tabular-nums group-hover:hidden"
+                    style={{ color: activeDirId === dir.id ? 'var(--wb-accent-ink)' : 'var(--wb-ink-muted)' }}
+                  >
+                    {dirFileCounts.get(dir.id) ?? 0}
+                  </span>
+                  <div className="hidden shrink-0 gap-1 group-hover:flex">
                     <button
                       type="button"
                       onClick={() => {
@@ -738,6 +902,7 @@ export function KnowledgeDetailPage() {
                         <button
                           type="button"
                           onClick={() => selectFile(file.id)}
+                          title={file.directory_path ? `${file.directory_path}/${name}` : name}
                           className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
                         >
                           <FileText className="h-3.5 w-3.5 shrink-0" />
@@ -1014,8 +1179,8 @@ export function KnowledgeDetailPage() {
                       </>
                     ) : (
                       <pre
-                        className="whitespace-pre-wrap break-words rounded-xl border p-5 text-sm leading-7"
-                        style={{ backgroundColor: 'var(--wb-code-bg)', borderColor: 'var(--wb-border)', fontFamily: 'var(--wb-read-font)' }}
+                        className="whitespace-pre-wrap break-words rounded-xl border p-5 font-mono text-sm leading-7"
+                        style={{ backgroundColor: 'var(--wb-code-bg)', borderColor: 'var(--wb-border)' }}
                       >
                         {docContent || '（无可显示的文本内容）'}
                       </pre>

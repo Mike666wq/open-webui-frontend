@@ -5,6 +5,32 @@ export async function listRecordings(offset = 0): Promise<RecordingItem[]> {
   return apiRequest<RecordingItem[]>(`/api/v1/recordings/?offset=${offset}`);
 }
 
+export async function listAllRecordings(maxPages = 100): Promise<RecordingItem[]> {
+  const pageSize = 50;
+  const seen = new Set<string>();
+  const items: RecordingItem[] = [];
+  let offset = 0;
+
+  for (let page = 0; page < maxPages; page += 1) {
+    const batch = await listRecordings(offset);
+    if (!Array.isArray(batch) || batch.length === 0) break;
+
+    let added = 0;
+    for (const item of batch) {
+      if (!seen.has(item.id)) {
+        seen.add(item.id);
+        items.push(item);
+        added += 1;
+      }
+    }
+
+    if (added === 0 || batch.length < pageSize) break;
+    offset += batch.length;
+  }
+
+  return items;
+}
+
 export async function getRecording(recordingId: string): Promise<RecordingItem> {
   return apiRequest<RecordingItem>(`/api/v1/recordings/${encodeURIComponent(recordingId)}`);
 }

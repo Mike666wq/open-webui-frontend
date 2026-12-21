@@ -22,6 +22,66 @@ export async function listKnowledgeBases(page = 1): Promise<KnowledgeListRespons
   return apiRequest<KnowledgeListResponse>(`/api/v1/knowledge/?page=${page}`);
 }
 
+export async function listAllKnowledgeBases(maxPages = 100): Promise<KnowledgeListResponse> {
+  const first = await listKnowledgeBases(1);
+  const firstItems = Array.isArray(first.items) ? first.items : [];
+  const total = typeof first.total === 'number' ? first.total : firstItems.length;
+  const pageSize = firstItems.length;
+
+  const seen = new Set<string>();
+  const items: KnowledgeBaseItem[] = [];
+  for (const kb of firstItems) {
+    if (!seen.has(kb.id)) {
+      seen.add(kb.id);
+      items.push(kb);
+    }
+  }
+
+  if (pageSize > 0 && items.length < total) {
+    const estimatedPages = Math.min(Math.ceil(total / pageSize), maxPages);
+    let nextPage = 2;
+    const batchSize = 4;
+
+    while (nextPage <= estimatedPages && items.length < total) {
+      const pages: number[] = [];
+      for (let i = 0; i < batchSize && nextPage <= estimatedPages; i += 1, nextPage += 1) {
+        pages.push(nextPage);
+      }
+      const results = await Promise.all(pages.map((p) => listKnowledgeBases(p)));
+      let anyNonEmpty = false;
+      for (const res of results) {
+        const batch = Array.isArray(res.items) ? res.items : [];
+        if (batch.length > 0) anyNonEmpty = true;
+        for (const kb of batch) {
+          if (!seen.has(kb.id)) {
+            seen.add(kb.id);
+            items.push(kb);
+          }
+        }
+      }
+      if (!anyNonEmpty) break;
+    }
+
+    while (nextPage <= maxPages && items.length < total) {
+      const res = await listKnowledgeBases(nextPage);
+      const batch = Array.isArray(res.items) ? res.items : [];
+      if (batch.length === 0) break;
+      let added = 0;
+      for (const kb of batch) {
+        if (!seen.has(kb.id)) {
+          seen.add(kb.id);
+          items.push(kb);
+          added += 1;
+        }
+      }
+      if (added === 0) break;
+      nextPage += 1;
+    }
+  }
+
+  return { items, total: Math.max(total, items.length) };
+}
+
 export async function getKnowledgeBase(knowledgeId: string): Promise<KnowledgeBaseItem & { files?: KnowledgeFileItem[]; directories?: KnowledgeDirectory[] }> {
   return apiRequest(`/api/v1/knowledge/${encodeURIComponent(knowledgeId)}`);
 }
@@ -50,6 +110,75 @@ export async function listKnowledgeFiles(knowledgeId: string, page = 1, director
   const params = new URLSearchParams({ page: String(page) });
   if (directoryId) params.set('directory_id', directoryId);
   return apiRequest<KnowledgeFilesResponse>(`/api/v1/knowledge/${encodeURIComponent(knowledgeId)}/files?${params.toString()}`);
+}
+
+export async function listAllKnowledgeFiles(
+  knowledgeId: string,
+  options?: { directoryId?: string | null; maxPages?: number },
+): Promise<KnowledgeFilesResponse> {
+  const maxPages = options?.maxPages ?? 200;
+  const first = await listKnowledgeFiles(knowledgeId, 1, options?.directoryId);
+  const firstItems = Array.isArray(first.items) ? first.items : [];
+  const total = typeof first.total === 'number' ? first.total : firstItems.length;
+  const pageSize = firstItems.length;
+  const directories = Array.isArray(first.directories) ? first.directories : [];
+
+  const seen = new Set<string>();
+  const items: KnowledgeFileItem[] = [];
+  for (const file of firstItems) {
+    if (!seen.has(file.id)) {
+      seen.add(file.id);
+      items.push(file);
+    }
+  }
+
+  if (pageSize > 0 && items.length < total) {
+    const estimatedPages = Math.min(Math.ceil(total / pageSize), maxPages);
+    let nextPage = 2;
+    const batchSize = 4;
+
+    while (nextPage <= estimatedPages && items.length < total) {
+      const pages: number[] = [];
+      for (let i = 0; i < batchSize && nextPage <= estimatedPages; i += 1, nextPage += 1) {
+        pages.push(nextPage);
+      }
+      const results = await Promise.all(
+        pages.map((p) => listKnowledgeFiles(knowledgeId, p, options?.directoryId)),
+      );
+      let anyNonEmpty = false;
+      let lastPageWasEmpty = false;
+      for (const res of results) {
+        const batch = Array.isArray(res.items) ? res.items : [];
+        lastPageWasEmpty = batch.length === 0;
+        if (batch.length > 0) anyNonEmpty = true;
+        for (const file of batch) {
+          if (!seen.has(file.id)) {
+            seen.add(file.id);
+            items.push(file);
+          }
+        }
+      }
+      if (!anyNonEmpty || lastPageWasEmpty) break;
+    }
+
+    while (nextPage <= maxPages && items.length < total) {
+      const res = await listKnowledgeFiles(knowledgeId, nextPage, options?.directoryId);
+      const batch = Array.isArray(res.items) ? res.items : [];
+      if (batch.length === 0) break;
+      let added = 0;
+      for (const file of batch) {
+        if (!seen.has(file.id)) {
+          seen.add(file.id);
+          items.push(file);
+          added += 1;
+        }
+      }
+      if (added === 0) break;
+      nextPage += 1;
+    }
+  }
+
+  return { items, total: Math.max(total, items.length), directories };
 }
 
 export async function createDirectory(knowledgeId: string, name: string, parentId?: string | null): Promise<KnowledgeDirectory> {
