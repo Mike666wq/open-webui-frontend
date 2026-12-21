@@ -44,6 +44,54 @@ export const APPEARANCE_PRESETS: AppearancePresetDefinition[] = [
 		id: 'midnight',
 		name: { zh: '极夜', en: 'Midnight' },
 		description: { zh: '深色夜航，适合低光环境', en: 'Deep night tones for low-light reading' }
+	},
+	{
+		id: 'jade-landscape',
+		name: { zh: '青绿山水', en: 'Jade landscape' },
+		description: { zh: '石青黛绿，温润东方画意', en: 'Mineral jade and muted silk tones' }
+	},
+	{
+		id: 'palace-red',
+		name: { zh: '朱墙金瓦', en: 'Palace red' },
+		description: { zh: '朱砂宫墙与琉璃暖金光晕', en: 'Vermilion warmth with soft gilt glow' }
+	},
+	{
+		id: 'moon-white',
+		name: { zh: '月白', en: 'Moon white' },
+		description: { zh: '素净清冽的月光冷瓷色', en: 'Cool, airy moonlight porcelain' }
+	},
+	{
+		id: 'sunset',
+		name: { zh: '落日熔金', en: 'Sunset' },
+		description: { zh: '琥珀霞光与温暖暮色层次', en: 'Amber dusk warmth with gentle glow' }
+	},
+	{
+		id: 'lavender',
+		name: { zh: '薰衣草', en: 'Lavender' },
+		description: { zh: '柔和暮紫与轻盈花雾感', en: 'Soft lilac mist with calm violet ink' }
+	},
+	{
+		id: 'nord',
+		name: { zh: '北境 Nord', en: 'Nord' },
+		description: { zh: '北欧极地冷灰与霜蓝配色', en: 'Arctic slate and frost-blue palette' }
+	},
+	{
+		id: 'dracula',
+		name: { zh: '德古拉', en: 'Dracula' },
+		description: { zh: '经典开发者紫墨与奶油亮面', en: 'Classic developer violet and charcoal' }
+	},
+	{
+		id: 'eye-care',
+		name: { zh: '暖色护眼', en: 'Eye care' },
+		description: { zh: '低蓝光羊皮暖黄，久读不累', en: 'Warm low-blue paper for long sessions' }
+	},
+	{
+		id: 'oled-black',
+		name: { zh: '纯黑高对比', en: 'OLED black' },
+		description: {
+			zh: '纯黑省电与高对比无障碍边框',
+			en: 'True black OLED with crisp high contrast'
+		}
 	}
 ];
 
@@ -141,6 +189,42 @@ const gradientPalette: Record<
 	midnight: {
 		light: ['#d8e0eb', '#e9eff7', '#cbd6e4', 'rgba(77, 102, 147, 0.23)'],
 		dark: ['#070b14', '#111a2b', '#03050a', 'rgba(87, 111, 177, 0.22)']
+	},
+	'jade-landscape': {
+		light: ['#dcebe3', '#eef6f1', '#cddfd5', 'rgba(31, 111, 92, 0.22)'],
+		dark: ['#0e1c18', '#162b25', '#09120f', 'rgba(95, 201, 168, 0.22)']
+	},
+	'palace-red': {
+		light: ['#f1e2d8', '#faf1ea', '#e5d0c3', 'rgba(201, 154, 60, 0.22)'],
+		dark: ['#1f1210', '#2e1b17', '#130b09', 'rgba(201, 154, 60, 0.22)']
+	},
+	'moon-white': {
+		light: ['#e6ecf0', '#f4f7f9', '#d8e1e8', 'rgba(74, 106, 138, 0.2)'],
+		dark: ['#12171c', '#1c242c', '#0b0e12', 'rgba(169, 193, 217, 0.2)']
+	},
+	sunset: {
+		light: ['#f6e3d3', '#fbf0e6', '#eccfb8', 'rgba(194, 65, 12, 0.2)'],
+		dark: ['#22130d', '#331d14', '#150b07', 'rgba(251, 154, 99, 0.22)']
+	},
+	lavender: {
+		light: ['#e7e1f3', '#f4f0fa', '#d8cfe9', 'rgba(107, 79, 187, 0.22)'],
+		dark: ['#17132a', '#241e3f', '#0e0b1b', 'rgba(184, 162, 240, 0.22)']
+	},
+	nord: {
+		light: ['#e5e9f0', '#eff2f7', '#d5dce6', 'rgba(94, 129, 172, 0.22)'],
+		dark: ['#2e3440', '#3b4252', '#232832', 'rgba(136, 192, 208, 0.22)']
+	},
+	dracula: {
+		light: ['#f0eee4', '#f8f6ee', '#e4e1d3', 'rgba(100, 74, 201, 0.2)'],
+		dark: ['#282a36', '#353848', '#1d1e28', 'rgba(189, 147, 249, 0.24)']
+	},
+	'eye-care': {
+		light: ['#e9e2c8', '#f3eee0', '#ddd4b5', 'rgba(122, 92, 30, 0.2)'],
+		dark: ['#1c1a14', '#27241b', '#12100c', 'rgba(217, 179, 108, 0.2)']
+	},
+	'oled-black': {
+		light: ['#ffffff', '#f5f7fa', '#e8edf3', 'rgba(29, 78, 216, 0.14)'],
+		dark: ['#000000', '#06080d', '#000000', 'rgba(124, 196, 255, 0.16)']
 	}
 };
 

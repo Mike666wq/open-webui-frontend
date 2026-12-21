@@ -42,7 +42,7 @@
 		type ResolvedAppearanceTheme,
 		type SurfaceSlot
 	} from '$lib/appearance';
-	import { GRADIENT_IDS } from '$lib/appearance/schema';
+	import { GRADIENT_IDS, PRESET_PALETTES } from '$lib/appearance/schema';
 
 	type Props = {
 		open: boolean;
@@ -57,15 +57,7 @@
 			.startsWith('zh')
 	);
 	const copy = (chinese: string, english: string) => (zh ? chinese : english);
-	const gradientLabel = (id: GradientId) =>
-		({
-			'mist-blue': copy('蓝雾', 'Mist blue'),
-			'teal-slate': copy('青灰', 'Teal slate'),
-			'warm-sand': copy('暖砂', 'Warm sand'),
-			graphite: copy('石墨', 'Graphite'),
-			'mist-rose': copy('雾粉', 'Mist rose'),
-			midnight: copy('极夜', 'Midnight')
-		})[id];
+	const gradientLabel = (id: GradientId) => presetName(id, String($i18n.language ?? 'en'));
 
 	let draft = $state<AppearanceSettings>(structuredClone($appearanceSettings));
 	let editorMode = $state<ResolvedAppearanceTheme>('light');
@@ -859,19 +851,26 @@
 		</summary>
 		<div class="mist-preset-grid">
 			{#each APPEARANCE_PRESETS as preset}
+				{@const swatch = PRESET_PALETTES[preset.id][editorMode]}
+				{@const desc = zh ? preset.description.zh : preset.description.en}
 				<button
 					type="button"
 					class="mist-preset"
 					data-active={draft.preset === preset.id}
+					title={desc}
 					onclick={() => setPreset(preset.id)}
 				>
 					<span
 						class="mist-preset__swatch"
-						style:--preset-light={preset.id === 'midnight' ? '#101827' : '#e8f1fa'}
+						style:--preset-canvas={swatch.canvas}
+						style:--preset-surface={swatch.surface}
+						style:--preset-accent={swatch.accent}
 						data-preset={preset.id}
-					></span>
+					>
+						<span class="mist-preset__dot" aria-hidden="true"></span>
+					</span>
 					<strong>{presetName(preset.id, String($i18n.language ?? 'en'))}</strong>
-					<small>{zh ? preset.description.zh : preset.description.en}</small>
+					<small>{desc}</small>
 				</button>
 			{/each}
 		</div>
@@ -1859,7 +1858,7 @@
 
 	.mist-preset-grid {
 		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
+		grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
 		gap: 8px;
 		padding-top: 12px;
 	}
@@ -1868,12 +1867,13 @@
 		display: grid;
 		min-width: 0;
 		gap: 3px;
-		padding: 10px;
+		padding: 8px;
 		border: 1px solid var(--mist-border);
 		border-radius: 12px;
 		background: transparent;
 		color: var(--mist-ink);
 		text-align: left;
+		cursor: pointer;
 	}
 
 	.mist-preset[data-active='true'] {
@@ -1883,30 +1883,31 @@
 	}
 
 	.mist-preset__swatch {
+		position: relative;
+		display: flex;
+		align-items: center;
+		justify-content: flex-end;
 		width: 100%;
-		height: 18px;
+		height: 22px;
 		margin-bottom: 4px;
+		padding: 0 6px;
+		border: 1px solid color-mix(in srgb, var(--mist-ink) 12%, transparent);
 		border-radius: 7px;
-		background: var(--preset-light);
+		background: linear-gradient(
+			110deg,
+			var(--preset-canvas) 0%,
+			var(--preset-canvas) 48%,
+			var(--preset-surface) 48%,
+			var(--preset-surface) 100%
+		);
 	}
 
-	.mist-preset__swatch[data-preset='mist-blue'] {
-		background: linear-gradient(100deg, #b8d1e8, #edf4fa 60%, #8eb8e8);
-	}
-	.mist-preset__swatch[data-preset='teal-slate'] {
-		background: linear-gradient(100deg, #b9d9d5, #e9f4f2 60%, #64aaa3);
-	}
-	.mist-preset__swatch[data-preset='warm-sand'] {
-		background: linear-gradient(100deg, #e4cfb8, #f7efe5 60%, #c98c65);
-	}
-	.mist-preset__swatch[data-preset='graphite'] {
-		background: linear-gradient(100deg, #c4ccd5, #edf0f3 60%, #7e8b9a);
-	}
-	.mist-preset__swatch[data-preset='mist-rose'] {
-		background: linear-gradient(100deg, #e8c9d9, #f9eff5 60%, #cf84a7);
-	}
-	.mist-preset__swatch[data-preset='midnight'] {
-		background: linear-gradient(100deg, #182439, #293b5c 60%, #080d18);
+	.mist-preset__dot {
+		width: 10px;
+		height: 10px;
+		border-radius: 999px;
+		background: var(--preset-accent);
+		box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--preset-surface) 85%, transparent);
 	}
 
 	.mist-preset strong {

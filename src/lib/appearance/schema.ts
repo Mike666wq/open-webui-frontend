@@ -6,7 +6,16 @@ export const APPEARANCE_PRESET_IDS = [
 	'warm-sand',
 	'graphite',
 	'mist-rose',
-	'midnight'
+	'midnight',
+	'jade-landscape',
+	'palace-red',
+	'moon-white',
+	'sunset',
+	'lavender',
+	'nord',
+	'dracula',
+	'eye-care',
+	'oled-black'
 ] as const;
 
 export const GRADIENT_IDS = [
@@ -15,7 +24,16 @@ export const GRADIENT_IDS = [
 	'warm-sand',
 	'graphite',
 	'mist-rose',
-	'midnight'
+	'midnight',
+	'jade-landscape',
+	'palace-red',
+	'moon-white',
+	'sunset',
+	'lavender',
+	'nord',
+	'dracula',
+	'eye-care',
+	'oled-black'
 ] as const;
 
 export type AppearancePreset = (typeof APPEARANCE_PRESET_IDS)[number];
@@ -339,6 +357,150 @@ export const PRESET_PALETTES: Record<
 			surface: '#101827',
 			borderStrength: 22,
 			gradient: 'midnight'
+		}
+	},
+	'jade-landscape': {
+		light: {
+			accent: '#1f6f5c',
+			canvas: '#dcebe3',
+			surface: '#f5faf7',
+			borderStrength: 22,
+			gradient: 'jade-landscape'
+		},
+		dark: {
+			accent: '#5fc9a8',
+			canvas: '#0e1c18',
+			surface: '#162823',
+			borderStrength: 17,
+			gradient: 'jade-landscape'
+		}
+	},
+	'palace-red': {
+		light: {
+			accent: '#a8322d',
+			canvas: '#f1e2d8',
+			surface: '#fcf6f1',
+			borderStrength: 24,
+			gradient: 'palace-red'
+		},
+		dark: {
+			accent: '#f08a7e',
+			canvas: '#1f1210',
+			surface: '#2b1a17',
+			borderStrength: 18,
+			gradient: 'palace-red'
+		}
+	},
+	'moon-white': {
+		light: {
+			accent: '#4a6a8a',
+			canvas: '#e6ecf0',
+			surface: '#fafcfd',
+			borderStrength: 22,
+			gradient: 'moon-white'
+		},
+		dark: {
+			accent: '#a9c1d9',
+			canvas: '#12171c',
+			surface: '#1b2229',
+			borderStrength: 18,
+			gradient: 'moon-white'
+		}
+	},
+	sunset: {
+		light: {
+			accent: '#c2410c',
+			canvas: '#f6e3d3',
+			surface: '#fdf6f0',
+			borderStrength: 24,
+			gradient: 'sunset'
+		},
+		dark: {
+			accent: '#fb9a63',
+			canvas: '#22130d',
+			surface: '#2e1c14',
+			borderStrength: 18,
+			gradient: 'sunset'
+		}
+	},
+	lavender: {
+		light: {
+			accent: '#6b4fbb',
+			canvas: '#e7e1f3',
+			surface: '#f8f6fc',
+			borderStrength: 22,
+			gradient: 'lavender'
+		},
+		dark: {
+			accent: '#b8a2f0',
+			canvas: '#17132a',
+			surface: '#221d38',
+			borderStrength: 18,
+			gradient: 'lavender'
+		}
+	},
+	nord: {
+		light: {
+			accent: '#5e81ac',
+			canvas: '#e5e9f0',
+			surface: '#f4f6f9',
+			borderStrength: 26,
+			gradient: 'nord'
+		},
+		dark: {
+			accent: '#88c0d0',
+			canvas: '#2e3440',
+			surface: '#3b4252',
+			borderStrength: 20,
+			gradient: 'nord'
+		}
+	},
+	dracula: {
+		light: {
+			accent: '#644ac9',
+			canvas: '#f0eee4',
+			surface: '#fffbeb',
+			borderStrength: 24,
+			gradient: 'dracula'
+		},
+		dark: {
+			accent: '#bd93f9',
+			canvas: '#282a36',
+			surface: '#343746',
+			borderStrength: 20,
+			gradient: 'dracula'
+		}
+	},
+	'eye-care': {
+		light: {
+			accent: '#7a5c1e',
+			canvas: '#e9e2c8',
+			surface: '#fbf7e8',
+			borderStrength: 24,
+			gradient: 'eye-care'
+		},
+		dark: {
+			accent: '#d9b36c',
+			canvas: '#1c1a14',
+			surface: '#26231b',
+			borderStrength: 18,
+			gradient: 'eye-care'
+		}
+	},
+	'oled-black': {
+		light: {
+			accent: '#1d4ed8',
+			canvas: '#ffffff',
+			surface: '#ffffff',
+			borderStrength: 40,
+			gradient: 'oled-black'
+		},
+		dark: {
+			accent: '#7cc4ff',
+			canvas: '#000000',
+			surface: '#000000',
+			borderStrength: 30,
+			gradient: 'oled-black'
 		}
 	}
 };

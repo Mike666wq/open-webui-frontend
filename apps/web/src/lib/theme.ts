@@ -2,13 +2,18 @@ export type ThemePreset =
   | 'auto-scene'
   | 'paper'
   | 'sakura'
+  | 'jade'
+  | 'palace'
   | 'sepia'
   | 'editorial'
   | 'aurora'
+  | 'lavender'
   | 'ink'
   | 'forest'
+  | 'ocean'
   | 'espresso'
-  | 'cyber';
+  | 'cyber'
+  | 'oled';
 
 export type SceneId = 'dawn' | 'daylight' | 'dusk' | 'night';
 export type ResolvedThemePreset = Exclude<ThemePreset, 'auto-scene'>;
@@ -26,6 +31,7 @@ export interface ThemeMeta {
   swatchCanvas: string;
   swatchPaper: string;
   swatchAccent: string;
+  swatchAccentFg?: string;
   swatchOrnament: string;
 }
 
@@ -160,6 +166,67 @@ export const THEME_PRESETS: ThemeMeta[] = [
     swatchAccent: '#0c6e91',
     swatchOrnament: '#38bdf8',
   },
+  {
+    id: 'jade',
+    name: '青绿山水',
+    subtitle: '石青石绿千里江山',
+    category: '东方雅韵',
+    ornamentGlyph: '山',
+    dark: false,
+    swatchCanvas: '#e5efe8',
+    swatchPaper: '#f6faf7',
+    swatchAccent: '#14665c',
+    swatchOrnament: '#1d7569',
+  },
+  {
+    id: 'palace',
+    name: '朱墙金瓦',
+    subtitle: '宫墙朱红与琉璃金',
+    category: '东方雅韵',
+    ornamentGlyph: '檐',
+    dark: false,
+    swatchCanvas: '#f4e8de',
+    swatchPaper: '#fcf7f2',
+    swatchAccent: '#9e2a25',
+    swatchOrnament: '#875c0f',
+  },
+  {
+    id: 'lavender',
+    name: '薰衣草田',
+    subtitle: '紫雾花田与暮光',
+    category: '现代质感',
+    ornamentGlyph: '✿',
+    dark: false,
+    swatchCanvas: '#f0ecf8',
+    swatchPaper: '#fbf9ff',
+    swatchAccent: '#6244ab',
+    swatchOrnament: '#7c5cc4',
+  },
+  {
+    id: 'ocean',
+    name: '深海潮汐',
+    subtitle: '幽蓝潮声与浮光',
+    category: '现代质感',
+    ornamentGlyph: '≈',
+    dark: true,
+    swatchCanvas: '#081320',
+    swatchPaper: '#0e1d30',
+    swatchAccent: '#0e6f91',
+    swatchOrnament: '#2dd4bf',
+  },
+  {
+    id: 'oled',
+    name: '纯黑极简',
+    subtitle: 'OLED 纯黑高对比',
+    category: '极客暗夜',
+    ornamentGlyph: '○',
+    dark: true,
+    swatchCanvas: '#000000',
+    swatchPaper: '#050505',
+    swatchAccent: '#e5e7eb',
+    swatchAccentFg: '#000000',
+    swatchOrnament: '#d4d4d4',
+  },
 ];
 
 export const SCENES: Record<SceneId, SceneMeta> = {
@@ -271,7 +338,15 @@ export function getEffectiveScene(override: SceneOverride, date = new Date()): S
 }
 
 export function isPresetDark(preset: ThemePreset, scene: SceneId): boolean {
-  if (preset === 'ink' || preset === 'forest' || preset === 'espresso' || preset === 'cyber') return true;
+  if (
+    preset === 'ink' ||
+    preset === 'forest' ||
+    preset === 'espresso' ||
+    preset === 'cyber' ||
+    preset === 'ocean' ||
+    preset === 'oled'
+  )
+    return true;
   if (preset === 'auto-scene') return SCENES[scene].dark;
   return false;
 }
@@ -286,6 +361,16 @@ export function getThemeColorHex(preset: ThemePreset, scene: SceneId): string {
       return '#15110e';
     case 'cyber':
       return '#0a0d16';
+    case 'ocean':
+      return '#081320';
+    case 'oled':
+      return '#000000';
+    case 'jade':
+      return '#e5efe8';
+    case 'palace':
+      return '#f4e8de';
+    case 'lavender':
+      return '#f0ecf8';
     case 'sepia':
       return '#eadec4';
     case 'sakura':
@@ -406,8 +491,26 @@ export async function compressCoverImage(file: File): Promise<string> {
 export type ThemeMode = 'system' | 'light' | 'dark';
 export function getSavedTheme(): ThemeMode {
   const p = getSavedPreset();
-  if (p === 'ink' || p === 'forest' || p === 'espresso' || p === 'cyber') return 'dark';
-  if (p === 'paper' || p === 'sakura' || p === 'sepia' || p === 'editorial' || p === 'aurora') return 'light';
+  if (
+    p === 'ink' ||
+    p === 'forest' ||
+    p === 'espresso' ||
+    p === 'cyber' ||
+    p === 'ocean' ||
+    p === 'oled'
+  )
+    return 'dark';
+  if (
+    p === 'paper' ||
+    p === 'sakura' ||
+    p === 'jade' ||
+    p === 'palace' ||
+    p === 'sepia' ||
+    p === 'editorial' ||
+    p === 'aurora' ||
+    p === 'lavender'
+  )
+    return 'light';
   return 'system';
 }
 export function resolveTheme(mode: ThemeMode): 'light' | 'dark' {

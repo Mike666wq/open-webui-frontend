@@ -132,20 +132,41 @@ describe('theme helpers', () => {
     expect(loaded.measure).toBe('wide');
   });
 
-  it('defines 10 curated themes with valid dark flags and hex theme colors', () => {
-    expect(THEME_PRESETS).toHaveLength(10);
+  it('defines 15 curated themes with valid dark flags and hex theme colors', () => {
+    expect(THEME_PRESETS).toHaveLength(15);
     const ids = new Set(THEME_PRESETS.map((t) => t.id));
-    for (const id of ['auto-scene', 'paper', 'sakura', 'sepia', 'editorial', 'aurora', 'ink', 'forest', 'espresso', 'cyber'] as const) {
+    for (const id of [
+      'auto-scene',
+      'paper',
+      'sakura',
+      'jade',
+      'palace',
+      'sepia',
+      'editorial',
+      'aurora',
+      'lavender',
+      'ink',
+      'forest',
+      'ocean',
+      'espresso',
+      'cyber',
+      'oled',
+    ] as const) {
       expect(ids.has(id)).toBe(true);
       expect(getThemeColorHex(id, 'daylight')).toMatch(/^#[0-9a-f]{6}$/i);
     }
     expect(isPresetDark('ink', 'daylight')).toBe(true);
     expect(isPresetDark('forest', 'daylight')).toBe(true);
+    expect(isPresetDark('ocean', 'daylight')).toBe(true);
     expect(isPresetDark('espresso', 'daylight')).toBe(true);
     expect(isPresetDark('cyber', 'daylight')).toBe(true);
+    expect(isPresetDark('oled', 'daylight')).toBe(true);
     expect(isPresetDark('paper', 'night')).toBe(false);
     expect(isPresetDark('sakura', 'night')).toBe(false);
+    expect(isPresetDark('jade', 'night')).toBe(false);
+    expect(isPresetDark('palace', 'night')).toBe(false);
     expect(isPresetDark('aurora', 'night')).toBe(false);
+    expect(isPresetDark('lavender', 'night')).toBe(false);
     expect(isPresetDark('sepia', 'night')).toBe(false);
     expect(isPresetDark('editorial', 'night')).toBe(false);
   });

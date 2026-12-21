@@ -162,7 +162,7 @@ export function ReadingPopover({
             </button>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-1.5">
             {THEME_PRESETS.map((item) => {
               const active = preset === item.id;
               return (
@@ -170,34 +170,28 @@ export function ReadingPopover({
                   key={item.id}
                   type="button"
                   onClick={() => setPreset(item.id)}
-                  className="flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left transition"
+                  title={`${item.name} · ${item.id === 'auto-scene' ? `${SCENES[scene].name} · 自动` : item.subtitle}`}
+                  className="flex min-w-0 flex-col items-center gap-1 rounded-lg border px-1.5 py-2 text-center transition"
                   style={{
                     borderColor: active ? 'var(--wb-accent)' : 'var(--wb-border)',
                     backgroundColor: active ? 'var(--wb-accent-soft)' : 'var(--wb-surface-subtle)',
                   }}
                 >
                   <span
-                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-[11px] font-semibold"
+                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[10px] font-semibold"
                     style={{
                       background: `linear-gradient(135deg, ${item.swatchPaper} 50%, ${item.swatchCanvas} 50%)`,
                       borderColor: active ? item.swatchOrnament : 'var(--wb-border-strong)',
                     }}
                   >
                     <span
-                      className="flex h-3.5 w-3.5 items-center justify-center rounded-full text-[8px] text-white"
+                      className="flex h-3 w-3 items-center justify-center rounded-full"
                       style={{ backgroundColor: item.swatchAccent }}
-                    >
-                      {item.id === 'paper' ? '' : ''}
-                    </span>
+                    />
                   </span>
-                  <span className="min-w-0">
-                    <span className="flex items-center gap-1 truncate text-xs font-semibold" style={{ color: 'var(--wb-ink)' }}>
-                      <span style={{ color: item.swatchOrnament }} className="text-[10px] leading-none">{item.ornamentGlyph}</span>
-                      <span className="truncate">{item.name}</span>
-                    </span>
-                    <span className="block truncate text-[10px]" style={{ color: 'var(--wb-ink-muted)' }}>
-                      {item.id === 'auto-scene' ? `${SCENES[scene].name} · 自动` : item.category}
-                    </span>
+                  <span className="flex max-w-full items-center gap-0.5 truncate text-[11px] font-semibold" style={{ color: 'var(--wb-ink)' }}>
+                    <span style={{ color: item.swatchOrnament }} className="shrink-0 text-[9px] leading-none">{item.ornamentGlyph}</span>
+                    <span className="truncate">{item.name}</span>
                   </span>
                 </button>
               );
