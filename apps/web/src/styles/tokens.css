@@ -405,3 +405,168 @@ html[data-preset="cyber"] {
   --wb-neutral-ink: #c7d7f0;
   --wb-focus-ring: rgba(56, 189, 248, 0.42);
 }
+
+/* Preset: Jade / 青绿山水 (Mineral blue-green on warm silk) */
+html[data-preset="jade"] {
+  --wb-canvas: #e5efe8;
+  --wb-surface: #f6faf7;
+  --wb-surface-subtle: #dce8e0;
+  --wb-surface-hover: #cee0d4;
+  --wb-code-bg: #e2ede5;
+  --wb-code-header: #d4e3d9;
+  --wb-border: #c6d9cc;
+  --wb-border-strong: #8fab98;
+  --wb-ink: #14261f;
+  --wb-ink-secondary: #2a443a;
+  --wb-ink-muted: #436054;
+  --wb-placeholder: #4f6b5f;
+  --wb-accent: #14665c;       /* 6.8:1 with #ffffff */
+  --wb-accent-hover: #0f4f47;
+  --wb-accent-soft: #d8ebe6;
+  --wb-accent-ink: #0f4d46;   /* 8.3:1 on #d8ebe6 */
+  --wb-ornament: #1d7569;
+  --wb-hero-from: #c9e4db;
+  --wb-hero-via: #e4eee7;
+  --wb-hero-to: #f5f2e6;
+  --wb-hero-ink: #132620;
+  --wb-hero-muted: #365448;
+  --wb-hero-accent: rgba(20, 102, 92, 0.16);
+  --wb-card-glow: rgba(29, 117, 105, 0.18);
+  --wb-neutral-bg: #d4e3d9;
+  --wb-neutral-ink: #2a443a;
+  --wb-focus-ring: rgba(20, 102, 92, 0.28);
+}
+
+/* Preset: Palace / 朱墙金瓦 (Vermilion wall with gilt tile warmth) */
+html[data-preset="palace"] {
+  --wb-canvas: #f4e8de;
+  --wb-surface: #fcf7f2;
+  --wb-surface-subtle: #ebd9cb;
+  --wb-surface-hover: #e0c9b8;
+  --wb-code-bg: #f1e2d6;
+  --wb-code-header: #e6d2c3;
+  --wb-border: #dbc2b0;
+  --wb-border-strong: #b89378;
+  --wb-ink: #2d1714;
+  --wb-ink-secondary: #4e2c26;
+  --wb-ink-muted: #69423a;
+  --wb-placeholder: #744c43;
+  --wb-accent: #9e2a25;       /* 6.8:1 with #ffffff */
+  --wb-accent-hover: #80201c;
+  --wb-accent-soft: #f5dcd6;
+  --wb-accent-ink: #7a1e19;   /* 7.8:1 on #f5dcd6 */
+  --wb-ornament: #875c0f;
+  --wb-hero-from: #efd5c6;
+  --wb-hero-via: #f7eadb;
+  --wb-hero-to: #f8f1e4;
+  --wb-hero-ink: #2d1714;
+  --wb-hero-muted: #5c372f;
+  --wb-hero-accent: rgba(181, 130, 32, 0.18);
+  --wb-card-glow: rgba(158, 42, 37, 0.18);
+  --wb-neutral-bg: #e6d2c3;
+  --wb-neutral-ink: #4e2c26;
+  --wb-focus-ring: rgba(158, 42, 37, 0.28);
+}
+
+/* Preset: Lavender / 薰衣草田 (Soft lilac fields & dusk mist) */
+html[data-preset="lavender"] {
+  --wb-canvas: #f0ecf8;
+  --wb-surface: #fbf9ff;
+  --wb-surface-subtle: #e5dff4;
+  --wb-surface-hover: #d9d0ec;
+  --wb-code-bg: #ece6f7;
+  --wb-code-header: #dfd7f0;
+  --wb-border: #d2c8e8;
+  --wb-border-strong: #a998cf;
+  --wb-ink: #221933;
+  --wb-ink-secondary: #3e3059;
+  --wb-ink-muted: #5a4978;
+  --wb-placeholder: #665585;
+  --wb-accent: #6244ab;       /* 7.0:1 with #ffffff */
+  --wb-accent-hover: #4e358c;
+  --wb-accent-soft: #e8e1f8;
+  --wb-accent-ink: #4b3187;   /* 8.3:1 on #e8e1f8 */
+  --wb-ornament: #7c5cc4;
+  --wb-hero-from: #e2d7f6;
+  --wb-hero-via: #efe8fb;
+  --wb-hero-to: #f8eef6;
+  --wb-hero-ink: #221933;
+  --wb-hero-muted: #4d3c6d;
+  --wb-hero-accent: rgba(124, 92, 196, 0.18);
+  --wb-card-glow: rgba(124, 92, 196, 0.18);
+  --wb-neutral-bg: #dfd7f0;
+  --wb-neutral-ink: #3e3059;
+  --wb-focus-ring: rgba(98, 68, 171, 0.28);
+}
+
+/* Preset: Ocean / 深海潮汐 (Deep navy tide with bioluminescent teal) */
+html[data-preset="ocean"] {
+  --wb-canvas: #081320;
+  --wb-surface: #0e1d30;
+  --wb-surface-subtle: #152840;
+  --wb-surface-hover: #1c3554;
+  --wb-code-bg: #0a1626;
+  --wb-code-header: #13253b;
+  --wb-border: #1f3958;
+  --wb-border-strong: #365c87;
+  --wb-ink: #e6f2ff;
+  --wb-ink-secondary: #c2daf2;
+  --wb-ink-muted: #90b1d4;
+  --wb-placeholder: #7a9ec4;
+  --wb-accent: #0e6f91;       /* 5.6:1 with #ffffff */
+  --wb-accent-hover: #0b5975;
+  --wb-accent-soft: #102e47;
+  --wb-accent-ink: #79dcf7;   /* 10.6:1 on #102e47 */
+  --wb-accent-fg: #ffffff;
+  --wb-ornament: #2dd4bf;
+  --wb-hero-from: #091e38;
+  --wb-hero-via: #0d2842;
+  --wb-hero-to: #091729;
+  --wb-hero-ink: #ecf6ff;
+  --wb-hero-muted: #9fc3e3;
+  --wb-hero-accent: rgba(45, 212, 191, 0.22);
+  --wb-card-glow: rgba(45, 212, 191, 0.24);
+  --wb-neutral-bg: #162b44;
+  --wb-neutral-ink: #c2daf2;
+  --wb-focus-ring: rgba(45, 212, 191, 0.40);
+}
+
+/* Preset: OLED / 纯黑极简 (True black high-contrast minimal) */
+html[data-preset="oled"] {
+  --wb-canvas: #000000;
+  --wb-surface: #050505;
+  --wb-surface-subtle: #111111;
+  --wb-surface-hover: #1c1c1c;
+  --wb-code-bg: #080808;
+  --wb-code-header: #141414;
+  --wb-border: #2b2b2b;
+  --wb-border-strong: #595959;
+  --wb-ink: #ffffff;
+  --wb-ink-secondary: #e5e5e5;
+  --wb-ink-muted: #b3b3b3;
+  --wb-placeholder: #9e9e9e;
+  --wb-accent: #e5e7eb;       /* 17.0:1 with #000000 */
+  --wb-accent-hover: #ffffff;
+  --wb-accent-soft: #1a1a1a;
+  --wb-accent-ink: #f5f5f5;   /* 15.8:1 on #1a1a1a */
+  --wb-accent-fg: #000000;
+  --wb-ornament: #d4d4d4;
+  --wb-hero-from: #000000;
+  --wb-hero-via: #080808;
+  --wb-hero-to: #000000;
+  --wb-hero-ink: #ffffff;
+  --wb-hero-muted: #b8b8b8;
+  --wb-hero-accent: rgba(255, 255, 255, 0.12);
+  --wb-card-glow: rgba(255, 255, 255, 0.18);
+  --wb-ok-bg: #072112;
+  --wb-ok-ink: #86efac;
+  --wb-warn-bg: #241905;
+  --wb-warn-ink: #fde047;
+  --wb-err-bg: #290909;
+  --wb-err-ink: #fca5a5;
+  --wb-neutral-bg: #171717;
+  --wb-neutral-ink: #e5e5e5;
+  --wb-focus-ring: rgba(255, 255, 255, 0.45);
+  --wb-shadow-sm: none;
+  --wb-shadow-md: 0 0 0 1px #404040;
+}

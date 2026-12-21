@@ -232,6 +232,137 @@ export function HeroArtwork({ preset, scene }: { preset: ThemePreset; scene: Sce
     );
   }
 
+  if (effective === 'jade') {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 420 200" className="pointer-events-none absolute right-0 bottom-0 h-full w-auto opacity-90">
+        <defs>
+          <linearGradient id="wb-jade-mtn-far" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#1f7a6d" stopOpacity="0.48" />
+            <stop offset="100%" stopColor="#a7d7c5" stopOpacity="0.18" />
+          </linearGradient>
+          <linearGradient id="wb-jade-mtn-near" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#14665c" stopOpacity="0.62" />
+            <stop offset="100%" stopColor="#5aa994" stopOpacity="0.22" />
+          </linearGradient>
+        </defs>
+        {/* Warm mineral silk sun */}
+        <circle cx="344" cy="48" r="24" fill="#c9a259" opacity="0.28" />
+        {/* Layered mineral blue-green Shan-Shui peaks */}
+        <path d="M80 200 Q150 96 226 138 T340 92 T420 128 L420 200 Z" fill="url(#wb-jade-mtn-far)" />
+        <path d="M138 200 Q218 112 296 152 T420 108 L420 200 Z" fill="url(#wb-jade-mtn-near)" />
+        <path d="M210 200 Q292 146 420 162 L420 200 Z" fill="#14665c" opacity="0.28" />
+        {/* Subtle gold-ochre mist bands */}
+        <ellipse cx="268" cy="148" rx="76" ry="8" fill="#f5f2e6" opacity="0.52" className="wb-art-float" />
+        <ellipse cx="352" cy="132" rx="52" ry="6" fill="#f5f2e6" opacity="0.4" />
+        {/* Jade seal mark */}
+        <g transform="translate(372, 26)">
+          <rect width="24" height="24" rx="3" fill="#14665c" opacity="0.72" />
+          <text x="12" y="16.5" textAnchor="middle" fill="#f6faf7" fontSize="11" fontFamily="Songti SC, STSong, serif" fontWeight="700">山</text>
+        </g>
+      </svg>
+    );
+  }
+
+  if (effective === 'palace') {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 420 200" className="pointer-events-none absolute right-0 bottom-0 h-full w-auto opacity-90">
+        {/* Warm gilt moon/halo */}
+        <circle cx="336" cy="58" r="38" fill="#b58220" opacity="0.18" />
+        {/* Distant vermilion wall base */}
+        <rect x="210" y="156" width="210" height="44" fill="#9e2a25" opacity="0.22" />
+        <line x1="210" y1="156" x2="420" y2="156" stroke="#b58220" strokeWidth="2.5" opacity="0.45" />
+        {/* Upper glazed-tile eaves silhouette */}
+        <path d="M226 112 Q284 106 330 78 Q376 106 420 112 L420 120 Q368 118 330 92 Q292 118 226 120 Z" fill="#b58220" opacity="0.5" />
+        {/* Lower grand eaves */}
+        <path d="M188 152 Q264 146 330 118 Q390 144 420 150 L420 158 Q376 156 330 132 Q282 156 188 158 Z" fill="#9e2a25" opacity="0.42" />
+        {/* Ridge ornament dots */}
+        <circle cx="330" cy="76" r="3.5" fill="#b58220" opacity="0.72" />
+        {/* Subtle lattice columns */}
+        <g stroke="#9e2a25" strokeWidth="3" opacity="0.24">
+          <line x1="268" y1="158" x2="268" y2="200" />
+          <line x1="330" y1="158" x2="330" y2="200" />
+          <line x1="392" y1="158" x2="392" y2="200" />
+        </g>
+        {/* Minimal diamond emblem */}
+        <path d="M380 34 L388 42 L380 50 L372 42 Z" fill="none" stroke="#9a6c16" strokeWidth="1.4" opacity="0.58" />
+      </svg>
+    );
+  }
+
+  if (effective === 'lavender') {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 420 200" className="pointer-events-none absolute right-0 bottom-0 h-full w-auto opacity-90">
+        {/* Soft dusk sky orb */}
+        <circle cx="338" cy="54" r="36" fill="#c4b5fd" opacity="0.42" />
+        <circle cx="338" cy="54" r="20" fill="#fbf9ff" opacity="0.55" />
+        {/* Perspective lilac field rows */}
+        <path d="M120 200 Q240 128 420 142 L420 200 Z" fill="#a78bfa" opacity="0.24" />
+        <g stroke="#6244ab" strokeWidth="2.4" strokeLinecap="round" opacity="0.26">
+          <path d="M190 200 Q276 164 420 156" fill="none" />
+          <path d="M236 200 Q312 172 420 166" fill="none" />
+          <path d="M286 200 Q348 180 420 176" fill="none" />
+          <path d="M342 200 Q382 188 420 186" fill="none" />
+        </g>
+        {/* Stylized lavender stems */}
+        {[
+          { x: 300, y: 126, h: 42 },
+          { x: 332, y: 112, h: 52 },
+          { x: 368, y: 120, h: 46 },
+        ].map((s, idx) => (
+          <g key={idx}>
+            <line x1={s.x} y1={s.y + s.h} x2={s.x} y2={s.y} stroke="#6244ab" strokeWidth="1.4" opacity="0.45" />
+            <ellipse cx={s.x} cy={s.y + 4} rx="4" ry="8" fill="#7c5cc4" opacity="0.5" />
+            <ellipse cx={s.x - 4} cy={s.y + 14} rx="3.2" ry="5" fill="#9f82db" opacity="0.52" />
+            <ellipse cx={s.x + 4} cy={s.y + 16} rx="3.2" ry="5" fill="#9f82db" opacity="0.48" />
+          </g>
+        ))}
+        {/* Floating dusk motes */}
+        <g className="wb-art-float" fill="#7c5cc4" opacity="0.42">
+          <circle cx="248" cy="86" r="3" />
+          <circle cx="276" cy="58" r="2.2" />
+          <circle cx="388" cy="76" r="3.4" />
+        </g>
+      </svg>
+    );
+  }
+
+  if (effective === 'ocean') {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 420 200" className="pointer-events-none absolute right-0 bottom-0 h-full w-auto opacity-90">
+        {/* Soft underwater light shaft */}
+        <polygon points="318,0 242,200 398,200" fill="#2dd4bf" opacity="0.08" />
+        {/* Layered wave curves */}
+        <path d="M110 144 Q190 120 270 144 T420 132 L420 200 L110 200 Z" fill="#0e6f91" opacity="0.28" />
+        <path d="M140 164 Q225 140 310 164 T420 154 L420 200 L140 200 Z" fill="#0b5975" opacity="0.42" />
+        <path d="M110 144 Q190 120 270 144 T420 132" fill="none" stroke="#2dd4bf" strokeWidth="1.2" opacity="0.42" />
+        <path d="M140 164 Q225 140 310 164 T420 154" fill="none" stroke="#79dcf7" strokeWidth="1" opacity="0.34" />
+        {/* Bioluminescent drifting specks */}
+        <g className="wb-art-twinkle" fill="#5eead4">
+          <circle cx="256" cy="74" r="2.4" opacity="0.8" />
+          <circle cx="308" cy="48" r="1.8" opacity="0.65" />
+          <circle cx="352" cy="86" r="2.6" opacity="0.85" />
+          <circle cx="386" cy="54" r="1.6" opacity="0.6" />
+          <circle cx="294" cy="112" r="2" opacity="0.7" />
+          <circle cx="366" cy="126" r="1.5" opacity="0.75" />
+        </g>
+        {/* Subtle ripple ring */}
+        <circle cx="352" cy="86" r="12" fill="none" stroke="#2dd4bf" strokeWidth="0.9" opacity="0.35" />
+      </svg>
+    );
+  }
+
+  if (effective === 'oled') {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 420 200" className="pointer-events-none absolute right-0 bottom-0 h-full w-auto opacity-65">
+        {/* Ultra-minimal crisp concentric rings */}
+        <circle cx="348" cy="100" r="68" fill="none" stroke="#ffffff" strokeWidth="0.7" opacity="0.16" />
+        <circle cx="348" cy="100" r="42" fill="none" stroke="#ffffff" strokeWidth="0.9" opacity="0.22" />
+        <line x1="256" y1="100" x2="404" y2="100" stroke="#ffffff" strokeWidth="0.6" opacity="0.16" />
+        <circle cx="348" cy="100" r="3" fill="#ffffff" opacity="0.55" />
+      </svg>
+    );
+  }
+
   // Auto-scene: dawn / daylight / dusk
   if (effective === 'dusk') {
     return (

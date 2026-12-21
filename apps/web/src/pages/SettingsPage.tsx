@@ -1152,7 +1152,7 @@ function AccountTab() {
                 >
                   <span
                     className="inline-flex h-5 w-5 items-center justify-center rounded-md text-[10px] font-bold"
-                    style={{ backgroundColor: t.swatchAccent, color: '#ffffff' }}
+                    style={{ backgroundColor: t.swatchAccent, color: t.swatchAccentFg ?? '#ffffff' }}
                   >
                     {t.ornamentGlyph}
                   </span>

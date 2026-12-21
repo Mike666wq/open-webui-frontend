@@ -109,6 +109,59 @@
     background-repeat: no-repeat, no-repeat, repeat, repeat;
   }
 
+  html[data-texture="on"][data-preset="jade"] body {
+    background-image:
+      radial-gradient(ellipse 760px 380px at 90% -4%, rgba(20, 102, 92, 0.14), transparent 68%),
+      radial-gradient(ellipse 540px 340px at 4% 100%, rgba(74, 150, 130, 0.12), transparent 65%),
+      repeating-linear-gradient(
+        160deg,
+        rgba(20, 102, 92, 0.03) 0px,
+        rgba(20, 102, 92, 0.03) 1px,
+        transparent 1px,
+        transparent 28px
+      );
+    background-repeat: no-repeat, no-repeat, repeat;
+  }
+
+  html[data-texture="on"][data-preset="palace"] body {
+    background-image:
+      radial-gradient(ellipse 740px 360px at 92% -4%, rgba(181, 130, 32, 0.16), transparent 68%),
+      radial-gradient(ellipse 520px 300px at 6% 100%, rgba(158, 42, 37, 0.10), transparent 65%),
+      linear-gradient(to right, rgba(154, 108, 22, 0.045) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(154, 108, 22, 0.045) 1px, transparent 1px);
+    background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+    background-repeat: no-repeat, no-repeat, repeat, repeat;
+  }
+
+  html[data-texture="on"][data-preset="lavender"] body {
+    background-image:
+      radial-gradient(ellipse 720px 380px at 8% -6%, rgba(124, 92, 196, 0.14), transparent 66%),
+      radial-gradient(ellipse 620px 340px at 94% 96%, rgba(216, 180, 254, 0.22), transparent 65%),
+      radial-gradient(rgba(98, 68, 171, 0.06) 1px, transparent 0),
+      radial-gradient(rgba(98, 68, 171, 0.035) 1px, transparent 0);
+    background-size: 100% 100%, 100% 100%, 26px 26px, 26px 26px;
+    background-position: 0 0, 0 0, 0 0, 13px 13px;
+    background-repeat: no-repeat, no-repeat, repeat, repeat;
+  }
+
+  html.dark[data-texture="on"][data-preset="ocean"] body {
+    background-image:
+      radial-gradient(ellipse 760px 380px at 90% -6%, rgba(45, 212, 191, 0.14), transparent 68%),
+      radial-gradient(ellipse 580px 340px at 6% 100%, rgba(14, 111, 145, 0.18), transparent 66%),
+      repeating-linear-gradient(
+        0deg,
+        rgba(45, 212, 191, 0.025) 0px,
+        rgba(45, 212, 191, 0.025) 1px,
+        transparent 1px,
+        transparent 24px
+      );
+    background-repeat: no-repeat, no-repeat, repeat;
+  }
+
+  html.dark[data-texture="on"][data-preset="oled"] body {
+    background-image: none;
+  }
+
   input::placeholder,
   textarea::placeholder {
     color: var(--wb-placeholder);
@@ -253,6 +306,7 @@
   }
 
   html[data-texture="on"][data-preset="cyber"] .wb-hero,
+  html[data-texture="on"][data-preset="ocean"] .wb-hero,
   html[data-texture="on"][data-preset="aurora"] .wb-hero {
     border-color: var(--wb-card-glow);
     box-shadow: 0 0 0 1px var(--wb-card-glow), var(--wb-shadow-sm);
