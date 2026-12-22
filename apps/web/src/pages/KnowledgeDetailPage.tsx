@@ -47,6 +47,7 @@ import {
   queryKnowledgeCollection,
   removeKnowledgeFile,
   renameDirectory,
+  updateKnowledgeAccess,
   updateKnowledgeDocument,
   uploadAndAddFile,
 } from '../api/knowledge';
@@ -63,6 +64,12 @@ import {
   syncReadingProgressToServer,
 } from '../lib/reading';
 import { Badge, ConfirmDialog, ErrorBanner, LoadingState, Modal } from '../components/ui';
+import {
+  buildAccessGrants,
+  getVisibilityLabel,
+  inferVisibility,
+  type EditableVisibilityPreset,
+} from '../lib/access';
 import { MarkdownView } from '../components/MarkdownView';
 import { DiffViewer } from '../components/DiffViewer';
 import { TableOfContents } from '../components/TableOfContents';
@@ -162,6 +169,7 @@ export function KnowledgeDetailPage() {
   const [editingDir, setEditingDir] = useState<KnowledgeDirectory | null>(null);
   const [deleteFileTarget, setDeleteFileTarget] = useState<KnowledgeFileItem | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [accessSaving, setAccessSaving] = useState(false);
   const [mobileTreeOpen, setMobileTreeOpen] = useState(false);
 
   const toggleFullscreen = useCallback(() => {
@@ -662,8 +670,26 @@ export function KnowledgeDetailPage() {
     }
   };
 
+  const handleChangeKbVisibility = async (next: EditableVisibilityPreset) => {
+    if (!id || !kb) return;
+    setAccessSaving(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const nextGrants = buildAccessGrants(next);
+      const updated = await updateKnowledgeAccess(id, nextGrants);
+      setKb({ ...kb, ...updated, access_grants: updated.access_grants ?? nextGrants });
+      setNotice(`知识库可见权限已更新为「${getVisibilityLabel(next)}」`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '更新知识库权限失败');
+    } finally {
+      setAccessSaving(false);
+    }
+  };
+
   if (loading) return <LoadingState label="加载知识库…" />;
 
+  const kbVisibility = inferVisibility(kb?.access_grants);
   const activeName = activeFile ? getFileName(activeFile) : '';
   const dirty = docContent !== docSavedContent;
 
@@ -720,6 +746,25 @@ export function KnowledgeDetailPage() {
               <Folder className="h-3.5 w-3.5" />
               文件 ({totalFiles})
             </button>
+            {id && (
+              <select
+                aria-label="知识库可见权限"
+                className="wb-input w-auto py-1 text-xs"
+                value={kbVisibility}
+                disabled={accessSaving}
+                onChange={(e) => {
+                  const val = e.target.value as EditableVisibilityPreset;
+                  if (val === 'private' || val === 'public_read' || val === 'public_write') {
+                    void handleChangeKbVisibility(val);
+                  }
+                }}
+              >
+                <option value="private">私有</option>
+                <option value="public_read">全员可读</option>
+                <option value="public_write">全员可读写</option>
+                {kbVisibility === 'custom' && <option value="custom" disabled>自定义权限</option>}
+              </select>
+            )}
             <button
               type="button"
               className="wb-btn wb-btn-secondary wb-btn-sm"

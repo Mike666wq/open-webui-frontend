@@ -1,7 +1,14 @@
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
-import { extractErrorMessage } from '../api/client';
-import { listAllKnowledgeBases, listAllKnowledgeFiles } from '../api/knowledge';
+import { ApiError, extractErrorMessage } from '../api/client';
+import { listAllKnowledgeBases, listAllKnowledgeFiles, updateKnowledgeAccess } from '../api/knowledge';
+import { syncNoteToKnowledge, updateNoteAccess } from '../api/notes';
 import { listAllRecordings } from '../api/recordings';
+import {
+  buildAccessGrants,
+  getVisibilityLabel,
+  inferVisibility,
+  isCrossDomainPermissionError,
+} from '../lib/access';
 import {
   countReadableWords,
   extractNoteMarkdown,
@@ -357,5 +364,94 @@ describe('paginated list helpers', () => {
     const items = await listAllRecordings();
     expect(items).toHaveLength(52);
     expect(new Set(items.map((r) => r.id)).size).toBe(52);
+  });
+});
+
+describe('access visibility helpers & APIs', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('infers and builds access_grants presets cleanly', () => {
+    expect(inferVisibility(undefined)).toBe('private');
+    expect(inferVisibility([])).toBe('private');
+    expect(inferVisibility([{ principal_type: 'user', principal_id: '*', permission: 'read' }])).toBe('public_read');
+    expect(
+      inferVisibility([
+        { principal_type: 'user', principal_id: '*', permission: 'read' },
+        { principal_type: 'user', principal_id: '*', permission: 'write' },
+      ]),
+    ).toBe('public_write');
+    expect(inferVisibility([{ principal_type: 'group', principal_id: 'g1', permission: 'read' }])).toBe('custom');
+
+    expect(buildAccessGrants('private')).toEqual([]);
+    expect(buildAccessGrants('public_read')).toEqual([
+      { principal_type: 'user', principal_id: '*', permission: 'read' },
+    ]);
+    expect(buildAccessGrants('public_write')).toEqual([
+      { principal_type: 'user', principal_id: '*', permission: 'read' },
+      { principal_type: 'user', principal_id: '*', permission: 'write' },
+    ]);
+
+    expect(getVisibilityLabel('private')).toBe('私有');
+    expect(getVisibilityLabel('public_read')).toBe('全员可读');
+    expect(getVisibilityLabel('public_write')).toBe('全员可读写');
+    expect(getVisibilityLabel('custom')).toBe('自定义权限');
+  });
+
+  it('detects cross-domain permission 409 errors accurately', () => {
+    expect(
+      isCrossDomainPermissionError(
+        new ApiError('conflict', 409, {
+          detail: { code: 'cross_permission_domain_link_rejected', cross_domain: true },
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      isCrossDomainPermissionError(
+        new ApiError('conflict', 409, { requires_copy_confirmation: true }),
+      ),
+    ).toBe(true);
+    expect(
+      isCrossDomainPermissionError(
+        new ApiError('This note and knowledge base have different access permissions.', 409),
+      ),
+    ).toBe(true);
+    expect(isCrossDomainPermissionError(new ApiError('bad request', 400))).toBe(false);
+    expect(isCrossDomainPermissionError(new ApiError('server error', 500))).toBe(false);
+    expect(isCrossDomainPermissionError(new Error('network'))).toBe(false);
+  });
+
+  it('posts expected payloads for updateNoteAccess, updateKnowledgeAccess, and confirmCopy sync', async () => {
+    const calls: Array<{ url: string; method: string; body: unknown }> = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      calls.push({
+        url: String(input),
+        method: init?.method || 'GET',
+        body: init?.body ? JSON.parse(String(init.body)) : undefined,
+      });
+      return new Response(JSON.stringify({ id: 'ok', access_grants: [] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    });
+
+    await updateNoteAccess('n-1', []);
+    await updateKnowledgeAccess('kb-1', buildAccessGrants('public_read'));
+    await syncNoteToKnowledge('n-1', 'kb-1', { confirmCopy: true });
+
+    expect(calls).toEqual([
+      { url: '/api/v1/notes/n-1/access/update', method: 'POST', body: { access_grants: [] } },
+      {
+        url: '/api/v1/knowledge/kb-1/access/update',
+        method: 'POST',
+        body: { access_grants: [{ principal_type: 'user', principal_id: '*', permission: 'read' }] },
+      },
+      {
+        url: '/api/v1/notes/n-1/knowledge/kb-1/sync',
+        method: 'POST',
+        body: { confirm_copy: true },
+      },
+    ]);
   });
 });

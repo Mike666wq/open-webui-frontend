@@ -1,5 +1,6 @@
 import { apiRequest, withAuthQuery } from './client';
 import type {
+  AccessGrantItem,
   KnowledgeBaseItem,
   KnowledgeDirectory,
   KnowledgeDocumentDetail,
@@ -97,6 +98,16 @@ export async function updateKnowledgeBase(knowledgeId: string, name: string, des
   return apiRequest<KnowledgeBaseItem>(`/api/v1/knowledge/${encodeURIComponent(knowledgeId)}/update`, {
     method: 'POST',
     body: { name: name.trim(), description: description.trim() },
+  });
+}
+
+export async function updateKnowledgeAccess(
+  knowledgeId: string,
+  accessGrants: AccessGrantItem[],
+): Promise<KnowledgeBaseItem> {
+  return apiRequest<KnowledgeBaseItem>(`/api/v1/knowledge/${encodeURIComponent(knowledgeId)}/access/update`, {
+    method: 'POST',
+    body: { access_grants: accessGrants },
   });
 }
 

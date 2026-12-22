@@ -41,6 +41,7 @@ import {
   togglePinNote,
   unlinkNoteFromKnowledge,
   updateNote,
+  updateNoteAccess,
 } from '../api/notes';
 import { getAggregatedNote } from '../api/workbench';
 import { listAllKnowledgeBases } from '../api/knowledge';
@@ -58,7 +59,15 @@ import {
   saveLastRead,
   syncReadingProgressToServer,
 } from '../lib/reading';
-import { Badge, ConfirmDialog, ErrorBanner, LoadingState } from '../components/ui';
+import { Badge, ConfirmDialog, ErrorBanner, LoadingState, Modal } from '../components/ui';
+import {
+  buildAccessGrants,
+  getVisibilityLabel,
+  inferVisibility,
+  isCrossDomainPermissionError,
+  type EditableVisibilityPreset,
+  type VisibilityPreset,
+} from '../lib/access';
 import { MarkdownView } from '../components/MarkdownView';
 import { TableOfContents } from '../components/TableOfContents';
 import { ReadingPopover } from '../components/ReadingPopover';
@@ -101,6 +110,14 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
   const [allKbs, setAllKbs] = useState<KnowledgeBaseItem[]>([]);
   const [linkDrawerOpen, setLinkDrawerOpen] = useState(false);
   const [selectedKbId, setSelectedKbId] = useState('');
+  const [accessSaving, setAccessSaving] = useState(false);
+  const [crossDomainPrompt, setCrossDomainPrompt] = useState<{
+    kbId: string;
+    kbName: string;
+    kbVisibility: VisibilityPreset;
+    mode: 'link' | 'sync';
+  } | null>(null);
+  const [crossDomainBusy, setCrossDomainBusy] = useState(false);
 
   // Reading-first: existing notes open in Read mode; new notes open in Edit mode
   const [mode, setMode] = useState<EditorMode>(isNew ? 'edit' : 'read');
@@ -451,26 +468,108 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
     setLinkedKbs(agg.linked_knowledge?.links || []);
   };
 
+  const noteVisibility = inferVisibility(activeNote?.access_grants);
+
+  const handleChangeNoteVisibility = async (next: EditableVisibilityPreset) => {
+    if (!activeNote) return;
+    setAccessSaving(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const updated = await updateNoteAccess(activeNote.id, buildAccessGrants(next));
+      setActiveNote({ ...activeNote, ...updated, access_grants: updated.access_grants ?? buildAccessGrants(next) });
+      setNotice(`笔记可见权限已更新为「${getVisibilityLabel(next)}」`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '更新笔记权限失败');
+    } finally {
+      setAccessSaving(false);
+    }
+  };
+
+  const openCrossDomainPrompt = (kbId: string, mode: 'link' | 'sync') => {
+    const kb = allKbs.find((item) => item.id === kbId);
+    setError(null);
+    setCrossDomainPrompt({
+      kbId,
+      kbName: kb?.name || kbId,
+      kbVisibility: inferVisibility(kb?.access_grants),
+      mode,
+    });
+  };
+
   const handleLinkKb = async () => {
     if (!activeNote || !selectedKbId) return;
+    setError(null);
     try {
       await linkNoteToKnowledge(activeNote.id, selectedKbId);
       setSelectedKbId('');
       await refreshLinks(activeNote.id);
       setNotice('已关联知识库');
     } catch (err) {
-      setError(err instanceof Error ? err.message : '关联知识库失败');
+      if (isCrossDomainPermissionError(err)) {
+        openCrossDomainPrompt(selectedKbId, 'link');
+      } else {
+        setError(err instanceof Error ? err.message : '关联知识库失败');
+      }
     }
   };
 
   const handleSyncKb = async (kbId: string) => {
     if (!activeNote) return;
+    setError(null);
     try {
       await syncNoteToKnowledge(activeNote.id, kbId);
       await refreshLinks(activeNote.id);
       setNotice('已同步至知识库');
     } catch (err) {
-      setError(err instanceof Error ? err.message : '同步失败');
+      if (isCrossDomainPermissionError(err)) {
+        openCrossDomainPrompt(kbId, 'sync');
+      } else {
+        setError(err instanceof Error ? err.message : '同步失败');
+      }
+    }
+  };
+
+  const handleConfirmSnapshotCopy = async () => {
+    if (!activeNote || !crossDomainPrompt) return;
+    setCrossDomainBusy(true);
+    setError(null);
+    try {
+      await syncNoteToKnowledge(activeNote.id, crossDomainPrompt.kbId, { confirmCopy: true });
+      const kbName = crossDomainPrompt.kbName;
+      setCrossDomainPrompt(null);
+      setSelectedKbId('');
+      await refreshLinks(activeNote.id);
+      setNotice(`已将独立快照副本保存至「${kbName}」`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '保存快照副本失败');
+    } finally {
+      setCrossDomainBusy(false);
+    }
+  };
+
+  const handleAlignAndLink = async () => {
+    if (!activeNote || !crossDomainPrompt || crossDomainPrompt.kbVisibility === 'custom') return;
+    setCrossDomainBusy(true);
+    setError(null);
+    try {
+      const nextGrants = buildAccessGrants(crossDomainPrompt.kbVisibility);
+      const updated = await updateNoteAccess(activeNote.id, nextGrants);
+      setActiveNote({ ...activeNote, ...updated, access_grants: updated.access_grants ?? nextGrants });
+      if (crossDomainPrompt.mode === 'link') {
+        await linkNoteToKnowledge(activeNote.id, crossDomainPrompt.kbId);
+        setSelectedKbId('');
+      } else {
+        await syncNoteToKnowledge(activeNote.id, crossDomainPrompt.kbId);
+      }
+      const modeLabel = crossDomainPrompt.mode === 'link' ? '建立关联' : '同步至知识库';
+      setCrossDomainPrompt(null);
+      await refreshLinks(activeNote.id);
+      setNotice(`已对齐权限并${modeLabel}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '对齐权限并关联失败');
+    } finally {
+      setCrossDomainBusy(false);
     }
   };
 
@@ -791,12 +890,34 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
                   <select className="wb-input w-auto py-1 text-xs" value={selectedKbId} onChange={(e) => setSelectedKbId(e.target.value)}>
                     <option value="">选择知识库…</option>
                     {allKbs.map((kb) => (
-                      <option key={kb.id} value={kb.id}>{kb.name}</option>
+                      <option key={kb.id} value={kb.id}>
+                        {kb.name}（{getVisibilityLabel(inferVisibility(kb.access_grants))}）
+                      </option>
                     ))}
                   </select>
                   <button type="button" className="wb-btn wb-btn-secondary wb-btn-sm" onClick={() => void handleLinkKb()} disabled={!selectedKbId}>
                     建立关联
                   </button>
+                  <div className="ml-auto flex items-center gap-1.5">
+                    <span style={{ color: 'var(--wb-ink-muted)' }}>当前笔记权限：</span>
+                    <select
+                      aria-label="笔记可见权限"
+                      className="wb-input w-auto py-1 text-xs"
+                      value={noteVisibility}
+                      disabled={accessSaving}
+                      onChange={(e) => {
+                        const val = e.target.value as EditableVisibilityPreset;
+                        if (val === 'private' || val === 'public_read' || val === 'public_write') {
+                          void handleChangeNoteVisibility(val);
+                        }
+                      }}
+                    >
+                      <option value="private">私有</option>
+                      <option value="public_read">全员可读</option>
+                      <option value="public_write">全员可读写</option>
+                      {noteVisibility === 'custom' && <option value="custom" disabled>自定义权限</option>}
+                    </select>
+                  </div>
                 </div>
                 {linkedKbs.length > 0 && (
                   <div className="mt-2.5 flex flex-wrap gap-2">
@@ -969,6 +1090,55 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
           </>
         )}
       </section>
+
+      <Modal
+        open={Boolean(crossDomainPrompt)}
+        title="权限不一致，无法直接持续关联"
+        onClose={() => !crossDomainBusy && setCrossDomainPrompt(null)}
+      >
+        {crossDomainPrompt && (
+          <div className="space-y-4 text-sm">
+            <p style={{ color: 'var(--wb-ink-secondary)' }}>
+              当前笔记权限为「<strong>{getVisibilityLabel(noteVisibility)}</strong>」，
+              目标知识库「<strong>{crossDomainPrompt.kbName}</strong>」权限为「
+              <strong>{getVisibilityLabel(crossDomainPrompt.kbVisibility)}</strong>」。
+              为避免意外泄露内容，系统不允许跨权限域直接建立持续关联。
+            </p>
+            <p className="text-xs" style={{ color: 'var(--wb-ink-muted)' }}>
+              你可以仅保存一份独立快照副本到该知识库，或将当前笔记权限对齐后继续。
+            </p>
+            <div className="flex flex-wrap justify-end gap-2 pt-1">
+              <button
+                type="button"
+                className="wb-btn wb-btn-ghost wb-btn-sm"
+                disabled={crossDomainBusy}
+                onClick={() => setCrossDomainPrompt(null)}
+              >
+                取消
+              </button>
+              {crossDomainPrompt.kbVisibility !== 'custom' && (
+                <button
+                  type="button"
+                  className="wb-btn wb-btn-secondary wb-btn-sm"
+                  disabled={crossDomainBusy}
+                  onClick={() => void handleAlignAndLink()}
+                >
+                  对齐笔记权限为「{getVisibilityLabel(crossDomainPrompt.kbVisibility)}」并继续
+                </button>
+              )}
+              <button
+                type="button"
+                className="wb-btn wb-btn-primary wb-btn-sm"
+                disabled={crossDomainBusy}
+                onClick={() => void handleConfirmSnapshotCopy()}
+              >
+                {crossDomainBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                保存独立快照副本
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       <ConfirmDialog
         open={deleteOpen}

@@ -39,6 +39,7 @@ const mockData = {
       updated_at: nowSec - 300,
       created_at: nowSec - 3600,
       tags: [{ id: 't1', name: '架构' }],
+      access_grants: [],
       excerpt: '统一配置源，去除多层毛玻璃，保证 WCAG AA 对比度',
     },
     {
@@ -60,6 +61,7 @@ const mockData = {
       updated_at: nowSec - 1200,
       created_at: nowSec - 86400,
       file_count: 35,
+      access_grants: [],
       data: { file_ids: ['f-1', 'f-2'] },
     },
     {
@@ -204,8 +206,10 @@ function handleApi(req, res, url) {
     });
   }
   if (p === '/api/v1/notes/') return json(res, mockData.notes);
+  if (p === '/api/v1/notes/note-1/access/update') return json(res, { ...mockData.notes[0], access_grants: [] });
   if (p === '/api/v1/knowledge/') return json(res, { items: mockData.knowledge, total: 2 });
   if (p === '/api/v1/knowledge/kb-1') return json(res, { ...mockData.knowledge[0], files: mockData.files, directories: mockData.dirs });
+  if (p === '/api/v1/knowledge/kb-1/access/update') return json(res, { ...mockData.knowledge[0], access_grants: [] });
   if (p === '/api/v1/knowledge/kb-1/files') {
     const page = Math.max(1, Number(url.searchParams.get('page') || 1));
     const dirId = url.searchParams.get('directory_id');
