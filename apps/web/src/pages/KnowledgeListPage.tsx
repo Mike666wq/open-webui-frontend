@@ -9,6 +9,7 @@ import {
 } from '../api/knowledge';
 import type { KnowledgeBaseItem } from '../api/types';
 import { formatRelativeTime } from '../lib/format';
+import { getVisibilityLabel, inferVisibility } from '../lib/access';
 import { ConfirmDialog, EmptyState, ErrorBanner, LoadingState, Modal } from '../components/ui';
 
 export function KnowledgeListPage({ openCreateOnMount = false }: { openCreateOnMount?: boolean }) {
@@ -145,6 +146,7 @@ export function KnowledgeListPage({ openCreateOnMount = false }: { openCreateOnM
                     <div className="min-w-0">
                       <h2 className="truncate text-sm font-semibold group-hover:underline">{kb.name}</h2>
                       <p className="mt-0.5 text-xs" style={{ color: 'var(--wb-ink-muted)' }}>
+                        {getVisibilityLabel(inferVisibility(kb.access_grants))} ·{' '}
                         {fileCount !== undefined ? `${fileCount} 个文件 · ` : ''}
                         更新于 {formatRelativeTime(kb.updated_at)}
                       </p>

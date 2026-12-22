@@ -1,5 +1,5 @@
 import { apiRequest } from './client';
-import type { NoteItem, TagItem } from './types';
+import type { AccessGrantItem, NoteItem, TagItem } from './types';
 
 export async function listNotes(page?: number): Promise<NoteItem[]> {
   const qs = page ? `?page=${page}` : '';
@@ -91,10 +91,24 @@ export async function unlinkNoteFromKnowledge(noteId: string, knowledgeId: strin
   });
 }
 
-export async function syncNoteToKnowledge(noteId: string, knowledgeId: string): Promise<unknown> {
+export async function syncNoteToKnowledge(
+  noteId: string,
+  knowledgeId: string,
+  options?: { force?: boolean; confirmCopy?: boolean },
+): Promise<unknown> {
+  const body: Record<string, boolean> = {};
+  if (options?.force) body.force = true;
+  if (options?.confirmCopy) body.confirm_copy = true;
   return apiRequest(`/api/v1/notes/${encodeURIComponent(noteId)}/knowledge/${encodeURIComponent(knowledgeId)}/sync`, {
     method: 'POST',
-    body: {},
+    body,
+  });
+}
+
+export async function updateNoteAccess(noteId: string, accessGrants: AccessGrantItem[]): Promise<NoteItem> {
+  return apiRequest<NoteItem>(`/api/v1/notes/${encodeURIComponent(noteId)}/access/update`, {
+    method: 'POST',
+    body: { access_grants: accessGrants },
   });
 }
 

@@ -9,6 +9,15 @@ export interface UserInfo {
   last_active_at?: number;
 }
 
+export interface AccessGrantItem {
+  id?: string;
+  resource_type?: string;
+  resource_id?: string;
+  principal_type: string;
+  principal_id: string;
+  permission: string;
+}
+
 export interface TagItem {
   id: string;
   name: string;
@@ -25,6 +34,7 @@ export interface NoteItem {
     pages?: unknown[];
   };
   meta?: Record<string, unknown> | null;
+  access_grants?: AccessGrantItem[];
   is_pinned?: boolean;
   write_access?: boolean;
   updated_at?: number;
@@ -40,6 +50,7 @@ export interface KnowledgeBaseItem {
   description?: string;
   meta?: Record<string, unknown> | null;
   data?: { file_ids?: string[] } | null;
+  access_grants?: AccessGrantItem[];
   file_count?: number | null;
   write_access?: boolean;
   updated_at?: number;
