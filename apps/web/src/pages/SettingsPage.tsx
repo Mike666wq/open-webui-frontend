@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   Cpu,
@@ -47,7 +47,6 @@ import {
   listRecycleBin,
   purgeExpiredRecycleBin,
   restoreFromRecycleBin,
-  type ResourcesOverview,
 } from '../api/resources';
 import {
   createApiKey,
@@ -57,15 +56,12 @@ import {
   getUsersSummary,
   updatePassword,
   updateUserRole,
-  type UsersSummaryResponse,
 } from '../api/auth';
 import type {
-  MediaAssignmentItem,
   ProviderConnectionItem,
   RecycleBinEntry,
   ServiceCardItem,
   UserInfo,
-  WorkbenchSettingsSummary,
 } from '../api/types';
 import { formatBytes, formatDateTime } from '../lib/format';
 import { Badge, ConfirmDialog, ErrorBanner, LoadingState, Modal, ServicePhaseBadge } from '../components/ui';
@@ -131,7 +127,7 @@ export function SettingsPage() {
         user?.role === 'admin' ? <RetrievalTab /> : <AdminOnlyHint />
       )}
       {activeTab === 'resources' && <ResourcesTab />}
-      {activeTab === 'account' && <AccountTab />}
+      {activeTab === 'account' && <AccountTab key={`${user?.id}-${user?.role}`} />}
     </div>
   );
 }
@@ -145,11 +141,44 @@ function AdminOnlyHint() {
   );
 }
 
+function useSettingsRead<T>(read: () => Promise<T>, label: string, enabled = true) {
+  const [data, setData] = useState<T>();
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(enabled);
+  const request = useRef(0);
+  const reload = useCallback(async () => {
+    const current = ++request.current;
+    setLoading(true);
+    setError(null);
+    try {
+      const result = await read();
+      if (current === request.current) setData(result);
+    } catch (err) {
+      if (current === request.current) setError((err instanceof Error && err.message) || '请求失败');
+    } finally {
+      if (current === request.current) setLoading(false);
+    }
+  }, [read]);
+
+  useEffect(() => {
+    if (enabled) void reload();
+    return () => { request.current++; };
+  }, [enabled, reload]);
+
+  const status = error ? (
+    <div className="space-y-2">
+      <ErrorBanner message={`加载${label}失败，${error}`} />
+      <button type="button" className="wb-btn wb-btn-secondary" onClick={() => void reload()}>重试加载{label}</button>
+    </div>
+  ) : loading && data === undefined ? <LoadingState label={`加载${label}…`} /> : null;
+  return { data, setData, reload, status };
+}
+
 function ModelsAndServicesTab() {
-  const [summary, setSummary] = useState<WorkbenchSettingsSummary | null>(null);
-  const [candidates, setCandidates] = useState<Record<string, unknown[]>>({});
-  const [assignments, setAssignments] = useState<MediaAssignmentItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data: summary, reload: reloadSummary, status } = useSettingsRead(getWorkbenchSettings, '模型与服务调度');
+  const media = useSettingsRead(getMediaAssignment, '媒体模型候选项');
+  const assignments = media.data?.purposes?.length ? media.data.purposes : summary?.models.media_assignments || [];
+  const candidates = media.data?.candidates || {};
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -161,27 +190,14 @@ function ModelsAndServicesTab() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [deleteConn, setDeleteConn] = useState<ProviderConnectionItem | null>(null);
 
-  const load = useCallback(async () => {
-    setError(null);
-    try {
-      const [s, ma] = await Promise.all([
-        getWorkbenchSettings(),
-        getMediaAssignment().catch(() => ({ purposes: [], candidates: {} })),
-      ]);
-      setSummary(s);
-      setMcpUrl(s.services.mcp.url || '');
-      setAssignments(ma.purposes?.length ? ma.purposes : s.models.media_assignments);
-      setCandidates(ma.candidates || {});
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '加载模型与服务配置失败');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (summary) setMcpUrl(summary.services.mcp.url || '');
+  }, [summary]);
+
+  const load = () => {
+    void media.reload();
+    return reloadSummary();
+  };
 
   const handleSaveMcp = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -268,10 +284,11 @@ function ModelsAndServicesTab() {
     }
   };
 
-  if (loading) return <LoadingState label="加载模型与服务调度…" />;
+  if (!summary) return status;
 
   return (
     <div className="space-y-6">
+      {status}
       <ErrorBanner message={error} onDismiss={() => setError(null)} />
       {notice && (
         <div className="rounded-lg px-3 py-2 text-xs" style={{ backgroundColor: 'var(--wb-ok-bg)', color: 'var(--wb-ok-ink)' }}>
@@ -385,6 +402,7 @@ function ModelsAndServicesTab() {
       </section>
 
       {/* Media Purpose Assignment */}
+      {media.status}
       {assignments.length > 0 && (
         <section className="wb-card space-y-3 p-4 md:p-5">
           <div>
@@ -406,6 +424,7 @@ function ModelsAndServicesTab() {
                   ) : (
                     <select
                       className="wb-input text-xs"
+                      disabled={!media.data}
                       value={currentVal}
                       onChange={(e) => void handleAssignMedia(a.purpose, e.target.value)}
                     >
@@ -597,57 +616,45 @@ function ServiceDispatchCard({
 }
 
 function RetrievalTab() {
-  const [data, setData] = useState<WorkbenchSettingsSummary | null>(null);
+  const { data, reload: load, status } = useSettingsRead(getWorkbenchSettings, '检索与嵌入配置');
   const [form, setForm] = useState<Record<string, unknown>>({});
   const [tForm, setTForm] = useState<Record<string, unknown>>({});
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      const s = await getWorkbenchSettings();
-      setData(s);
-      setForm({
-        engine: s.retrieval.embedding.engine,
-        model: s.retrieval.embedding.model,
-        base_url: s.retrieval.embedding.base_url,
-        api_key: '',
-        batch_size: s.retrieval.embedding.batch_size,
-        concurrent_requests: s.retrieval.embedding.concurrent_requests,
-        async_embedding: s.retrieval.embedding.async_embedding,
-        top_k: s.retrieval.search.top_k,
-        top_k_reranker: s.retrieval.search.top_k_reranker,
-        hybrid_search: s.retrieval.search.hybrid_search,
-        relevance_threshold: s.retrieval.search.relevance_threshold,
-        hybrid_bm25_weight: s.retrieval.search.hybrid_bm25_weight,
-        reranking_engine: s.retrieval.search.reranking_engine,
-        reranking_model: s.retrieval.search.reranking_model,
-        external_reranker_url: s.retrieval.search.external_reranker_url,
-        chunk_size: s.retrieval.search.chunk_size,
-        chunk_overlap: s.retrieval.search.chunk_overlap,
-        markdown_header_splitter: s.retrieval.search.markdown_header_splitter,
-      });
-      setTForm({
-        engine: s.transcription.stt.engine,
-        model: s.transcription.stt.model,
-        base_url: s.transcription.stt.base_url,
-        api_key: '',
-        max_size_mb: s.transcription.recordings.max_size_mb,
-        max_duration_seconds: s.transcription.recordings.max_duration_seconds,
-        response_format: s.transcription.recordings.response_format,
-      });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '加载检索配置失败');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (!data) return;
+    setForm({
+      engine: data.retrieval.embedding.engine,
+      model: data.retrieval.embedding.model,
+      base_url: data.retrieval.embedding.base_url,
+      api_key: '',
+      batch_size: data.retrieval.embedding.batch_size,
+      concurrent_requests: data.retrieval.embedding.concurrent_requests,
+      async_embedding: data.retrieval.embedding.async_embedding,
+      top_k: data.retrieval.search.top_k,
+      top_k_reranker: data.retrieval.search.top_k_reranker,
+      hybrid_search: data.retrieval.search.hybrid_search,
+      relevance_threshold: data.retrieval.search.relevance_threshold,
+      hybrid_bm25_weight: data.retrieval.search.hybrid_bm25_weight,
+      reranking_engine: data.retrieval.search.reranking_engine,
+      reranking_model: data.retrieval.search.reranking_model,
+      external_reranker_url: data.retrieval.search.external_reranker_url,
+      chunk_size: data.retrieval.search.chunk_size,
+      chunk_overlap: data.retrieval.search.chunk_overlap,
+      markdown_header_splitter: data.retrieval.search.markdown_header_splitter,
+    });
+    setTForm({
+      engine: data.transcription.stt.engine,
+      model: data.transcription.stt.model,
+      base_url: data.transcription.stt.base_url,
+      api_key: '',
+      max_size_mb: data.transcription.recordings.max_size_mb,
+      max_duration_seconds: data.transcription.recordings.max_duration_seconds,
+      response_format: data.transcription.recordings.response_format,
+    });
+  }, [data]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -666,12 +673,13 @@ function RetrievalTab() {
     }
   };
 
-  if (loading) return <LoadingState label="加载检索与嵌入配置…" />;
+  if (!data) return status;
 
   const warnings = [...(data?.retrieval.warnings || []), ...(data?.transcription.warnings || [])];
 
   return (
     <form onSubmit={(e) => void handleSave(e)} className="space-y-5">
+      {status}
       <ErrorBanner message={error} onDismiss={() => setError(null)} />
       {notice && (
         <div className="rounded-lg px-3 py-2 text-xs" style={{ backgroundColor: 'var(--wb-ok-bg)', color: 'var(--wb-ok-ink)' }}>
@@ -887,31 +895,20 @@ const RECYCLE_TYPE_LABELS: Record<string, string> = {
 };
 
 function ResourcesTab() {
-  const [overview, setOverview] = useState<ResourcesOverview | null>(null);
-  const [bin, setBin] = useState<RecycleBinEntry[]>([]);
+  const { data: overview, reload: reloadOverview, status } = useSettingsRead(getResourcesOverview, '资源概览');
+  const recycle = useSettingsRead(listRecycleBin, '回收站');
+  const bin = recycle.data || [];
   const [binPage, setBinPage] = useState(1);
   const BIN_PAGE_SIZE = 25;
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [purgeOpen, setPurgeOpen] = useState(false);
 
-  const load = useCallback(async () => {
-    setError(null);
-    try {
-      const [ov, items] = await Promise.all([getResourcesOverview(), listRecycleBin()]);
-      setOverview(ov);
-      setBin(items);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '加载资源信息失败');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const load = () => {
+    void reloadOverview();
+    setBinPage(1);
+    return recycle.reload();
+  };
 
   const handleRestore = async (entry: RecycleBinEntry) => {
     try {
@@ -923,8 +920,6 @@ function ResourcesTab() {
     }
   };
 
-  if (loading) return <LoadingState label="加载资源与回收站…" />;
-
   return (
     <div className="space-y-5">
       <ErrorBanner message={error} onDismiss={() => setError(null)} />
@@ -934,7 +929,8 @@ function ResourcesTab() {
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      {status}
+      {overview && <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <div className="wb-card p-4">
           <p className="text-xs" style={{ color: 'var(--wb-ink-muted)' }}>已用上传空间</p>
           <p className="mt-1 text-lg font-semibold tabular-nums">{formatBytes(overview?.total_bytes)}</p>
@@ -954,9 +950,10 @@ function ResourcesTab() {
             <p className="mt-0.5 text-[11px]" style={{ color: 'var(--wb-warn-ink)' }}>清理任务待重试</p>
           )}
         </div>
-      </div>
+      </div>}
 
-      <section className="wb-card min-w-0 p-4 md:p-5">
+      {recycle.status}
+      {recycle.data && <section className="wb-card min-w-0 p-4 md:p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-semibold">回收站 ({bin.length})</h2>
           <button type="button" className="wb-btn wb-btn-secondary wb-btn-sm" onClick={() => setPurgeOpen(true)} disabled={bin.length === 0}>
@@ -1015,7 +1012,7 @@ function ResourcesTab() {
           )}
           </>
         )}
-      </section>
+      </section>}
 
       <ConfirmDialog
         open={purgeOpen}
@@ -1041,12 +1038,12 @@ function ResourcesTab() {
 function AccountTab() {
   const { user } = useAuth();
   const { preset, setPreset, paperTexture, setPaperTexture } = useTheme();
-  const [apiKey, setApiKey] = useState<string | null>(null);
+  const { data: apiKey, setData: setApiKey, status: keyStatus } = useSettingsRead(getApiKey, '个人 API Key');
   const [showApiKey, setShowApiKey] = useState(false);
   const [copied, setCopied] = useState(false);
   const [oldPwd, setOldPwd] = useState('');
   const [newPwd, setNewPwd] = useState('');
-  const [usersData, setUsersData] = useState<UsersSummaryResponse | null>(null);
+  const { data: usersData, reload: loadUsers, status: usersStatus } = useSettingsRead(getUsersSummary, '用户列表', user?.role === 'admin');
   const [roleFilter, setRoleFilter] = useState<'all' | 'pending' | 'user' | 'admin'>('all');
   const [userQuery, setUserQuery] = useState('');
   const [userPage, setUserPage] = useState(1);
@@ -1054,21 +1051,6 @@ function AccountTab() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [deleteUserTarget, setDeleteUserTarget] = useState<UserInfo | null>(null);
-
-  const loadUsers = useCallback(async () => {
-    if (user?.role !== 'admin') return;
-    try {
-      const res = await getUsersSummary();
-      setUsersData(res);
-    } catch {
-      // ignore if forbidden
-    }
-  }, [user?.role]);
-
-  useEffect(() => {
-    getApiKey().then(setApiKey).catch(() => {});
-    void loadUsers();
-  }, [loadUsers]);
 
   const handleCopyKey = () => {
     if (!apiKey) return;
@@ -1181,7 +1163,8 @@ function AccountTab() {
           <KeyRound className="h-4 w-4" style={{ color: 'var(--wb-accent-ink)' }} />
           <h2 className="text-base font-semibold">个人 API Key</h2>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        {keyStatus}
+        {apiKey !== undefined && <div className="flex flex-wrap items-center gap-2">
           <div className="relative w-full max-w-md min-w-[200px] flex-1">
             <input
               type={apiKey && !showApiKey ? 'password' : 'text'}
@@ -1216,9 +1199,10 @@ function AccountTab() {
               吊销
             </button>
           )}
-        </div>
+        </div>}
       </section>
 
+      {usersStatus}
       {/* Password */}
       <section className="wb-card space-y-3 p-4 md:p-5">
         <h2 className="text-base font-semibold">修改密码</h2>

@@ -41,21 +41,28 @@ export function HomePage() {
   const [captureBody, setCaptureBody] = useState('');
   const [saving, setSaving] = useState(false);
 
+  const request = useRef(0);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const load = useCallback(async () => {
-    setError(null);
+    const current = ++request.current;
+    setLoadError(null);
+    setLoading(true);
+    setData(null);
     try {
       const overview = await getWorkbenchOverview(user);
+      if (current !== request.current) return;
       setData(overview);
       setLastRead(getLastRead());
     } catch (err) {
-      setError(err instanceof Error ? err.message : '加载书房总览失败');
+      if (current === request.current) setLoadError((err instanceof Error && err.message) || '加载书房总览失败');
     } finally {
-      setLoading(false);
+      if (current === request.current) setLoading(false);
     }
   }, [user]);
 
   useEffect(() => {
     void load();
+    return () => { request.current++; };
   }, [load]);
 
   const handleQuickCapture = async (e: React.FormEvent) => {
@@ -84,8 +91,6 @@ export function HomePage() {
       setError(err instanceof Error ? err.message : '上传封面失败');
     }
   };
-
-  if (loading) return <LoadingState label="正在打开书房…" />;
 
   const sceneMeta = SCENES[scene];
   const themeMeta = getThemeMeta(preset);
@@ -192,6 +197,12 @@ export function HomePage() {
         </div>
       </section>
 
+      {loadError && (
+        <div className="space-y-2">
+          <ErrorBanner message={loadError} />
+          <button type="button" className="wb-btn wb-btn-secondary" onClick={() => void load()}>重试</button>
+        </div>
+      )}
       <ErrorBanner message={error} onDismiss={() => setError(null)} />
 
       {/* Continue Reading Card */}
@@ -237,8 +248,8 @@ export function HomePage() {
         </Link>
       )}
 
-      {/* Quiet Metadata Bar */}
-      <div className="wb-card flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs">
+      {loading && <LoadingState label="正在打开书房…" />}
+      {data && <div className="wb-card flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs">
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
           <Link to="/notes" className="flex items-center gap-1.5 hover:underline" style={{ color: 'var(--wb-ink-secondary)' }}>
             <FileText className="h-3.5 w-3.5" style={{ color: 'var(--wb-ink-muted)' }} />
@@ -273,7 +284,7 @@ export function HomePage() {
             ))}
           </div>
         )}
-      </div>
+      </div>}
 
       {/* Quick Capture */}
       <form onSubmit={(e) => void handleQuickCapture(e)} className="wb-card p-5">
@@ -309,7 +320,7 @@ export function HomePage() {
       </form>
 
       {/* 3 Recent Study Streams */}
-      <div className="grid gap-5 lg:grid-cols-3">
+      {data && <div className="grid gap-5 lg:grid-cols-3">
         <section className="wb-card flex min-w-0 flex-col p-5">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h2 className="wb-serif min-w-0 truncate text-base font-semibold">近期笔记</h2>
@@ -420,7 +431,7 @@ export function HomePage() {
             )}
           </div>
         </section>
-      </div>
+      </div>}
     </div>
   );
 }

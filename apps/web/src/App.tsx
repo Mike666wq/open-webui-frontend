@@ -14,7 +14,7 @@ import { SettingsPage } from './pages/SettingsPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 
 function ProtectedLayout({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useAuth();
+  const { user, loading, sessionError, refreshUser } = useAuth();
   const location = useLocation();
 
   if (loading) {
@@ -22,6 +22,15 @@ function ProtectedLayout({ children }: { children: React.ReactNode }) {
       <div className="flex h-full items-center justify-center" style={{ backgroundColor: 'var(--wb-canvas)' }}>
         <LoadingState label="正在验证登录状态…" />
       </div>
+    );
+  }
+
+  if (sessionError) {
+    return (
+      <main className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
+        <p role="alert">{sessionError}</p>
+        <button className="wb-btn wb-btn-primary" onClick={() => void refreshUser()}>重新验证</button>
+      </main>
     );
   }
 

@@ -2,8 +2,11 @@ import { apiRequest } from './client';
 import type { AccessGrantItem, NoteItem, TagItem } from './types';
 
 export async function listNotes(page?: number): Promise<NoteItem[]> {
-  const qs = page ? `?page=${page}` : '';
-  return apiRequest<NoteItem[]>(`/api/v1/notes/${qs}`);
+  const qs = new URLSearchParams({ compact: 'true' });
+  if (page) qs.set('page', String(page));
+  const items = await apiRequest<NoteItem[]>(`/api/v1/notes/?${qs}`);
+  if (!Array.isArray(items)) throw new Error('笔记列表响应异常，请重试');
+  return items;
 }
 
 export async function listPinnedNotes(): Promise<NoteItem[]> {

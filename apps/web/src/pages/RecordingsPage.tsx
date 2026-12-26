@@ -38,7 +38,13 @@ export function RecordingsPage() {
   const chunksRef = useRef<Blob[]>([]);
 
   const [items, setItems] = useState<RecordingItem[]>([]);
-  const [detail, setDetail] = useState<RecordingItem | null>(null);
+  const [recording, setDetail] = useState<RecordingItem | null>(null);
+  const detail = recording?.id === activeId ? recording : null;
+  const [listError, setListError] = useState<string | null>(null);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const listRequest = useRef(0);
+  const detailRequest = useRef(0);
+  const selected = useRef(activeId);
   const [loading, setLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -56,49 +62,61 @@ export function RecordingsPage() {
   const [audioError, setAudioError] = useState(false);
 
   const loadList = useCallback(async () => {
+    const current = ++listRequest.current;
+    setLoading(true);
+    setListError(null);
     try {
       const rows = await listAllRecordings();
-      setItems(Array.isArray(rows) ? rows : []);
+      if (current === listRequest.current) setItems(Array.isArray(rows) ? rows : []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : '加载录音列表失败');
+      if (current === listRequest.current) setListError((err instanceof Error && err.message) || '加载录音列表失败');
     } finally {
-      setLoading(false);
+      if (current === listRequest.current) setLoading(false);
     }
   }, []);
 
   const loadDetail = useCallback(async (recordingId: string) => {
+    if (selected.current !== recordingId) return;
+    const current = ++detailRequest.current;
+    setDetailError(null);
     setDetailLoading(true);
     try {
       const data = await getRecording(recordingId);
-      setDetail(data);
+      if (current === detailRequest.current) setDetail(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : '加载录音详情失败');
+      if (current === detailRequest.current) setDetailError((err instanceof Error && err.message) || '加载录音详情失败');
     } finally {
-      setDetailLoading(false);
+      if (current === detailRequest.current) setDetailLoading(false);
     }
   }, []);
 
   useEffect(() => {
     void loadList();
+    return () => { listRequest.current++; };
   }, [loadList]);
 
   useEffect(() => {
+    selected.current = activeId;
     setAudioError(false);
-    if (!activeId) {
-      setDetail(null);
-      return;
-    }
-    void loadDetail(activeId);
+    setDetail(null);
+    setDetailError(null);
+    setDetailLoading(false);
+    setSpeakerModalOpen(false);
+    if (activeId) void loadDetail(activeId);
+    return () => {
+      selected.current = null;
+      detailRequest.current++;
+    };
   }, [activeId, loadDetail]);
 
   // Auto-select first recording on desktop so the detail pane is not empty on arrival
   useEffect(() => {
-    if (!loading && !activeId && items.length > 0 && typeof window !== 'undefined' && window.innerWidth >= 1024) {
+    if (!loading && !listError && !activeId && items.length > 0 && typeof window !== 'undefined' && window.innerWidth >= 1024) {
       const next = new URLSearchParams(searchParams);
       next.set('id', items[0].id);
       setSearchParams(next, { replace: true });
     }
-  }, [loading, activeId, items, searchParams, setSearchParams]);
+  }, [loading, listError, activeId, items, searchParams, setSearchParams]);
 
   const filteredItems = useMemo(() => {
     const q = listQuery.trim().toLowerCase();
@@ -115,11 +133,11 @@ export function RecordingsPage() {
     const hasActive = items.some((item) => getRecordingStateMeta(item.state || item.status).active);
     if (!hasActive) return;
     const timer = setInterval(() => {
-      void loadList();
-      if (activeId) void loadDetail(activeId);
+      if (!loading && !listError) void loadList();
+      if (activeId && !detailLoading && !detailError) void loadDetail(activeId);
     }, 5000);
     return () => clearInterval(timer);
-  }, [items, activeId, loadList, loadDetail]);
+  }, [items, activeId, loadList, loadDetail, loading, detailLoading, listError, detailError]);
 
   useEffect(() => {
     if (!isRecording) return;
@@ -140,8 +158,8 @@ export function RecordingsPage() {
     setNotice(null);
     try {
       const created = await uploadRecording(file, file.name);
-      await loadList();
-      selectRecording(created.id);
+      void loadList();
+      if (selected.current === activeId) selectRecording(created.id);
       setNotice('音频已上传，正在排队转写');
     } catch (err) {
       setError(err instanceof Error ? err.message : '上传音频失败');
@@ -171,8 +189,8 @@ export function RecordingsPage() {
         setUploading(true);
         try {
           const created = await uploadRecording(blob, filename);
-          await loadList();
-          selectRecording(created.id);
+          void loadList();
+          if (selected.current === activeId) selectRecording(created.id);
           setNotice('录音已上传并开始转写');
         } catch (err) {
           setError(err instanceof Error ? err.message : '上传录音失败');
@@ -309,9 +327,15 @@ export function RecordingsPage() {
             </div>
           </div>
           <div className="flex-1 overflow-y-auto p-2.5">
-            {loading ? (
+            {listError && (
+              <div className="space-y-2">
+                <ErrorBanner message={listError} />
+                <button type="button" className="wb-btn wb-btn-secondary" onClick={() => void loadList()}>重试加载列表</button>
+              </div>
+            )}
+            {loading && !items.length ? (
               <LoadingState label="加载录音记录…" />
-            ) : filteredItems.length === 0 ? (
+            ) : listError && !items.length ? null : filteredItems.length === 0 ? (
               <EmptyState
                 icon={<Mic className="h-5 w-5" />}
                 title={listQuery.trim() ? '未找到匹配的录音' : '暂无录音'}
@@ -356,6 +380,15 @@ export function RecordingsPage() {
 
         {/* Detail Pane */}
         <section className={`${activeId ? 'flex' : 'hidden lg:flex'} min-w-0 flex-1 flex-col overflow-y-auto p-4 md:p-6`}>
+          {activeId && !detail && (
+            <button type="button" className="wb-btn wb-btn-ghost lg:hidden" onClick={() => setSearchParams({})}>返回列表</button>
+          )}
+          {activeId && detailError && (
+            <div className="space-y-2">
+              <ErrorBanner message={detailError} />
+              <button type="button" className="wb-btn wb-btn-secondary" onClick={() => void loadDetail(activeId)}>重试加载详情</button>
+            </div>
+          )}
           {!activeId ? (
             <div className="flex h-full items-center justify-center text-sm" style={{ color: 'var(--wb-ink-muted)' }}>
               选择一条录音查看音频、转写内容与摘要
@@ -540,8 +573,9 @@ export function RecordingsPage() {
           deleteTarget &&
           void runAction(async () => {
             await deleteRecording(deleteTarget.id);
+            setItems((prev) => prev.filter((item) => item.id !== deleteTarget.id));
             setDeleteTarget(null);
-            setSearchParams({});
+            if (selected.current === deleteTarget.id) setSearchParams({});
           }, '录音已删除')
         }
         onCancel={() => setDeleteTarget(null)}
