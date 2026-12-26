@@ -84,9 +84,41 @@ export interface RequestOptions extends Omit<RequestInit, 'body'> {
   body?: unknown;
   rawBody?: BodyInit;
   skipAuthEvent?: boolean;
+  /** Reads default to 15 seconds. Set 0 for long-running requests. */
+  timeoutMs?: number;
 }
 
 export async function apiRequest<T = unknown>(path: string, options: RequestOptions = {}): Promise<T> {
+  const read = ['GET', 'HEAD'].includes((options.method ?? 'GET').toUpperCase());
+  const { timeoutMs = read ? 15_000 : 0, signal, ...request } = options;
+  if (timeoutMs <= 0) return sendRequest<T>(path, { ...request, signal });
+
+  const controller = new AbortController();
+  const cancel = () => controller.abort(signal?.reason);
+  if (signal?.aborted) cancel();
+  else signal?.addEventListener('abort', cancel, { once: true });
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    if (controller.signal.aborted) return;
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+  try {
+    // Keep the deadline active while downloading the response body too.
+    return await sendRequest<T>(path, { ...request, signal: controller.signal });
+  } catch (error) {
+    if (timedOut) throw new ApiError('请求超时，请检查网络后重试', 408);
+    if (!controller.signal.aborted && error instanceof TypeError) {
+      throw new ApiError('连接失败，请检查网络后重试', 0);
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', cancel);
+  }
+}
+
+async function sendRequest<T>(path: string, options: RequestOptions): Promise<T> {
   const { body, rawBody, headers: extraHeaders, skipAuthEvent, ...rest } = options;
   const headers = new Headers(extraHeaders);
   const token = getToken();

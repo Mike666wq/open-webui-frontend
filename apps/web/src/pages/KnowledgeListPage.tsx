@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Plus, Search, BookOpen, Download, Trash2, Loader2 } from 'lucide-react';
 import {
@@ -26,20 +26,26 @@ export function KnowledgeListPage({ openCreateOnMount = false }: { openCreateOnM
 
   const [deleteTarget, setDeleteTarget] = useState<KnowledgeBaseItem | null>(null);
 
+  const request = useRef(0);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const load = useCallback(async () => {
-    setError(null);
+    const current = ++request.current;
+    setLoadError(null);
+    setLoading(true);
     try {
       const res = await listAllKnowledgeBases();
+      if (current !== request.current) return;
       setItems(res.items || []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : '加载知识库列表失败');
+      if (current === request.current) setLoadError((err instanceof Error && err.message) || '加载知识库列表失败');
     } finally {
-      setLoading(false);
+      if (current === request.current) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     void load();
+    return () => { request.current++; };
   }, [load]);
 
   const filtered = useMemo(() => {
@@ -76,6 +82,7 @@ export function KnowledgeListPage({ openCreateOnMount = false }: { openCreateOnM
     setError(null);
     try {
       await deleteKnowledgeBase(deleteTarget.id);
+      setItems((prev) => prev.filter((item) => item.id !== deleteTarget.id));
       setDeleteTarget(null);
       await load();
     } catch (err) {
@@ -100,6 +107,12 @@ export function KnowledgeListPage({ openCreateOnMount = false }: { openCreateOnM
         </button>
       </div>
 
+      {loadError && (
+        <div className="space-y-2">
+          <ErrorBanner message={loadError} />
+          <button type="button" className="wb-btn wb-btn-secondary" onClick={() => void load()}>重试</button>
+        </div>
+      )}
       <ErrorBanner message={error} onDismiss={() => setError(null)} />
 
       <div className="relative max-w-sm">
@@ -113,9 +126,9 @@ export function KnowledgeListPage({ openCreateOnMount = false }: { openCreateOnM
         />
       </div>
 
-      {loading ? (
+      {loading && !items.length ? (
         <LoadingState label="加载知识库…" />
-      ) : filtered.length === 0 ? (
+      ) : loadError && !items.length ? null : filtered.length === 0 ? (
         <EmptyState
           icon={<BookOpen className="h-6 w-6" />}
           title={query ? '未找到匹配的知识库' : '还没有知识库'}

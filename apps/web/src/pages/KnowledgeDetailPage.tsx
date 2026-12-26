@@ -106,6 +106,11 @@ function isPptFile(name: string): boolean {
 
 export function KnowledgeDetailPage() {
   const { id } = useParams<{ id: string }>();
+  if (!id) return <Link to="/workspace/knowledge">缺少知识库 ID，返回知识库列表</Link>;
+  return <KnowledgeDetail key={id} id={id} />;
+}
+
+function KnowledgeDetail({ id }: { id: string }) {
   const { preset } = useTheme();
   const [searchParams, setSearchParams] = useSearchParams();
   const uploadInputRef = useRef<HTMLInputElement>(null);
@@ -247,15 +252,21 @@ export function KnowledgeDetailPage() {
     return Array.from(map.values());
   }, []);
 
+  const baseRequest = useRef(0);
+  const [baseError, setBaseError] = useState<string | null>(null);
+  const [docError, setDocError] = useState<string | null>(null);
+  const [docRetry, setDocRetry] = useState(0);
   const loadBase = useCallback(async () => {
-    if (!id) return;
-    setError(null);
+    const current = ++baseRequest.current;
+    setBaseError(null);
+    setLoading(true);
     loadedSubdirParentsRef.current.clear();
     try {
       const [kbRes, filesRes] = await Promise.all([
         getKnowledgeBase(id),
         listAllKnowledgeFiles(id),
       ]);
+      if (current !== baseRequest.current) return;
       const loadedFiles = filesRes.items || kbRes.files || [];
       setKb(kbRes);
       setFiles(loadedFiles);
@@ -285,14 +296,15 @@ export function KnowledgeDetailPage() {
       }
       setDirectories(dirs);
     } catch (err) {
-      setError(err instanceof Error ? err.message : '加载知识库失败');
+      if (current === baseRequest.current) setBaseError((err instanceof Error && err.message) || '加载知识库失败');
     } finally {
-      setLoading(false);
+      if (current === baseRequest.current) setLoading(false);
     }
   }, [id, mergeDirectories]);
 
   useEffect(() => {
     void loadBase();
+    return () => { baseRequest.current++; };
   }, [loadBase]);
 
   const handleSelectDir = useCallback(
@@ -300,34 +312,44 @@ export function KnowledgeDetailPage() {
       setActiveDirId(dirId);
       if (!id || !dirId || loadedSubdirParentsRef.current.has(dirId)) return;
       loadedSubdirParentsRef.current.add(dirId);
+      const current = baseRequest.current;
       listKnowledgeFiles(id, 1, dirId)
         .then((res) => {
+          if (current !== baseRequest.current) return;
           const children = Array.isArray(res.directories) ? res.directories : [];
           if (children.length > 0) {
             setDirectories((prev) => mergeDirectories(prev, children));
           }
         })
         .catch(() => {
-          // Ignore background subdirectory discovery errors; loaded files remain visible.
+          if (current === baseRequest.current) loadedSubdirParentsRef.current.delete(dirId);
         });
     },
     [id, mergeDirectories],
   );
 
+  const documentRequest = useRef(0);
+  const versionsRequest = useRef(0);
+  const comparisonRequest = useRef(0);
+  const activeName = activeFile ? getFileName(activeFile) : '';
   useEffect(() => {
-    if (!id || !activeFileId || !activeFile) {
-      setDocContent('');
-      setDocSavedContent('');
-      setDocVersion(undefined);
-      setDocEditable(false);
-      setVersions([]);
-      setSelectedVersion(null);
-      setCompareContent(null);
-      setHeadings([]);
-      setActiveHeadingId(null);
-      return;
-    }
-    const name = getFileName(activeFile);
+    documentRequest.current++;
+    comparisonRequest.current++;
+    setDocSaving(false);
+    setDocError(null);
+    setDocLoading(false);
+    setDocContent('');
+    setDocSavedContent('');
+    setDocVersion(undefined);
+    setDocEditable(false);
+    setDocEditMode(false);
+    setVersions([]);
+    setSelectedVersion(null);
+    setCompareContent(null);
+    setHeadings([]);
+    setActiveHeadingId(null);
+    if (!activeFileId || !activeName) return;
+    const name = activeName;
     const prevProg = getLocalReadProgress('file', activeFileId);
     setReadProgress(prevProg);
     saveLastRead({
@@ -340,16 +362,9 @@ export function KnowledgeDetailPage() {
       updatedAt: Date.now(),
     });
 
-    if (isImageFile(name) || isPdfFile(name)) {
-      setDocEditable(false);
-      setDocEditMode(false);
-      return;
-    }
+    if (isImageFile(name) || isPdfFile(name)) return;
     let cancelled = false;
     setDocLoading(true);
-    setCompareContent(null);
-    setSelectedVersion(null);
-    setHeadings([]);
     getKnowledgeDocument(id, activeFileId)
       .then((doc) => {
         if (cancelled) return;
@@ -361,6 +376,7 @@ export function KnowledgeDetailPage() {
         setDocEditMode(false);
       })
       .catch(async () => {
+        if (cancelled) return;
         try {
           const extracted = await getFileExtractedContent(activeFileId);
           if (cancelled) return;
@@ -370,25 +386,28 @@ export function KnowledgeDetailPage() {
           setDocEditable(false);
           setDocEditMode(false);
         } catch (err2) {
-          if (!cancelled) setError(err2 instanceof Error ? err2.message : '无法读取文件内容');
+          if (!cancelled) setDocError((err2 instanceof Error && err2.message) || '无法读取文件内容');
         }
       })
       .finally(() => {
         if (!cancelled) setDocLoading(false);
       });
 
+    const versionsId = ++versionsRequest.current;
     getDocumentVersions(id, activeFileId)
       .then((list) => {
-        if (!cancelled) setVersions(list);
+        if (!cancelled && versionsId === versionsRequest.current) setVersions(list);
       })
       .catch(() => {
-        if (!cancelled) setVersions([]);
+        if (!cancelled && versionsId === versionsRequest.current) setVersions([]);
       });
 
     return () => {
       cancelled = true;
+      documentRequest.current++;
+      comparisonRequest.current++;
     };
-  }, [id, activeFileId, activeFile]);
+  }, [id, activeFileId, activeName, docRetry]);
 
   useEffect(() => {
     if (!id || !inspectorOpen || inspectorTab !== 'health') return;
@@ -543,6 +562,7 @@ export function KnowledgeDetailPage() {
 
   const handleSaveDoc = async () => {
     if (!id || !activeFileId) return;
+    const current = documentRequest.current;
     setDocSaving(true);
     setError(null);
     setNotice(null);
@@ -553,27 +573,35 @@ export function KnowledgeDetailPage() {
         docContent,
         typeof docVersion === 'number' ? docVersion : undefined,
       );
+      if (current !== documentRequest.current) return;
       setDocSavedContent(docContent);
       setDocVersion(updated.version);
       setDocEditMode(false);
       setNotice('文档已保存并生成新版本');
-      const list = await getDocumentVersions(id, activeFileId).catch(() => []);
-      setVersions(list);
+      const versionsId = ++versionsRequest.current;
+      void getDocumentVersions(id, activeFileId).then((list) => {
+        if (current === documentRequest.current && versionsId === versionsRequest.current) setVersions(list);
+      }).catch(() => {
+        if (current === documentRequest.current && versionsId === versionsRequest.current) setVersions([]);
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : '保存文档失败');
+      if (current === documentRequest.current) setError(err instanceof Error ? err.message : '保存文档失败');
     } finally {
-      setDocSaving(false);
+      if (current === documentRequest.current) setDocSaving(false);
     }
   };
 
   const handleLoadVersion = async (ver: number) => {
     if (!id || !activeFileId) return;
+    const current = ++comparisonRequest.current;
+    setCompareContent(null);
     setSelectedVersion(ver);
     try {
       const detail = await getDocumentVersion(id, activeFileId, ver);
+      if (current !== comparisonRequest.current) return;
       setCompareContent(typeof detail.content === 'string' ? detail.content : '');
     } catch (err) {
-      setError(err instanceof Error ? err.message : '读取版本内容失败');
+      if (current === comparisonRequest.current) setError(err instanceof Error ? err.message : '读取版本内容失败');
     }
   };
 
@@ -687,14 +715,21 @@ export function KnowledgeDetailPage() {
     }
   };
 
-  if (loading) return <LoadingState label="加载知识库…" />;
+  if (loading && !kb) return <LoadingState label="加载知识库…" />;
+  const baseFailure = baseError && (
+    <div className="space-y-2 p-4">
+      <ErrorBanner message={baseError} />
+      <button type="button" className="wb-btn wb-btn-secondary" onClick={() => void loadBase()}>重试加载知识库</button>
+    </div>
+  );
+  if (!kb) return baseFailure;
 
   const kbVisibility = inferVisibility(kb?.access_grants);
-  const activeName = activeFile ? getFileName(activeFile) : '';
   const dirty = docContent !== docSavedContent;
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
+      {baseFailure}
       {/* Knowledge Header (hidden in fullscreen) */}
       {!fullscreen && (
         <header
@@ -1170,6 +1205,11 @@ export function KnowledgeDetailPage() {
                   />
                 ) : docLoading ? (
                   <LoadingState label="展开文档…" />
+                ) : docError ? (
+                  <div className="space-y-2">
+                    <ErrorBanner message={docError} />
+                    <button type="button" className="wb-btn wb-btn-secondary" onClick={() => setDocRetry((n) => n + 1)}>重试读取文档</button>
+                  </div>
                 ) : docEditMode ? (
                   docSplitMode ? (
                     <div className="grid h-full min-h-[520px] grid-cols-2 overflow-hidden">

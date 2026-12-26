@@ -86,19 +86,179 @@ const draftKey = (noteId: string) => `wb-note-draft:${noteId}`;
 
 export function NotesPage({ isNew = false }: { isNew?: boolean }) {
   const { id } = useParams<{ id: string }>();
-  const { preset } = useTheme();
-  const navigate = useNavigate();
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const imageInputRef = useRef<HTMLInputElement>(null);
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const syncTimerRef = useRef<number | null>(null);
-
   const [notes, setNotes] = useState<NoteItem[]>([]);
   const [listLoading, setListLoading] = useState(true);
   const [listQuery, setListQuery] = useState('');
   const [listOpen, setListOpen] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
   );
+
+  const [listError, setListError] = useState<string | null>(null);
+  const listRequest = useRef(0);
+  const loadList = useCallback(async () => {
+    const request = ++listRequest.current;
+    setListLoading(true);
+    setListError(null);
+    try {
+      const items = await listNotes();
+      if (request === listRequest.current) setNotes(items);
+    } catch (err) {
+      if (request === listRequest.current) setListError(loadMessage('加载笔记列表失败', err));
+    } finally {
+      if (request === listRequest.current) setListLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadList();
+    return () => { listRequest.current++; };
+  }, [loadList]);
+
+  const filteredNotes = useMemo(() => {
+    const q = listQuery.trim().toLowerCase();
+    const sorted = [...notes].sort(
+      (a, b) => Number(!!b.is_pinned) - Number(!!a.is_pinned) || (b.updated_at || 0) - (a.updated_at || 0),
+    );
+    if (!q) return sorted;
+    return sorted.filter(
+      (n) =>
+        (n.title || '').toLowerCase().includes(q) ||
+        extractNoteMarkdown(n).toLowerCase().includes(q),
+    );
+  }, [notes, listQuery]);
+
+  const hasDetail = Boolean(isNew || id);
+  return (
+    <div className="flex h-full min-h-0 w-full overflow-hidden">
+      {/* Collapsible Notes List Pane */}
+      {(!hasDetail || listOpen) && (
+        <aside
+          className={`${hasDetail ? 'hidden md:flex' : 'flex'} w-full shrink-0 flex-col border-r md:w-72`}
+          style={{ backgroundColor: 'var(--wb-surface)', borderColor: 'var(--wb-border)' }}
+        >
+          <div className="flex items-center justify-between border-b px-3 py-3" style={{ borderColor: 'var(--wb-border)' }}>
+            <h1 className="wb-serif text-sm font-semibold">笔记 ({notes.length})</h1>
+            <Link to="/notes/new" className="wb-btn wb-btn-primary wb-btn-sm">
+              <Plus className="h-3.5 w-3.5" />
+              新建
+            </Link>
+          </div>
+          <div className="border-b p-2.5" style={{ borderColor: 'var(--wb-border)' }}>
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5" style={{ color: 'var(--wb-ink-muted)' }} />
+              <input
+                type="search"
+                className="wb-input py-1.5 pl-8 text-xs"
+                placeholder="筛选笔记…"
+                value={listQuery}
+                onChange={(e) => setListQuery(e.target.value)}
+              />
+            </div>
+          </div>
+          <div className="flex-1 overflow-y-auto p-2">
+            {listLoading ? (
+              <LoadingState label="加载列表…" />
+            ) : listError ? (
+              <LoadError message={listError} label="重试加载笔记列表" onRetry={loadList} />
+            ) : filteredNotes.length === 0 ? (
+              <p className="py-10 text-center text-xs" style={{ color: 'var(--wb-ink-muted)' }}>
+                {listQuery ? '没有匹配的笔记' : '还没有笔记，点右上角新建'}
+              </p>
+            ) : (
+              <ul className="space-y-1">
+                {filteredNotes.map((item) => {
+                  const active = item.id === id;
+                  return (
+                    <li key={item.id}>
+                      <Link
+                        to={`/notes/${item.id}`}
+                        className="block rounded-lg border px-3 py-2.5 transition"
+                        style={{
+                          backgroundColor: active ? 'var(--wb-accent-soft)' : 'transparent',
+                          borderColor: active ? 'var(--wb-accent)' : 'transparent',
+                        }}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className="flex min-w-0 items-center gap-1.5 text-sm font-medium"
+                            style={{ color: active ? 'var(--wb-accent-ink)' : 'var(--wb-ink)' }}
+                          >
+                            {item.is_pinned && <Pin className="h-3 w-3 shrink-0" />}
+                            <span className="truncate">{item.title || '未命名笔记'}</span>
+                          </span>
+                          <span className="shrink-0 text-[11px]" style={{ color: 'var(--wb-ink-muted)' }}>
+                            {formatRelativeTime(item.updated_at)}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 line-clamp-1 text-xs" style={{ color: 'var(--wb-ink-muted)' }}>
+                          {stripMarkdownExcerpt(extractNoteMarkdown(item), 80) || '空白笔记'}
+                        </p>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        </aside>
+      )}
+
+      {isNew || id ? (
+        <NoteDetail
+          key={isNew ? 'new' : id}
+          id={id ?? 'new'}
+          isNew={isNew}
+          listOpen={listOpen}
+          setListOpen={setListOpen}
+          loadList={loadList}
+        />
+      ) : (
+        <section className="hidden min-w-0 flex-1 md:block">
+          <div className="flex h-full flex-col items-center justify-center p-6 text-center" style={{ backgroundColor: 'var(--wb-canvas)' }}>
+            <p className="wb-serif text-base font-medium" style={{ color: 'var(--wb-ink-secondary)' }}>
+              选择一篇笔记静心阅读，或新建一页随笔
+            </p>
+            <Link to="/notes/new" className="wb-btn wb-btn-primary mt-4">
+              <Plus className="h-4 w-4" />
+              新建 Markdown 笔记
+            </Link>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function loadMessage(label: string, err: unknown) {
+  return err instanceof Error && err.message ? label + '，' + err.message : label;
+}
+
+function LoadError({ message, label, onRetry }: { message: string; label: string; onRetry: () => void }) {
+  return (
+    <div className="space-y-2">
+      <ErrorBanner message={message} />
+      <button type="button" className="wb-btn wb-btn-secondary wb-btn-sm" onClick={onRetry}>
+        {label}
+      </button>
+    </div>
+  );
+}
+
+// Each route owns its editor, draft timer and pending detail requests.
+function NoteDetail({ id, isNew, listOpen, setListOpen, loadList }: {
+  id: string;
+  isNew: boolean;
+  listOpen: boolean;
+  setListOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  loadList: () => Promise<void>;
+}) {
+  const { preset } = useTheme();
+  const navigate = useNavigate();
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const mounted = useRef(false);
+  const syncTimerRef = useRef<number | null>(null);
 
   const [activeNote, setActiveNote] = useState<NoteItem | null>(null);
   const [title, setTitle] = useState('');
@@ -107,7 +267,8 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
   const [tags, setTags] = useState<TagItem[]>([]);
   const [tagInput, setTagInput] = useState('');
   const [linkedKbs, setLinkedKbs] = useState<Array<{ knowledge_id: string; name?: string; state?: string }>>([]);
-  const [allKbs, setAllKbs] = useState<KnowledgeBaseItem[]>([]);
+  const [allKbs, setAllKbs] = useState<KnowledgeBaseItem[] | null>(null);
+  const [kbError, setKbError] = useState<string | null>(null);
   const [linkDrawerOpen, setLinkDrawerOpen] = useState(false);
   const [selectedKbId, setSelectedKbId] = useState('');
   const [accessSaving, setAccessSaving] = useState(false);
@@ -119,6 +280,19 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
   } | null>(null);
   const [crossDomainBusy, setCrossDomainBusy] = useState(false);
 
+  useEffect(() => {
+    if (!linkDrawerOpen || allKbs || kbError) return;
+    let cancelled = false;
+    listAllKnowledgeBases()
+      .then((res) => {
+        if (!cancelled) setAllKbs(res.items || []);
+      })
+      .catch((err) => {
+        if (!cancelled) setKbError(loadMessage('加载知识库失败', err));
+      });
+    return () => { cancelled = true; };
+  }, [linkDrawerOpen, allKbs, kbError]);
+
   // Reading-first: existing notes open in Read mode; new notes open in Edit mode
   const [mode, setMode] = useState<EditorMode>(isNew ? 'edit' : 'read');
   const [fullscreen, setFullscreen] = useState(false);
@@ -127,14 +301,14 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
   const [activeHeadingId, setActiveHeadingId] = useState<string | null>(null);
   const [readProgress, setReadProgress] = useState(0);
 
-  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const [detailAttempt, setDetailAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [pendingDraft, setPendingDraft] = useState<LocalDraft | null>(null);
 
-  const effectiveId = isNew ? 'new' : id || null;
   const dirty = title !== savedSnapshot.title || content !== savedSnapshot.content;
 
   const toggleFullscreen = useCallback(() => {
@@ -154,14 +328,16 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
   }, []);
 
   useEffect(() => {
+    mounted.current = true;
     return () => {
+      mounted.current = false;
       if (syncTimerRef.current) window.clearTimeout(syncTimerRef.current);
     };
   }, []);
 
   // Keyboard shortcuts: F enters/toggles fullscreen when not typing; Esc exits fullscreen
   useEffect(() => {
-    if (!effectiveId) return;
+    if (!isNew && !activeNote) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       const typing =
@@ -180,41 +356,10 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [effectiveId, fullscreen, toggleFullscreen]);
-
-  const loadList = useCallback(async () => {
-    try {
-      const items = await listNotes();
-      setNotes(Array.isArray(items) ? items : []);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '加载笔记列表失败');
-    } finally {
-      setListLoading(false);
-    }
-  }, []);
+  }, [isNew, activeNote, fullscreen, toggleFullscreen]);
 
   useEffect(() => {
-    void loadList();
-    listAllKnowledgeBases()
-      .then((res) => setAllKbs(res.items || []))
-      .catch(() => {});
-  }, [loadList]);
-
-  useEffect(() => {
-    setError(null);
-    setNotice(null);
-    setPendingDraft(null);
-    setHeadings([]);
-    setActiveHeadingId(null);
     if (isNew) {
-      setActiveNote(null);
-      setTitle('');
-      setContent('');
-      setSavedSnapshot({ title: '', content: '' });
-      setTags([]);
-      setLinkedKbs([]);
-      setMode('edit');
-      setReadProgress(0);
       try {
         const raw = localStorage.getItem(draftKey('new'));
         if (raw) {
@@ -226,16 +371,11 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
       }
       return;
     }
-    if (!id) {
-      setActiveNote(null);
-      return;
-    }
     let cancelled = false;
-    setDetailLoading(true);
-    setMode('read');
     getAggregatedNote(id)
       .then((res) => {
         if (cancelled) return;
+        if (res.note?.id !== id) throw new Error('笔记详情响应异常');
         const md = extractNoteMarkdown(res.note);
         setActiveNote(res.note);
         setTitle(res.note.title || '');
@@ -266,29 +406,26 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
         }
       })
       .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : '加载笔记详情失败');
-      })
-      .finally(() => {
-        if (!cancelled) setDetailLoading(false);
+        if (!cancelled) setDetailError(loadMessage('加载笔记详情失败', err));
       });
     return () => {
       cancelled = true;
     };
-  }, [id, isNew]);
+  }, [id, isNew, detailAttempt]);
 
   // Autosave local draft when dirty.
   useEffect(() => {
-    if (!effectiveId || !dirty) return;
+    if (!dirty) return;
     const timer = setTimeout(() => {
       try {
         const payload: LocalDraft = { title, content, savedAt: Date.now() };
-        localStorage.setItem(draftKey(effectiveId), JSON.stringify(payload));
+        localStorage.setItem(draftKey(id), JSON.stringify(payload));
       } catch {
         // ignore
       }
     }, 500);
     return () => clearTimeout(timer);
-  }, [effectiveId, dirty, title, content]);
+  }, [id, dirty, title, content]);
 
   const handleReaderScroll = () => {
     const el = scrollRef.current;
@@ -331,19 +468,6 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
     setActiveHeadingId(headingId);
   };
 
-  const filteredNotes = useMemo(() => {
-    const q = listQuery.trim().toLowerCase();
-    const sorted = [...notes].sort(
-      (a, b) => Number(!!b.is_pinned) - Number(!!a.is_pinned) || (b.updated_at || 0) - (a.updated_at || 0),
-    );
-    if (!q) return sorted;
-    return sorted.filter(
-      (n) =>
-        (n.title || '').toLowerCase().includes(q) ||
-        extractNoteMarkdown(n).toLowerCase().includes(q),
-    );
-  }, [notes, listQuery]);
-
   const clearDraft = (noteKey: string) => {
     try {
       localStorage.removeItem(draftKey(noteKey));
@@ -358,13 +482,13 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
     setError(null);
     setNotice(null);
     try {
-      if (isNew || !activeNote) {
+      if (isNew) {
         const created = await createNote(title || '未命名笔记', content);
         clearDraft('new');
         await loadList();
-        navigate(`/notes/${created.id}`, { replace: true });
+        if (mounted.current) navigate(`/notes/${created.id}`, { replace: true });
         setNotice('笔记已创建');
-      } else {
+      } else if (activeNote) {
         const updated = await updateNote(activeNote.id, title, content);
         setActiveNote({ ...activeNote, ...updated });
         setSavedSnapshot({ title, content });
@@ -388,7 +512,7 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
       clearDraft(activeNote.id);
       setDeleteOpen(false);
       await loadList();
-      navigate('/notes', { replace: true });
+      if (mounted.current) navigate('/notes', { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : '删除笔记失败');
     } finally {
@@ -487,7 +611,7 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
   };
 
   const openCrossDomainPrompt = (kbId: string, mode: 'link' | 'sync') => {
-    const kb = allKbs.find((item) => item.id === kbId);
+    const kb = allKbs?.find((item) => item.id === kbId);
     setError(null);
     setCrossDomainPrompt({
       kbId,
@@ -584,104 +708,35 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
   };
 
   const wordCount = useMemo(() => countReadableWords(content), [content]);
-  const showEditorOnMobile = Boolean(effectiveId);
+  const backLink = (
+    <Link to="/notes" className="wb-btn wb-btn-ghost p-1.5" aria-label="返回列表">
+      <ArrowLeft className="h-4 w-4" />
+    </Link>
+  );
+  if (!isNew && (!activeNote || detailError)) {
+    return (
+      <section className="min-w-0 flex-1 space-y-3 overflow-y-auto p-3">
+        {backLink}
+        {detailError ? (
+          <LoadError message={detailError} label="重试加载笔记详情" onRetry={() => {
+            setDetailError(null);
+            setDetailAttempt((attempt) => attempt + 1);
+          }} />
+        ) : <LoadingState label="展开纸页…" />}
+      </section>
+    );
+  }
 
   return (
-    <div className="flex h-full min-h-0 w-full overflow-hidden">
-      {/* Collapsible Notes List Pane */}
-      {!fullscreen && listOpen && (
-        <aside
-          className={`${showEditorOnMobile ? 'hidden md:flex' : 'flex'} w-full shrink-0 flex-col border-r md:w-72`}
-          style={{ backgroundColor: 'var(--wb-surface)', borderColor: 'var(--wb-border)' }}
-        >
-          <div className="flex items-center justify-between border-b px-3 py-3" style={{ borderColor: 'var(--wb-border)' }}>
-            <h1 className="wb-serif text-sm font-semibold">笔记 ({notes.length})</h1>
-            <Link to="/notes/new" className="wb-btn wb-btn-primary wb-btn-sm">
-              <Plus className="h-3.5 w-3.5" />
-              新建
-            </Link>
-          </div>
-          <div className="border-b p-2.5" style={{ borderColor: 'var(--wb-border)' }}>
-            <div className="relative">
-              <Search className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5" style={{ color: 'var(--wb-ink-muted)' }} />
-              <input
-                type="search"
-                className="wb-input py-1.5 pl-8 text-xs"
-                placeholder="筛选笔记…"
-                value={listQuery}
-                onChange={(e) => setListQuery(e.target.value)}
-              />
-            </div>
-          </div>
-          <div className="flex-1 overflow-y-auto p-2">
-            {listLoading ? (
-              <LoadingState label="加载列表…" />
-            ) : filteredNotes.length === 0 ? (
-              <p className="py-10 text-center text-xs" style={{ color: 'var(--wb-ink-muted)' }}>
-                {listQuery ? '没有匹配的笔记' : '还没有笔记，点右上角新建'}
-              </p>
-            ) : (
-              <ul className="space-y-1">
-                {filteredNotes.map((item) => {
-                  const active = item.id === id;
-                  return (
-                    <li key={item.id}>
-                      <Link
-                        to={`/notes/${item.id}`}
-                        className="block rounded-lg border px-3 py-2.5 transition"
-                        style={{
-                          backgroundColor: active ? 'var(--wb-accent-soft)' : 'transparent',
-                          borderColor: active ? 'var(--wb-accent)' : 'transparent',
-                        }}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span
-                            className="flex min-w-0 items-center gap-1.5 text-sm font-medium"
-                            style={{ color: active ? 'var(--wb-accent-ink)' : 'var(--wb-ink)' }}
-                          >
-                            {item.is_pinned && <Pin className="h-3 w-3 shrink-0" />}
-                            <span className="truncate">{item.title || '未命名笔记'}</span>
-                          </span>
-                          <span className="shrink-0 text-[11px]" style={{ color: 'var(--wb-ink-muted)' }}>
-                            {formatRelativeTime(item.updated_at)}
-                          </span>
-                        </div>
-                        <p className="mt-0.5 line-clamp-1 text-xs" style={{ color: 'var(--wb-ink-muted)' }}>
-                          {stripMarkdownExcerpt(extractNoteMarkdown(item), 80) || '空白笔记'}
-                        </p>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </div>
-        </aside>
-      )}
-
-      {/* Main Reader / Editor Surface (becomes fixed fullscreen in Zen mode) */}
+    <>
       <section
         className={
           fullscreen
             ? 'fixed inset-0 z-50 flex flex-col overflow-hidden'
-            : `${showEditorOnMobile ? 'flex' : 'hidden md:flex'} min-w-0 flex-1 flex-col overflow-hidden`
+            : 'flex min-w-0 flex-1 flex-col overflow-hidden'
         }
         style={{ backgroundColor: 'var(--wb-surface)' }}
       >
-        {!effectiveId ? (
-          <div className="flex h-full flex-col items-center justify-center p-6 text-center" style={{ backgroundColor: 'var(--wb-canvas)' }}>
-            <p className="wb-serif text-base font-medium" style={{ color: 'var(--wb-ink-secondary)' }}>
-              选择一篇笔记静心阅读，或新建一页随笔
-            </p>
-            <Link to="/notes/new" className="wb-btn wb-btn-primary mt-4">
-              <Plus className="h-4 w-4" />
-              新建 Markdown 笔记
-            </Link>
-          </div>
-        ) : detailLoading ? (
-          <LoadingState label="展开纸页…" />
-        ) : (
-          <>
             {/* Reading Progress Hairline */}
             {mode === 'read' && (
               <div className="h-[2px] w-full shrink-0" style={{ backgroundColor: 'var(--wb-border)' }}>
@@ -695,11 +750,8 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
               style={{ backgroundColor: 'var(--wb-surface)', borderColor: 'var(--wb-border)' }}
             >
               <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                {backLink}
                 {!fullscreen && (
-                  <>
-                    <Link to="/notes" className="wb-btn wb-btn-ghost p-1.5 md:hidden" aria-label="返回列表">
-                      <ArrowLeft className="h-4 w-4" />
-                    </Link>
                     <button
                       type="button"
                       onClick={() => setListOpen((v) => !v)}
@@ -709,7 +761,6 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
                     >
                       <PanelLeft className="h-4 w-4" />
                     </button>
-                  </>
                 )}
                 {mode === 'read' ? (
                   <span className="wb-serif truncate text-sm font-semibold md:text-base">{title || '未命名笔记'}</span>
@@ -870,7 +921,7 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
                       >
                         恢复并编辑
                       </button>
-                      <button type="button" className="underline opacity-85" onClick={() => effectiveId && clearDraft(effectiveId)}>
+                      <button type="button" className="underline opacity-85" onClick={() => clearDraft(id)}>
                         丢弃
                       </button>
                     </div>
@@ -885,40 +936,46 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
                 className="border-b px-4 py-3 text-xs"
                 style={{ backgroundColor: 'var(--wb-surface-subtle)', borderColor: 'var(--wb-border)' }}
               >
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold">关联知识库：</span>
-                  <select className="wb-input w-auto py-1 text-xs" value={selectedKbId} onChange={(e) => setSelectedKbId(e.target.value)}>
-                    <option value="">选择知识库…</option>
-                    {allKbs.map((kb) => (
-                      <option key={kb.id} value={kb.id}>
-                        {kb.name}（{getVisibilityLabel(inferVisibility(kb.access_grants))}）
-                      </option>
-                    ))}
-                  </select>
-                  <button type="button" className="wb-btn wb-btn-secondary wb-btn-sm" onClick={() => void handleLinkKb()} disabled={!selectedKbId}>
-                    建立关联
-                  </button>
-                  <div className="ml-auto flex items-center gap-1.5">
-                    <span style={{ color: 'var(--wb-ink-muted)' }}>当前笔记权限：</span>
-                    <select
-                      aria-label="笔记可见权限"
-                      className="wb-input w-auto py-1 text-xs"
-                      value={noteVisibility}
-                      disabled={accessSaving}
-                      onChange={(e) => {
-                        const val = e.target.value as EditableVisibilityPreset;
-                        if (val === 'private' || val === 'public_read' || val === 'public_write') {
-                          void handleChangeNoteVisibility(val);
-                        }
-                      }}
-                    >
-                      <option value="private">私有</option>
-                      <option value="public_read">全员可读</option>
-                      <option value="public_write">全员可读写</option>
-                      {noteVisibility === 'custom' && <option value="custom" disabled>自定义权限</option>}
+                {kbError ? (
+                  <LoadError message={kbError} label="重试加载知识库" onRetry={() => setKbError(null)} />
+                ) : !allKbs ? (
+                  <LoadingState label="加载知识库…" />
+                ) : (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold">关联知识库：</span>
+                    <select className="wb-input w-auto py-1 text-xs" value={selectedKbId} onChange={(e) => setSelectedKbId(e.target.value)}>
+                      <option value="">选择知识库…</option>
+                      {allKbs.map((kb) => (
+                        <option key={kb.id} value={kb.id}>
+                          {kb.name}（{getVisibilityLabel(inferVisibility(kb.access_grants))}）
+                        </option>
+                      ))}
                     </select>
+                    <button type="button" className="wb-btn wb-btn-secondary wb-btn-sm" onClick={() => void handleLinkKb()} disabled={!selectedKbId}>
+                      建立关联
+                    </button>
+                    <div className="ml-auto flex items-center gap-1.5">
+                      <span style={{ color: 'var(--wb-ink-muted)' }}>当前笔记权限：</span>
+                      <select
+                        aria-label="笔记可见权限"
+                        className="wb-input w-auto py-1 text-xs"
+                        value={noteVisibility}
+                        disabled={accessSaving}
+                        onChange={(e) => {
+                          const val = e.target.value as EditableVisibilityPreset;
+                          if (val === 'private' || val === 'public_read' || val === 'public_write') {
+                            void handleChangeNoteVisibility(val);
+                          }
+                        }}
+                      >
+                        <option value="private">私有</option>
+                        <option value="public_read">全员可读</option>
+                        <option value="public_write">全员可读写</option>
+                        {noteVisibility === 'custom' && <option value="custom" disabled>自定义权限</option>}
+                      </select>
+                    </div>
                   </div>
-                </div>
+                )}
                 {linkedKbs.length > 0 && (
                   <div className="mt-2.5 flex flex-wrap gap-2">
                     {linkedKbs.map((lk) => (
@@ -931,7 +988,7 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
                           {lk.name || lk.knowledge_id}
                         </Link>
                         {lk.state && <Badge tone="neutral">{lk.state}</Badge>}
-                        <button type="button" onClick={() => void handleSyncKb(lk.knowledge_id)} title="同步到知识库">
+                        <button type="button" disabled={!allKbs} onClick={() => void handleSyncKb(lk.knowledge_id)} title="同步到知识库">
                           <RefreshCw className="h-3.5 w-3.5" />
                         </button>
                         <button type="button" onClick={() => void handleUnlinkKb(lk.knowledge_id)} title="解除关联">
@@ -1087,8 +1144,6 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
                 </>
               )}
             </div>
-          </>
-        )}
       </section>
 
       <Modal
@@ -1150,6 +1205,6 @@ export function NotesPage({ isNew = false }: { isNew?: boolean }) {
         onConfirm={() => void handleDelete()}
         onCancel={() => setDeleteOpen(false)}
       />
-    </div>
+    </>
   );
 }
